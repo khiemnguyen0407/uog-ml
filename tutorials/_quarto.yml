@@ -4,13 +4,16 @@
 #  everything below is inherited automatically.
 #
 #  Render everything (HTML + PDF):    quarto render
-#  Render one file, one format:       quarto render 01-tensors.qmd --to pdf
-#  Live preview while editing:        quarto preview 01-tensors.qmd
+#  Render one file, one format:       quarto render 05-pytorch/01_tensors.qmd --to pdf
+#  Live preview while editing:        quarto preview 05-pytorch/01_tensors.qmd
+#
+#  The course name shown on each tutorial is set per chapter folder
+#  in its _metadata.yml (field `course`).
 # =====================================================================
 
 project:
   type: default
-  output-dir: to-read          # rendered HTML/PDF files are written here
+  output-dir: TO-READ          # rendered HTML/PDF files are written here
   render:
     - "*.qmd"                  # render only the .qmd files, not the .ipynb notebooks
 
@@ -44,6 +47,10 @@ fig-align: center
 crossref:
   fig-prefix: Figure
 
+# Course banner (HTML) and course name in the page header (PDF)
+filters:
+  - assets/course-banner.lua
+
 # ---------------------------------------------------------------------
 #  Output formats
 # ---------------------------------------------------------------------
@@ -57,7 +64,6 @@ format:
     code-overflow: wrap
     html-math-method: mathjax
     embed-resources: true      # one self-contained .html file per notebook
-    include-before-body: assets/banner.html
     title-block-banner: false
 
   pdf:

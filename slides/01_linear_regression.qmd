@@ -45,7 +45,7 @@ Linear regression is the first model of the course, and many of its ideas return
 :::
 ::::
 
-# Part 2a: linear regression with one feature {background-image="styles/backgrounds/title.jpg" background-size="cover" background-color="#e5f5e2" .part-slide}
+# Part 2a: linear regression with one feature {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 The regression problem, the cost function, minimising the cost, gradient descent, the learning rate

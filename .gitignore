@@ -1,20 +1,25 @@
 .vscode/
-figures/
-00-libtorch/
-00-pytorch/
-01-linear-regression-single-variable/
-02-linear-regression-multiple-variables/
-03-logistic-regression/
-04-multilayer-perceptrons/
-05-convolution-neural-networks/
-06-recurrent-neural-networks/
-advanced-topics/
-pytorch-notebooks/
-references/
-cpp/
 
-slides_original/
+# Old course materials, kept locally for reference only.
+# The leading "/" matches only the folder at the top of the repo, so that
+# e.g. slides/figures/ and tutorials/05-pytorch/figures/ are still tracked.
+/figures/
+/00-libtorch/
+/00-pytorch/
+/01-linear-regression-single-variable/
+/02-linear-regression-multiple-variables/
+/03-logistic-regression/
+/04-multilayer-perceptrons/
+/05-convolution-neural-networks/
+/06-recurrent-neural-networks/
+/advanced-topics/
+/pytorch-notebooks/
+/references/
+/cpp/
+/slides_original/
 
-advanced-topics/**/build
+tutorials/02-logistic-regression/old
 
-# figures/
+# Created when README.md is previewed with Quarto
+/README_files/
+/README.html

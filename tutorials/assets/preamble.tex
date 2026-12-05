@@ -1,6 +1,7 @@
 % =====================================================================
 %  LaTeX preamble shared by all PDF outputs (included via _quarto.yml).
-%  Edit the course name in the page header below.
+%  The course name in the page header comes from the `course` field in each
+%  chapter's _metadata.yml (see assets/course-banner.lua).
 % =====================================================================
 
 % ---- Colours ---------------------------------------------------------
@@ -22,8 +23,15 @@
 % ---- Page header and footer --------------------------------------------
 \usepackage[headsepline]{scrlayer-scrpage}
 \clearpairofpagestyles
-\ihead{\small\color{UofGGrey}Advanced Machine Learning}
-\ohead{\small\color{UofGGrey}Introduction to PyTorch}
+% \coursename is set by assets/course-banner.lua; this is only the fallback.
+\providecommand{\coursename}{Machine Learning}
+\ihead{\small\color{UofGGrey}\coursename}
+% The right-hand header shows the subtitle of each document, e.g.
+% "Introduction to PyTorch, Part 1" or "Lecture 2, Part 2a: ...".
+\makeatletter
+\AtBeginDocument{\let\documentsubtitle\@subtitle}
+\makeatother
+\ohead{\small\color{UofGGrey}\documentsubtitle}
 \cfoot*{\small\pagemark}
 \pagestyle{scrheadings}
 
