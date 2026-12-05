@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 5: Support vector machines"
+    footer: "Machine Learning, Lecture 4: Support vector machines"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -33,8 +33,8 @@ By the end of this lecture you should be able to
 
 ## Where we are
 
-- **Lecture 3**: logistic regression finds a decision boundary $\mathbf w\cdot\mathbf x + b = 0$ by **maximum likelihood**; its output is a probability.
-- **Lecture 4**: regularisation and model selection keep models from overfitting.
+- **Lecture 2**: logistic regression finds a decision boundary $\mathbf w\cdot\mathbf x + b = 0$ by **maximum likelihood**; its output is a probability.
+- **Lecture 3**: regularisation and model selection keep models from overfitting.
 
 . . .
 
@@ -383,7 +383,7 @@ Complementary slackness, $\alpha_i[\dots] = 0$ and $(C - \alpha_i)\,\xi_i = 0$, 
 
 - **Small $C$**: violations are cheap, the margin is wide and many points are support vectors: strong regularisation, risk of underfitting.
 - **Large $C$**: violations are expensive, the margin is narrow: weak regularisation, risk of overfitting.
-- Choose $C$ with a validation set or cross-validation (Lecture 4).
+- Choose $C$ with a validation set or cross-validation (Lecture 3).
 
 ## The hinge-loss view
 
@@ -398,7 +398,7 @@ $$
 ![](figures/svm-sketch/hinge_vs_logistic.png){width="86%"}
 :::
 ::: {.column width="48%"}
-- **Hinge loss plus L2 regularisation**, as in Lecture 4, with $C = 1/\lambda$.
+- **Hinge loss plus L2 regularisation**, as in Lecture 3, with $C = 1/\lambda$.
 - Hinge loss is **zero** for $y f \ge 1$: points beyond the margin do not count (sparse solution).
 - Logistic loss is never zero: every point counts a little, and it gives probabilities.
 - No constraints: (sub)gradient descent works, e.g. `SGDClassifier(loss="hinge")`.
@@ -444,7 +444,7 @@ $$
 ![](figures/svm-sketch/rbf_grid.png){width="50%" fig-align="center"}
 
 - **Small $\gamma$**: wide bumps, smooth boundary, risk of underfitting. **Large $\gamma$**: narrow bumps, islands around single points, risk of overfitting ($C = 100$, $\gamma = 10$: training accuracy 99.3%, test 95%).
-- $C$ and $\gamma$ interact; choose them together by cross-validation (Lecture 4).
+- $C$ and $\gamma$ interact; choose them together by cross-validation (Lecture 3).
 
 # SVMs in practice
 
@@ -467,13 +467,13 @@ grid.best_params_            # {'svc__C': 1, 'svc__gamma': 1}
 grid.score(X_test, y_test)   # 0.983
 ```
 
-- **Scale the features**: the RBF kernel uses distances (Lecture 2).
+- **Scale the features**: the RBF kernel uses distances (Lecture 1).
 - `SVC` handles $K > 2$ classes by training one SVM for every pair of classes; probabilities only with `probability=True`.
 - Training a kernel SVM takes at least quadratic time in $m$: for very large data sets use `LinearSVC` or `SGDClassifier`.
 
 ## SVM or logistic regression?
 
-| | logistic regression (Lecture 3) | support vector machine |
+| | logistic regression (Lecture 2) | support vector machine |
 |:---|:---|:---|
 | principle | maximum likelihood | maximum margin |
 | loss | logistic: every point contributes | hinge: only the support vectors |

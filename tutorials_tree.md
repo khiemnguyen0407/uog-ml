@@ -26,18 +26,6 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │       ├── 05_gradient_descent_vs_normal_equation_vs_sklearn.ipynb
     │       └── 06_feature_scaling_vs_gradient_descent.ipynb
     ├── 02-logistic-regression
-    │   ├── 01_classification_and_logistic_regression_model_files
-    │   │   └── figure-pdf
-    │   │       ├── cell-12-output-1.pdf
-    │   │       ├── cell-13-output-1.pdf
-    │   │       ├── cell-15-output-2.pdf
-    │   │       ├── cell-16-output-1.pdf
-    │   │       ├── cell-4-output-1.pdf
-    │   │       ├── cell-5-output-1.pdf
-    │   │       ├── cell-6-output-1.pdf
-    │   │       ├── cell-7-output-2.pdf
-    │   │       └── cell-8-output-2.pdf
-    │   ├── 01_classification_and_logistic_regression_model.html
     │   ├── 01_classification_and_logistic_regression_model.qmd
     │   ├── 02_logistic_cost_function.qmd
     │   ├── 03_gradient_descent_and_scikit_learn.qmd
@@ -54,7 +42,16 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     ├── 04-support-vector-machines
     │   ├── _metadata.yml
     │   └── README.md
-    ├── 05-pytorch
+    ├── 05-neural-networks
+    │   ├── 01_shallow_network_from_scratch.qmd
+    │   ├── 02_deep_network_from_scratch.qmd
+    │   ├── 03_multilayer_perceptron_pytorch.qmd
+    │   ├── _metadata.yml
+    │   └── notebooks
+    │       ├── 01_shallow_network_from_scratch.ipynb
+    │       ├── 02_deep_network_from_scratch.ipynb
+    │       └── 03_multilayer_perceptron_pytorch.ipynb
+    ├── 06-pytorch
     │   ├── 01_tensors.qmd
     │   ├── 02_autograd.qmd
     │   ├── 03_linear_regression.qmd
@@ -93,15 +90,6 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │   │   └── 05_on_backward_jvp.ipynb
     │   └── tools
     │       └── make_figures.py
-    ├── 06-neural-networks
-    │   ├── 01_shallow_network_from_scratch.qmd
-    │   ├── 02_deep_network_from_scratch.qmd
-    │   ├── 03_multilayer_perceptron_pytorch.qmd
-    │   ├── _metadata.yml
-    │   └── notebooks
-    │       ├── 01_shallow_network_from_scratch.ipynb
-    │       ├── 02_deep_network_from_scratch.ipynb
-    │       └── 03_multilayer_perceptron_pytorch.ipynb
     ├── 07-convolutional-neural-networks
     │   ├── cnn-basics
     │   │   └── cnn_for_mnist.ipynb
@@ -152,22 +140,22 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
         │   ├── 03_gradient_descent_and_scikit_learn.pdf
         │   ├── 04_multiclass_softmax_regression.html
         │   └── 04_multiclass_softmax_regression.pdf
-        ├── 05-pytorch
-        │   ├── 01_tensors.html
-        │   ├── 01_tensors.pdf
-        │   ├── 02_autograd.html
-        │   ├── 02_autograd.pdf
-        │   ├── 03_linear_regression.html
-        │   ├── 03_linear_regression.pdf
-        │   ├── 05_on_backward_jvp.html
-        │   └── 05_on_backward_jvp.pdf
-        └── 06-neural-networks
-            ├── 01_shallow_network_from_scratch.html
-            ├── 01_shallow_network_from_scratch.pdf
-            ├── 02_deep_network_from_scratch.html
-            ├── 02_deep_network_from_scratch.pdf
-            ├── 03_multilayer_perceptron_pytorch.html
-            └── 03_multilayer_perceptron_pytorch.pdf
+        ├── 05-neural-networks
+        │   ├── 01_shallow_network_from_scratch.html
+        │   ├── 01_shallow_network_from_scratch.pdf
+        │   ├── 02_deep_network_from_scratch.html
+        │   ├── 02_deep_network_from_scratch.pdf
+        │   ├── 03_multilayer_perceptron_pytorch.html
+        │   └── 03_multilayer_perceptron_pytorch.pdf
+        └── 06-pytorch
+            ├── 01_tensors.html
+            ├── 01_tensors.pdf
+            ├── 02_autograd.html
+            ├── 02_autograd.pdf
+            ├── 03_linear_regression.html
+            ├── 03_linear_regression.pdf
+            ├── 05_on_backward_jvp.html
+            └── 05_on_backward_jvp.pdf
 
-34 directories, 127 files
+32 directories, 117 files
 ```

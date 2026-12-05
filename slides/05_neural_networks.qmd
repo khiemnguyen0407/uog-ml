@@ -1,6 +1,6 @@
 ---
 title: "Neural Networks"
-subtitle: "Part 7a: representation and forward propagation. Part 7b: backpropagation, deep networks and training. Part 7c: the mathematics behind backpropagation"
+subtitle: "Part 5a: representation and forward propagation. Part 5b: backpropagation, deep networks and training. Part 5c: the mathematics behind backpropagation"
 author:
   - name: Khiem Nguyen
     email: khiem.nguyen@glasgow.ac.uk
@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 7: Neural networks"
+    footer: "Machine Learning, Lecture 5: Neural networks"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -26,7 +26,7 @@ A neural network is built from many logistic-regression-like units. This lecture
 
 :::: {.columns}
 ::: {.column width="31%"}
-**Part 7a: representation**
+**Part 5a: representation**
 
 - neurons, layers, weights $\mathbf W^{[l]}$ and biases $\mathbf b^{[l]}$;
 - **forward propagation** for a batch, as in PyTorch;
@@ -35,7 +35,7 @@ A neural network is built from many logistic-regression-like units. This lecture
 ::: {.column width="3%"}
 :::
 ::: {.column width="31%"}
-**Part 7b: training**
+**Part 5b: training**
 
 - computational graphs and the **chain rule**;
 - **backpropagation** for one hidden layer and for $L$ layers;
@@ -44,7 +44,7 @@ A neural network is built from many logistic-regression-like units. This lecture
 ::: {.column width="3%"}
 :::
 ::: {.column width="31%"}
-**Part 7c: the mathematics**
+**Part 5c: the mathematics**
 
 - the chain rule for vectors and matrices;
 - "easy" local and accumulated derivatives;
@@ -54,7 +54,7 @@ A neural network is built from many logistic-regression-like units. This lecture
 
 An optional appendix proves backpropagation with matrix calculus.
 
-# Part 7a: representation and forward propagation {.part-slide}
+# Part 5a: representation and forward propagation {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 From linear models to neural networks, handwritten digits, network representation, activation functions
@@ -148,7 +148,7 @@ All three are trained in the same way: a loss function, gradients by backpropaga
 
 ![](figures/neural-network-sketch/zero_vs_one.png){width="62%" fig-align="center"}
 
-A **binary** classification problem, as in Lecture 3a: is the digit a $0$ ($y = 0$) or a $1$ ($y = 1$)? We will later extend it to all ten digits with softmax (Lecture 3b).
+A **binary** classification problem, as in Lecture 2a: is the digit a $0$ ($y = 0$) or a $1$ ($y = 1$)? We will later extend it to all ten digits with softmax (Lecture 2b).
 
 ## Images as feature vectors
 
@@ -156,7 +156,7 @@ A **binary** classification problem, as in Lecture 3a: is the digit a $0$ ($y = 
 
 - Stack the rows of pixels into one long vector: an $8\times 8$ image becomes $\mathbf x \in \mathbb R^{64}$, an MNIST image $\mathbf x \in \mathbb R^{784}$.
 - In NumPy: `x = image.flatten()`; in PyTorch: `x = image.reshape(-1)` or the layer `nn.Flatten()`.
-- The network sees 784 numbers. Fully connected networks ignore that neighbouring pixels belong together; convolutional networks (Lecture 8) use this structure.
+- The network sees 784 numbers. Fully connected networks ignore that neighbouring pixels belong together; convolutional networks (Lecture 7) use this structure.
 
 ## Notation for the data
 
@@ -165,7 +165,7 @@ A **binary** classification problem, as in Lecture 3a: is the digit a $0$ ($y = 
 
 . . .
 
-As in Lecture 2b, the examples are the **rows** of the data matrix:
+As in Lecture 1b, the examples are the **rows** of the data matrix:
 $$
 \mathbf X = \begin{pmatrix} \text{---}\ \mathbf x^{(1)}\ \text{---}\\ \text{---}\ \mathbf x^{(2)}\ \text{---}\\ \vdots\\ \text{---}\ \mathbf x^{(m)}\ \text{---}\end{pmatrix} \in \mathbb R^{m\times d},
 \qquad
@@ -188,8 +188,8 @@ z = \mathbf w\cdot\mathbf x + b,
 \qquad \hat y = a
 $$
 
-- From now on we write $\sigma$ for the sigmoid (it was $g$ in Lecture 3a), and $g$ for a general activation function.
-- Trained by minimising the binary cross-entropy (Lecture 3a):
+- From now on we write $\sigma$ for the sigmoid (it was $g$ in Lecture 2a), and $g$ for a general activation function.
+- Trained by minimising the binary cross-entropy (Lecture 2a):
 $\ J(\mathbf w, b) = -\frac1m\sum_{i=1}^{m}\big[y^{(i)}\log a^{(i)} + (1 - y^{(i)})\log(1 - a^{(i)})\big]$.
 
 ## A network with one hidden layer
@@ -300,7 +300,7 @@ $$
 :::
 
 - Row $i$ of $\mathbf A^{[l]}$ holds the activations of layer $l$ for example $i$.
-- The bias row vector is added to **every** row (broadcasting, Lecture 6).
+- The bias row vector is added to **every** row (broadcasting).
 - Each layer feeds the next: $\mathbf Z^{[2]}$ uses $\mathbf A^{[1]}$, not $\mathbf A^{[0]}$.
 
 ## Forward propagation in PyTorch
@@ -331,7 +331,7 @@ torch.allclose(A2, model(X))      # True
 - `nn.Linear(in, out)` stores $\mathbf W^{[l]}$ with shape (out, in), exactly as on the previous slides, and computes `X @ W.T + b`.
 - So `model(X)` **is** the batch formula: our hand-written forward pass gives the same result.
 - `nn.Sequential` applies the layers in order: forward propagation.
-- The weights start with small random values; training (part 7b) adjusts them.
+- The weights start with small random values; training (part 5b) adjusts them.
 :::
 ::::
 
@@ -379,7 +379,7 @@ $$
 | task | output activation | loss (PyTorch) |
 |:---|:---|:---|
 | binary classification | sigmoid: $P(y = 1 \mid \mathbf x)$ | `nn.BCEWithLogitsLoss` |
-| $K$ classes | softmax (Lecture 3b) | `nn.CrossEntropyLoss` |
+| $K$ classes | softmax (Lecture 2b) | `nn.CrossEntropyLoss` |
 | regression | none (identity) | `nn.MSELoss` |
 
 . . .
@@ -387,7 +387,7 @@ $$
 **Hidden layers**: usually **ReLU**, the default choice in modern networks.
 
 - It is cheap to compute, and its slope is $1$ for all positive inputs.
-- Sigmoid and tanh **saturate**: for large $|z|$ their slope is almost $0$, which slows down gradient-based training (part 7b).
+- Sigmoid and tanh **saturate**: for large $|z|$ their slope is almost $0$, which slows down gradient-based training (part 5b).
 - A ReLU unit whose input is always negative outputs $0$ and stops learning ("dead" unit); leaky ReLU avoids this.
 
 ## Why must activations be nonlinear?
@@ -403,7 +403,7 @@ a **linear** model again, however many layers we stack.
 
 Points inside a ring cannot be separated by a straight line: logistic regression and a network without activation both fail (test accuracy 41% and 38%). With ReLU, the same 8 hidden units give 100%.
 
-## Summary of part 7a
+## Summary of part 5a
 
 - A **neuron** computes $a = g(\mathbf w\cdot\mathbf x + b)$; logistic regression is a one-neuron network.
 - A **layer** of $n^{[l]}$ neurons: $\mathbf z^{[l]} = \mathbf W^{[l]}\mathbf a^{[l-1]} + \mathbf b^{[l]}$, $\ \mathbf a^{[l]} = g^{[l]}(\mathbf z^{[l]})$, with $\mathbf W^{[l]} \in \mathbb R^{n^{[l]}\times n^{[l-1]}}$.
@@ -412,9 +412,9 @@ Points inside a ring cannot be separated by a straight line: logistic regression
 - **Activations**: ReLU in hidden layers; sigmoid, softmax or none at the output. They must be **nonlinear**, otherwise the whole network is linear.
 - In PyTorch: `nn.Sequential(nn.Linear(d, n1), nn.ReLU(), nn.Linear(n1, 1), ...)`.
 
-**Next, part 7b**: how to train a network: the computational graph, backpropagation and gradient descent, deeper networks, and MNIST in PyTorch.
+**Next, part 5b**: how to train a network: the computational graph, backpropagation and gradient descent, deeper networks, and MNIST in PyTorch.
 
-## Check your understanding: part 7a
+## Check your understanding: part 5a
 
 1. A network has layers of sizes $10 \to 8 \to 8 \to 3$. What are the shapes of $\mathbf W^{[1]}$, $\mathbf W^{[2]}$ and $\mathbf W^{[3]}$? How many parameters does it have?
 2. For a batch of $m = 32$ examples, what is the shape of $\mathbf Z^{[1]}$ in that network?
@@ -430,7 +430,7 @@ Points inside a ring cannot be separated by a straight line: logistic regression
 5. (a) none (identity), (b) softmax, (c) sigmoid.
 :::
 
-# Part 7b: backpropagation, deep networks and training {.part-slide}
+# Part 5b: backpropagation, deep networks and training {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Computational graphs, backpropagation, deep networks, vanishing gradients, neural networks in PyTorch
@@ -438,7 +438,7 @@ Computational graphs, backpropagation, deep networks, vanishing gradients, neura
 
 ## Where we are
 
-In part 7a we computed the output of a network, **forward propagation**:
+In part 5a we computed the output of a network, **forward propagation**:
 $$
 \mathbf Z^{[l]} = \mathbf A^{[l-1]}\big(\mathbf W^{[l]}\big)^{\top} + \mathbf b^{[l]},
 \qquad
@@ -448,7 +448,7 @@ $$
 
 . . .
 
-Part 7b **trains** the network, exactly as in Lectures 2 and 3:
+Part 5b **trains** the network, exactly as in Lectures 1 and 2:
 
 - a cost $J$ (cross-entropy for classification), minimised by gradient descent;
 - the new difficulty: the gradient with respect to **every** $\mathbf W^{[l]}$ and $\mathbf b^{[l]}$, through many layers;
@@ -512,13 +512,13 @@ $$
 
 . . .
 
-Only "easy" local derivatives are needed: $\partial a/\partial z = a(1 - a)$, $\ \partial z/\partial\mathbf w = \mathbf x$, $\ \partial z/\partial b = 1$. Averaging over the examples gives the gradient of Lecture 3a.
+Only "easy" local derivatives are needed: $\partial a/\partial z = a(1 - a)$, $\ \partial z/\partial\mathbf w = \mathbf x$, $\ \partial z/\partial b = 1$. Averaging over the examples gives the gradient of Lecture 2a.
 
 # Backpropagation for a two-layer network
 
 ## The forward pass
 
-One example, as a **row** vector (part 7a), hidden activation $g$, sigmoid output:
+One example, as a **row** vector (part 5a), hidden activation $g$, sigmoid output:
 $$
 \begin{aligned}
 \mathbf z^{[1]} &= \mathbf a^{[0]}\big(\mathbf W^{[1]}\big)^{\top} + \mathbf b^{[1]}, &
@@ -706,7 +706,7 @@ for $l = L, \dots, 1$.
 . . .
 
 - The backward pass needs $\mathbf A^{[l-1]}$ and $\mathbf Z^{[l]}$ from the forward pass, so they are **cached**.
-- Start of the backward pass: for a sigmoid output with binary cross-entropy, or softmax with cross-entropy (Lecture 3b), $d\mathbf Z^{[L]} = \mathbf A^{[L]} - \mathbf Y$ (with $\mathbf Y$ one-hot for softmax).
+- Start of the backward pass: for a sigmoid output with binary cross-entropy, or softmax with cross-entropy (Lecture 2b), $d\mathbf Z^{[L]} = \mathbf A^{[L]} - \mathbf Y$ (with $\mathbf Y$ one-hot for softmax).
 
 ## The whole picture
 
@@ -846,7 +846,7 @@ def test_loop(loader, model, loss_fn):
 
 The same code on scikit-learn's $8\times 8$ digits (1,797 images; network $64 \to 128 \to 128 \to 10$): **95.6%** test accuracy after 30 epochs; 24 of 540 test images are wrong (red). For MNIST, run the course notebook.
 
-## Summary of part 7b
+## Summary of part 5b
 
 - **Computational graph**: a forward pass computes values; a backward pass applies the chain rule from the output to every parameter, reusing each intermediate derivative.
 - **Backpropagation**, layer $l$ (mini-batch): $d\mathbf Z^{[l]} = d\mathbf A^{[l]} \odot g^{[l]\prime}(\mathbf Z^{[l]})$, $\ \frac{\partial J}{\partial \mathbf W^{[l]}} = \frac1m(d\mathbf Z^{[l]})^{\top}\mathbf A^{[l-1]}$, $\ \frac{\partial J}{\partial \mathbf b^{[l]}} = \frac1m\sum_{\text{rows}} d\mathbf Z^{[l]}$, $\ d\mathbf A^{[l-1]} = d\mathbf Z^{[l]}\mathbf W^{[l]}$.
@@ -854,9 +854,9 @@ The same code on scikit-learn's $8\times 8$ digits (1,797 images; network $64 \t
 - **Initialise randomly** to break symmetry; use **ReLU** and suitable initialisation against **vanishing gradients**.
 - **PyTorch**: define the layers in `nn.Module` and write `forward`; `loss.backward()` performs backpropagation; the optimiser updates the parameters.
 
-**Next, part 7c**: where the backpropagation equations come from, derived step by step and checked on a small example.
+**Next, part 5c**: where the backpropagation equations come from, derived step by step and checked on a small example.
 
-## Check your understanding: part 7b
+## Check your understanding: part 5b
 
 1. For $J = 3(a + bc)$ at $a = 1$, $b = 2$, $c = 4$, compute $\partial J/\partial b$ and $\partial J/\partial c$.
 2. In layer $l$, $\mathbf W^{[l]}$ has shape $(64, 128)$ and the mini-batch has $m = 32$ examples. What are the shapes of $\mathbf A^{[l-1]}$, $d\mathbf Z^{[l]}$ and $\partial J/\partial\mathbf W^{[l]}$?
@@ -872,7 +872,7 @@ The same code on scikit-learn's $8\times 8$ digits (1,797 images; network $64 \t
 5. Each backward step through a sigmoid multiplies by $\sigma'(z) \le 1/4$ (and by the weights), so the gradient shrinks geometrically with depth.
 :::
 
-# Part 7c: the mathematics behind backpropagation {.part-slide}
+# Part 5c: the mathematics behind backpropagation {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 The chain rule for vectors and matrices, local and accumulated derivatives, a worked example, any number of layers
@@ -880,7 +880,7 @@ The chain rule for vectors and matrices, local and accumulated derivatives, a wo
 
 ## Where we are
 
-Part 7b **stated** the backpropagation equations, checked them against autograd, and used them to train networks:
+Part 5b **stated** the backpropagation equations, checked them against autograd, and used them to train networks:
 $$
 d\mathbf z^{[l]} = d\mathbf a^{[l]} \odot g^{[l]\prime}\big(\mathbf z^{[l]}\big),
 \quad
@@ -893,7 +893,7 @@ $$
 
 . . .
 
-Part 7c shows **why** they hold:
+Part 5c shows **why** they hold:
 
 - the chain rule, applied entry by entry to vectors and matrices;
 - every gradient as a product of **local** ("easy") derivatives and **accumulated** derivatives from the loss;
@@ -903,7 +903,7 @@ Part 7c shows **why** they hold:
 
 ## Vectors and matrices: the chain rule entry by entry
 
-The chain rule of part 7b, for numbers, extends to vectors and matrices. In a network, the intermediate quantities are **vectors** ($\mathbf z$, $\mathbf a$) and the parameters are **matrices** ($\mathbf W$). Apply the rule to every entry, summing over every entry it passes through:
+The chain rule of part 5b, for numbers, extends to vectors and matrices. In a network, the intermediate quantities are **vectors** ($\mathbf z$, $\mathbf a$) and the parameters are **matrices** ($\mathbf W$). Apply the rule to every entry, summing over every entry it passes through:
 $$
 \frac{\partial L}{\partial W_{jk}} = \sum_{i}\frac{\partial L}{\partial z_i}\,\frac{\partial z_i}{\partial W_{jk}} .
 $$
@@ -920,7 +920,7 @@ keeping in mind that it stands for the sum above, for every entry $W_{jk}$. The 
 
 ## The network
 
-One example, as a row vector (as in parts 7a and 7b), hidden activation $g$ and sigmoid output:
+One example, as a row vector (as in parts 5a and 5b), hidden activation $g$ and sigmoid output:
 $$
 \begin{aligned}
 \mathbf z^{[1]} &= \mathbf a^{[0]}\big(\mathbf W^{[1]}\big)^{\top} + \mathbf b^{[1]}, &
@@ -978,7 +978,7 @@ $$
 = a^{[2]} - y .
 $$
 
-The prediction error, exactly as for logistic regression (Lecture 3a).
+The prediction error, exactly as for logistic regression (Lecture 2a).
 
 ## Layer 2: two steps back
 
@@ -1092,7 +1092,7 @@ $$
 - $dz^{[2]} = -0.47 < 0$: the network predicts $0.53$ for a positive example, so increasing $z^{[2]}$ would reduce the loss. Gradient descent ($\theta \leftarrow \theta - \alpha\,d\theta$) does exactly that.
 - $d\mathbf W^{[2]} < 0$: both hidden units are active ($a^{[1]} \approx 0.6$), so increasing either weight increases $z^{[2]}$.
 - Hidden unit 1 has a **positive** outgoing weight ($0.5$) and unit 2 a **negative** one ($-0.6$): so $d\mathbf z^{[1]}$ has opposite signs. Training pushes unit 1 to be more active and unit 2 to be less active.
-- The gradients of layer 1 are 2 to 5 times smaller than those of layer 2: each step back through a sigmoid multiplies by $\sigma' \le 0.25$ (vanishing gradients, part 7b).
+- The gradients of layer 1 are 2 to 5 times smaller than those of layer 2: each step back through a sigmoid multiplies by $\sigma' \le 0.25$ (vanishing gradients, part 5b).
 
 # Any number of layers
 
@@ -1112,7 +1112,7 @@ $$
 $$
 and from each ${\color{red}{\partial L/\partial\mathbf z^{[l]}}}$ we branch off to ${\color{purple}{\partial L/\partial\boldsymbol\Theta^{[l]}}}$ using $\partial\mathbf z^{[l]}/\partial\boldsymbol\Theta^{[l]}$.
 
-To get the gradient of layer $l - 1$, go through **exactly the same process** as for layer $l$, then continue one layer further. The four equations of this step are those of part 7b ("Forward and backward pass for layer $l$").
+To get the gradient of layer $l - 1$, go through **exactly the same process** as for layer $l$, then continue one layer further. The four equations of this step are those of part 5b ("Forward and backward pass for layer $l$").
 
 ## The algorithm
 
@@ -1135,7 +1135,7 @@ update:         W[l] -= alpha * dW[l];   b[l] -= alpha * db[l]     for every l
 
 Each layer needs only its own cached values and the error passed back from the layer above.
 
-## Summary of part 7c
+## Summary of part 5c
 
 - **Chain rule**: multiply local derivatives along a path; sum over all paths. For vectors and matrices, apply it entry by entry.
 - **Local ("easy") derivatives**: $\partial\mathbf a/\partial\mathbf z = g'(\mathbf z)$ (element-wise), $\partial\mathbf z/\partial\mathbf a = \mathbf W$, $\partial z_j/\partial w_{jk} = a_k$, $\partial z_j/\partial b_j = 1$.
@@ -1145,7 +1145,7 @@ Each layer needs only its own cached values and the error passed back from the l
 
 The optional appendix to this lecture gives a compact, rigorous derivation of the same results with matrix calculus.
 
-## Check your understanding: part 7c
+## Check your understanding: part 5c
 
 1. With $f = a_1 + a_1a_2$, $a_1 = 2\theta$, $a_2 = \theta^2$: compute $\partial f/\partial\theta$ with the chain rule.
 2. Why is $\partial a_j/\partial z_i = 0$ for $i \ne j$, but $\partial z_j/\partial a_k \ne 0$ for all $k$?
@@ -1163,7 +1163,7 @@ The optional appendix to this lecture gives a compact, rigorous derivation of th
 
 # Wrapping up
 
-## Lecture 7 at a glance
+## Lecture 5 at a glance
 
 | | one layer $l$, mini-batch (rows = examples) |
 |:---|:---|

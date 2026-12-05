@@ -1,18 +1,28 @@
 """
-Sketch-style figures for Lecture 7: Neural networks.
-    Part 7a, representation and forward propagation -> figures/neural-network-sketch/
-    Part 7b, backpropagation and training             -> figures/backprop-sketch/
-    Part 7c, the mathematics of backpropagation       -> figures/backprop-math-sketch/
-    (07_appendix_matrix_calculus.qmd uses figures/backprop-math-sketch/ as well)
+Sketch-style figures for Lecture 7: Convolutional neural networks.
+    part 7a   convolution, edge detection, padding and stride
+    part 7b   convolutions over volumes, pooling, CNN architectures
+    part 7c   transfer learning, data augmentation, face verification, neural style transfer
 
 Run from anywhere:
-    python scripts/make_figures_lecture07.py                  # all figures (the PyTorch runs take a minute)
-    python scripts/make_figures_lecture07.py network chain    # only figures whose name contains these words
+    python scripts/make_figures_lecture07.py                 # all figures
+    python scripts/make_figures_lecture07.py conv pool       # only figures whose name contains these words
 
-Requirements: numpy, scipy, matplotlib >= 3.7, scikit-learn (8 x 8 digits, make_circles);
-PyTorch for the vanishing-gradient and digit-training figures of part 7b; torchvision for the MNIST
-figures of part 7a (the MNIST data, about 60 MB, are downloaded once into data/MNIST). Fixed random seeds,
-so the numbers quoted on the slides are reproducible.
+Output: figures/cnn-sketch/*.png (relative to the project root).
+
+Requirements: numpy, scipy, matplotlib >= 3.7, scikit-learn (sample images, 8 x 8 digits), Pillow;
+PyTorch for the figures with trained networks, torchvision for the augmentation figure and for
+neural style transfer (fixed seeds, so the numbers quoted on the slides are reproducible).
+The photographs are scikit-learn's bundled sample images (sklearn.datasets.load_sample_image) and the
+University cloisters (styles/backgrounds/source/title-photo.jpg); the style images are generated here.
+
+Neural style transfer (figure key "nst") downloads the pretrained VGG-19 once (about 550 MB) and runs
+300 L-BFGS iterations per example (images of 256 pixels on a CPU, 384 on a GPU): about five
+minutes on a laptop CPU, under a minute on a GPU. Run it on its own with
+    python scripts/make_figures_lecture07.py nst
+Its figures are only computed if they do not exist yet, so later runs of the script skip it. To compute
+them again (e.g. after changing style_weight), add --force:
+    python scripts/make_figures_lecture07.py nst --force
 
 Fonts: the hand-drawn look uses the "xkcd Script" font (scripts/fonts/xkcd-script.ttf,
 CC BY-NC 3.0, https://github.com/ipython/xkcd-font). If it is missing, Matplotlib falls back to
@@ -37,10 +47,7 @@ from matplotlib import font_manager  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_A = ROOT / "figures" / "neural-network-sketch"   # part 7a
-OUT_B = ROOT / "figures" / "backprop-sketch"         # part 7b
-OUT_C = ROOT / "figures" / "backprop-math-sketch"    # part 7c and the appendix
-OUT = OUT_A                                          # set per figure in __main__
+OUT = ROOT / "figures" / "cnn-sketch"
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
 # Palette taken from the Beamer colour theme (beamercolorthemeCaltechBeaver.sty)
@@ -128,19 +135,27 @@ def data_points(ax, x, y, s=90, **kw):
 
 
 # --------------------------------------------------------------------------- helpers
-LAYER_COLORS = {"in": ("#E8F5E9", C["green"]), "hidden": ("#E3F2FD", C["blue"]), "out": ("#FCE4EC", C["red"])}
-FADE = "#DDDDDD"
+from scipy.signal import correlate2d  # noqa: E402
+from sklearn.datasets import load_digits, load_sample_image  # noqa: E402
+from sklearn.model_selection import train_test_split  # noqa: E402
+
+X_NG = np.array([[3, 0, 1, 2, 7, 4],
+                 [1, 5, 8, 9, 3, 1],
+                 [2, 7, 2, 5, 1, 3],
+                 [0, 1, 3, 1, 7, 8],
+                 [4, 2, 1, 6, 2, 8],
+                 [2, 4, 5, 2, 3, 9]])
+K_VERT = np.array([[1, 0, -1], [1, 0, -1], [1, 0, -1]])
 
 
-def box(ax, xc, yc, text, w, h, fc="#FCE4EC", ec="k", fs=15, lw=2, color="k", round_=0.15):
-    ax.add_patch(FancyBboxPatch((xc - w / 2, yc - h / 2), w, h,
-                                boxstyle=f"round,pad=0.04,rounding_size={round_}", fc=fc, ec=ec, lw=lw))
+def box(ax, xc, yc, text, w, h, fc="#FCE4EC", ec="k", fs=15, lw=2, color="k"):
+    ax.add_patch(FancyBboxPatch((xc - w / 2, yc - h / 2), w, h, boxstyle="round,pad=0.04,rounding_size=0.12",
+                                fc=fc, ec=ec, lw=lw))
     ax.text(xc, yc, text, ha="center", va="center", fontsize=fs, color=color)
 
 
-def arrow(ax, p, q, color="k", lw=1.6, ms=14, style="-|>", rad=0.0, shrink=0.0):
-    ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle=style, lw=lw, color=color, mutation_scale=ms,
-                                                    shrinkA=shrink, shrinkB=shrink,
+def arrow(ax, p, q, color="k", lw=2.0, ms=16, rad=0.0):
+    ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", lw=lw, color=color, mutation_scale=ms,
                                                     connectionstyle=f"arc3,rad={rad}"))
 
 
@@ -151,823 +166,716 @@ def blank(ax, xlim, ylim):
     ax.axis("off")
 
 
-def neuron(ax, xc, yc, r, kind="hidden", label=None, fs=14, faded=False, lw=2.0):
-    fc, ec = LAYER_COLORS[kind]
-    if faded:
-        fc, ec = "#F7F7F7", FADE
-    ax.add_patch(plt.Circle((xc, yc), r, fc=fc, ec=ec, lw=lw, zorder=4))
-    if label:
-        ax.text(xc, yc, label, ha="center", va="center", fontsize=fs, zorder=5, color="k" if not faded else FADE)
+def grid(ax, M, x0, y0, cell=1.0, fc="white", fmt="{:g}", fs=13, hl=None, hl_color=None, shade=None, vmax=None,
+         hide=None, lw=1.4):
+    """Draw matrix M with its top-left corner at (x0, y0). hl = (row, col, h, w) highlight rectangle."""
+    rows, cols = M.shape
+    for r in range(rows):
+        for c in range(cols):
+            col = fc
+            if shade is not None:
+                v = shade[r, c] / (vmax or max(1e-9, np.abs(shade).max()))
+                g = 1 - 0.45 * np.clip(v, 0, 1)            # light shades keep the dark digits readable
+                col = (g, g, g)
+            ax.add_patch(plt.Rectangle((x0 + c * cell, y0 - (r + 1) * cell), cell, cell, fc=col, ec="k", lw=lw))
+            if hide is not None and hide[r, c]:
+                continue
+            ax.text(x0 + (c + 0.5) * cell, y0 - (r + 0.5) * cell, fmt.format(M[r, c]), ha="center", va="center",
+                    fontsize=fs, color="k")
+    if hl is not None:
+        r, c, h, w = hl
+        ax.add_patch(plt.Rectangle((x0 + c * cell, y0 - (r + h) * cell), w * cell, h * cell, fill=False,
+                                   ec=hl_color or C["red"], lw=3.2, zorder=6))
 
 
-def connect(ax, p, q, r, color="k", lw=1.3, ms=11):
-    """Arrow from circle centre p to circle centre q (both of radius r)."""
-    d = np.array(q, float) - np.array(p, float)
-    u = d / np.linalg.norm(d)
-    arrow(ax, tuple(np.array(p) + u * r), tuple(np.array(q) - u * r), color=color, lw=lw, ms=ms)
+def load_gray(name="china.jpg"):
+    return load_sample_image(name).mean(axis=2) / 255.0
 
 
-def layer_positions(n, x, spacing, yc=0.0):
-    return [(x, yc + spacing * ((n - 1) / 2 - k)) for k in range(n)]
-
-
-# --------------------------------------------------------------------------- graph helpers
-def node_box(ax, xc, yc, text, w, h=0.62, kind="op", fs=15):
-    styles = {"leaf": ("#E3F2FD", C["blue"]), "data": ("#F5F5F5", "k"), "op": ("#FFF8E1", "k"),
-              "loss": ("#FCE4EC", C["red"])}
-    fc, ec = styles[kind]
-    box(ax, xc, yc, text, w, h, fc=fc, ec=ec, fs=fs)
-
-
-def edge(ax, p, wp, q, wq, color="k", lw=1.7, rad=0.0):
-    """Arrow from the right side of box p (width wp) to the left side of box q (width wq)."""
-    arrow(ax, (p[0] + wp / 2 + 0.05, p[1]), (q[0] - wq / 2 - 0.08, q[1]), color=color, lw=lw, ms=15, rad=rad)
-
-
-def red(ax, x, y, text, fs=13, ha="center", va="top"):
-    ax.text(x, y, text, ha=ha, va=va, fontsize=fs, color=C["red"])
-
-
-# =========================================================================== part 7a
-# --------------------------------------------------------------------------- figures: motivation
-def fig_housing_relu():
-    rng = np.random.default_rng(2)
-    x = np.sort(rng.uniform(2.6, 9.5, 9))
-    y = 0.85 * (x - 2.2) + rng.normal(0, 0.35, x.size)
+# --------------------------------------------------------------------------- 7a
+def fig_cv_tasks():
+    flower = load_sample_image("flower.jpg")
+    china = load_sample_image("china.jpg")
     with sketchy():
-        fig, ax = plt.subplots(figsize=(6.0, 4.4))
-        fig.subplots_adjust(left=0.14, right=0.97, bottom=0.1, top=0.96)
-        arrow_axes(ax, "size $x$", "price $y$", xlim=(0, 10.5), ylim=(-0.6, 7.5))
-        xs = np.linspace(0, 10, 300)
-        ax.plot(xs, np.maximum(0, 0.85 * (xs - 2.2)), color=C["blue"], lw=3)
-        data_points(ax, x, y, s=110)
-        ax.text(0.6, 6.2, "$\\hat y = \\max(0,\\ wx + b)$", fontsize=17, color=C["blue"])
-        ax.annotate("flat at 0: no\nnegative prices", xy=(1.2, 0.05), xytext=(0.5, 2.6), fontsize=13,
-                    color=C["grey"], arrowprops=dict(arrowstyle="-|>", color=C["grey"], lw=1.4))
-        save(fig, "housing_relu")
-
-
-INPUTS = ["size $x_1$", "bedrooms $x_2$", "postcode $x_3$", "wealth $x_4$"]
-
-
-def fig_housing_networks():
-    """1 neuron -> hidden layer with hand-made features -> fully connected hidden layer."""
-    ys = [3.3, 2.1, 0.9, -0.3]
-    hidden = [(5.0, 3.0), (5.0, 1.5), (5.0, 0.0)]
-    feat = ["family size", "walkability", "school quality"]
-    links = [(0, 0), (1, 0), (2, 1), (2, 2), (3, 2)]
-    r = 0.42
-    for step in (1, 2, 3):
-        with sketchy():
-            fig, ax = plt.subplots(figsize=(10, 4.6))
-            fig.subplots_adjust(0, 0, 1, 1)
-            blank(ax, (-0.3, 10.6), (-1.4, 4.2))
-            for (yk, lab) in zip(ys, INPUTS):
-                box(ax, 1.3, yk, lab, 2.4, 0.7, fc="#E8F5E9", ec=C["green"], fs=14)
-            out = (7.6, 1.5) if step > 1 else (5.6, 1.5)
-            neuron(ax, *out, r, "out")
-            arrow(ax, (out[0] + r, out[1]), (out[0] + 1.5, out[1]), lw=2)
-            ax.text(out[0] + 1.6, out[1], "price $y$", va="center", fontsize=16)
-            if step == 1:
-                for yk in ys:
-                    arrow(ax, (2.55, yk), tuple(np.array(out) - r * (np.array(out) - np.array((2.55, yk))) /
-                                                 np.linalg.norm(np.array(out) - np.array((2.55, yk)))), lw=1.3, ms=11)
-                ax.text(5.6, 2.4, "one neuron", ha="center", fontsize=14, color=C["red"])
-            else:
-                for (k, h) in enumerate(hidden):
-                    neuron(ax, *h, r, "hidden")
-                    connect(ax, h, out, r)
-                pairs = links if step == 2 else [(i, j) for i in range(4) for j in range(3)]
-                for i, j in pairs:
-                    p0, h = np.array((2.55, ys[i])), np.array(hidden[j])
-                    arrow(ax, tuple(p0), tuple(h - r * (h - p0) / np.linalg.norm(h - p0)), lw=1.2 if step == 3 else 1.5,
-                          ms=11)
-                if step == 2:
-                    for (h, f) in zip(hidden, feat):
-                        ax.text(h[0], h[1] + 0.55, f, ha="center", fontsize=13, color=C["blue"],
-                                bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.85), zorder=6)
-                else:
-                    ax.text(5.0, -1.05, "hidden layer: every input feeds every unit,\n"
-                                        "the network learns its own features", ha="center", fontsize=13, color=C["blue"])
-            save(fig, f"housing_network_step{step}")
-
-
-# --------------------------------------------------------------------------- figures: representation
-def _two_layer(ax, highlight=None, r=0.38, labels=True):
-    xin = layer_positions(3, 1.0, 1.25, 1.5)
-    hid = layer_positions(4, 4.0, 1.15, 1.5)
-    out = (7.0, 1.5)
-    for k, p in enumerate(xin):
-        neuron(ax, *p, r, "in", f"$x_{k + 1}$", fs=15)
-    for j, h in enumerate(hid):
-        faded = highlight is not None and j != highlight
-        neuron(ax, *h, r, "hidden", f"$a_{j + 1}^{{[1]}}$", fs=13, faded=faded)
-        for k, p in enumerate(xin):
-            on = highlight is None or j == highlight
-            connect(ax, p, h, r, color="k" if on else FADE, lw=1.3 if on else 0.9)
-            if highlight is not None and j == highlight:
-                mid = 0.42 * np.array(p) + 0.58 * np.array(h)
-                ax.text(mid[0], mid[1] + 0.14, f"$w_{{{j + 1}{k + 1}}}^{{[1]}}$", fontsize=12, color=C["purple"],
-                        ha="center", bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.9), zorder=6)
-        connect(ax, h, out, r, color="k" if highlight is None else FADE, lw=1.3 if highlight is None else 0.9)
-    neuron(ax, *out, r, "out", "$a^{[2]}$", fs=13, faded=highlight is not None)
-    arrow(ax, (out[0] + r, out[1]), (out[0] + 1.1, out[1]), color="k" if highlight is None else FADE, lw=1.8)
-    ax.text(out[0] + 1.2, out[1], "$\\hat y$", va="center", fontsize=17, color="k" if highlight is None else FADE)
-    if labels:
-        for xc, t, a in [(1.0, "input layer", "$\\mathbf{a}^{[0]} = \\mathbf{x}$"), (4.0, "hidden layer", "$\\mathbf{a}^{[1]}$"),
-                         (7.0, "output layer", "$a^{[2]} = \\hat y$")]:
-            ax.text(xc, -1.25, t, ha="center", fontsize=14, color=C["orange"])
-            ax.text(xc, -1.75, a, ha="center", fontsize=14)
-
-
-def fig_two_layer():
-    for step, hl in [(1, None), (2, 0), (3, 1)]:
-        with sketchy():
-            fig, ax = plt.subplots(figsize=(7.4, 5.0))
-            fig.subplots_adjust(0, 0, 1, 1)
-            blank(ax, (0.2, 8.8), (-2.2, 4.1))
-            _two_layer(ax, highlight=hl)
-            save(fig, f"two_layer_step{step}")
-
-
-def fig_neuron_zoom():
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(8.6, 3.4))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (0, 10.4), (-0.4, 3.6))
-        r = 0.36
-        xin = layer_positions(3, 0.8, 1.05, 1.6)
-        for k, p in enumerate(xin):
-            neuron(ax, *p, r, "in", f"$x_{k + 1}$", fs=14)
-            arrow(ax, (p[0] + r, p[1]), (3.05, 1.6 + 0.25 * (1 - k)), lw=1.5)
-        ax.add_patch(FancyBboxPatch((3.1, 0.75), 4.4, 1.7, boxstyle="round,pad=0.05,rounding_size=0.8",
-                                    fc="#E3F2FD", ec=C["blue"], lw=2.2))
-        ax.plot([5.3, 5.3], [0.85, 2.35], color=C["blue"], lw=2)
-        ax.text(4.2, 1.6, "$z = \\mathbf{w}\\cdot\\mathbf{x} + b$", ha="center", va="center", fontsize=16)
-        ax.text(6.4, 1.6, "$a = \\sigma(z)$", ha="center", va="center", fontsize=16)
-        ax.text(4.2, 0.35, "weighted sum", ha="center", fontsize=13, color=C["grey"])
-        ax.text(6.4, 0.35, "activation", ha="center", fontsize=13, color=C["grey"])
-        arrow(ax, (7.55, 1.6), (8.8, 1.6), lw=2)
-        ax.text(9.0, 1.6, "$a$", va="center", fontsize=18)
-        ax.text(5.3, 3.05, "one neuron = logistic regression", ha="center", fontsize=15, color=C["red"])
-        save(fig, "neuron_zoom")
-
-
-def _deep(ax, sizes=(6, 7, 7, 7, 7, 7, 4), r=0.22, dx=1.3, dy=0.62):
-    pos = []
-    for l, n in enumerate(sizes):
-        kind = "in" if l == 0 else ("out" if l == len(sizes) - 1 else "hidden")
-        P = layer_positions(n, 0.6 + l * dx, dy, 2.2)
-        for p in P:
-            neuron(ax, *p, r, kind, lw=1.5)
-        pos.append(P)
-    for A, B in zip(pos[:-1], pos[1:]):
-        for p in A:
-            for q in B:
-                d = np.array(q) - np.array(p)
-                u = d / np.linalg.norm(d)
-                ax.plot([p[0] + u[0] * r, q[0] - u[0] * r], [p[1] + u[1] * r, q[1] - u[1] * r], color=C["navy"],
-                        lw=0.5, alpha=0.6, zorder=2)
-    return pos
-
-
-def fig_architectures():
-    with sketchy():
-        # 1. deep fully connected network
-        fig, ax = plt.subplots(figsize=(9.6, 4.8))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (-0.2, 9.4), (-0.6, 5.0))
-        _deep(ax)
-        ax.text(4.5, -0.35, "fully connected (dense) network: Lecture 7", ha="center", fontsize=15,
-                color=C["navy"])
-        save(fig, "architectures_step1")
-        # 2. convolutional network
-        fig, ax = plt.subplots(figsize=(9.6, 4.8))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (-0.2, 9.4), (-0.6, 5.0))
-        ax.add_patch(plt.Rectangle((0.2, 1.2), 1.6, 1.6, fc="#FFF8E1", ec="k", lw=2))
-        ax.text(1.0, 2.0, "image", ha="center", va="center", fontsize=13)
-        for k in range(4):
-            ax.add_patch(plt.Rectangle((2.5 + 0.18 * k, 1.0 + 0.18 * k), 1.5, 1.5, fc="#E3F2FD", ec="k", lw=1.6))
-        for k in range(6):
-            ax.add_patch(plt.Rectangle((4.8 + 0.14 * k, 1.35 + 0.14 * k), 0.9, 0.9, fc="#E8F5E9", ec="k", lw=1.4))
-        for k in range(8):
-            neuron(ax, 7.3, 0.5 + 0.48 * k, 0.17, "hidden", lw=1.3)
-        for k in range(3):
-            neuron(ax, 8.6, 1.4 + 0.6 * k, 0.2, "out", lw=1.4)
-        for xa, xb, y in [(1.85, 2.45, 2.0), (4.65, 4.75, 2.0), (6.55, 7.05, 2.2), (7.5, 8.35, 2.0)]:
-            arrow(ax, (xa, y), (xb, y), lw=1.8)
-        for xc, t in [(3.4, "convolution\n+ ReLU"), (5.6, "pooling"), (7.3, "dense"), (8.6, "classes")]:
-            ax.text(xc, 0.1 if xc < 7 else -0.15, t, ha="center", fontsize=12)
-        ax.text(4.5, -0.45 if False else 4.55, "convolutional neural network (CNN): Lecture 8", ha="center",
-                fontsize=15, color=C["navy"])
-        save(fig, "architectures_step2")
-        # 3. recurrent network, unrolled in time
-        fig, ax = plt.subplots(figsize=(9.6, 4.8))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (-0.2, 9.4), (-0.6, 5.0))
-        for k, t in enumerate(["t - 1", "t", "t + 1"]):
-            xc = 2.2 + 2.6 * k
-            neuron(ax, xc, 0.7, 0.36, "in", f"$x_{{{t}}}$", fs=12)
-            box(ax, xc, 2.2, f"$h_{{{t}}}$", 1.0, 0.7, fc="#E3F2FD", ec=C["blue"], fs=13)
-            neuron(ax, xc, 3.7, 0.36, "out", f"$o_{{{t}}}$", fs=12)
-            arrow(ax, (xc, 1.08), (xc, 1.83), lw=1.8)
-            arrow(ax, (xc, 2.57), (xc, 3.32), lw=1.8)
-            if k < 2:
-                arrow(ax, (xc + 0.55, 2.2), (xc + 2.05, 2.2), lw=1.8, color=C["blue"])
-        arrow(ax, (0.6, 2.2), (1.65, 2.2), lw=1.8, color=C["blue"])
-        arrow(ax, (7.85, 2.2), (8.9, 2.2), lw=1.8, color=C["blue"])
-        ax.text(0.3, 2.2, "...", fontsize=18, va="center")
-        ax.text(9.0, 2.2, "...", fontsize=18, va="center")
-        ax.text(4.5, 4.55, "recurrent neural network (RNN), unrolled in time: Lecture 9", ha="center",
-                fontsize=15, color=C["navy"])
-        ax.text(4.5, -0.35, "the hidden state $h$ carries information along the sequence", ha="center",
-                fontsize=13, color=C["blue"])
-        save(fig, "architectures_step3")
-
-
-# --------------------------------------------------------------------------- figures: data and activations
-def fig_image_to_vector():
-    from sklearn.datasets import load_digits
-
-    img = load_digits().images[0].astype(int)          # an 8 x 8 "0" with grey values 0..16
-    with sketchy():
-        fig = plt.figure(figsize=(12, 4.6))
-        ax = fig.add_axes([0.02, 0.06, 0.36, 0.78])
-        ax.imshow(img, cmap="gray_r", vmin=0, vmax=30)          # light shades, so dark digits stay readable
-        for i in range(8):
-            for j in range(8):
-                ax.text(j, i, str(img[i, j]), ha="center", va="center", fontsize=11, color="k")
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.set_title("8 x 8 image: 64 grey values", fontsize=15)
-        ax2 = fig.add_axes([0.42, 0.42, 0.56, 0.2])
-        flat = img.flatten()[:24]
-        ax2.imshow(flat[None, :], cmap="gray_r", vmin=0, vmax=30, aspect="auto")
-        for j, v in enumerate(flat):
-            ax2.text(j, 0, str(v), ha="center", va="center", fontsize=11, color="k")
-        ax2.set_xticks([])
-        ax2.set_yticks([])
-        ax2.set_title("flattened row by row: $\\mathbf{x} \\in \\mathbb{R}^{64}$ (first 24 entries)", fontsize=15)
-        fig.text(0.40, 0.52, "$\\Rightarrow$", fontsize=28, ha="center", va="center")
-        fig.text(0.7, 0.18, "MNIST: 28 x 28 images, so $\\mathbf{x} \\in \\mathbb{R}^{784}$", fontsize=15,
-                 ha="center", color=C["navy"])
-        save(fig, "image_to_vector")
-
-
-def fig_activations():
-    z = np.linspace(-5, 5, 400)
-    funcs = [("sigmoid $\\sigma(z)$", 1 / (1 + np.exp(-z)), (-0.1, 1.1)),
-             ("tanh$(z)$", np.tanh(z), (-1.15, 1.15)),
-             ("ReLU$(z) = \\max(0, z)$", np.maximum(0, z), (-0.6, 5.2)),
-             ("leaky ReLU, $\\alpha = 0.1$", np.where(z >= 0, z, 0.1 * z), (-0.8, 5.2))]
-    with sketchy():
-        fig, axs = plt.subplots(1, 4, figsize=(12.5, 3.5))
-        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.16, top=0.86, wspace=0.28)
-        for ax, (title, f, yl) in zip(axs, funcs):
-            ax.axhline(0, color=C["light"], lw=1)
-            ax.axvline(0, color=C["light"], lw=1)
-            ax.plot(z, f, color=C["red"], lw=3)
-            ax.set_title(title, fontsize=15)
-            ax.set_ylim(*yl)
-            ax.set_xticks([-4, 0, 4])
-            ax.set_xlabel("$z$")
-            despine(ax)
-        save(fig, "activations")
-
-
-def fig_why_nonlinear():
-    from sklearn.datasets import make_circles
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.model_selection import train_test_split
-    from sklearn.neural_network import MLPClassifier
-
-    X, y = make_circles(300, noise=0.12, factor=0.45, random_state=0)
-    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
-    models = [("logistic regression", LogisticRegression()),
-              ("8 hidden units, no activation", MLPClassifier((8,), activation="identity", max_iter=5000,
-                                                               random_state=0)),
-              ("8 hidden units, ReLU", MLPClassifier((8,), activation="relu", max_iter=5000, random_state=0))]
-    lim = (-1.5, 1.5)
-    g1, g2 = np.meshgrid(np.linspace(*lim, 300), np.linspace(*lim, 300))
-    with sketchy():
-        fig, axs = plt.subplots(1, 3, figsize=(12, 4.3))
-        fig.subplots_adjust(left=0.02, right=0.99, bottom=0.04, top=0.88, wspace=0.08)
-        for ax, (name, model) in zip(axs, models):
-            model.fit(X_tr, y_tr)
-            Z = model.predict(np.c_[g1.ravel(), g2.ravel()]).reshape(g1.shape)
-            ax.contourf(g1, g2, Z, levels=[-0.5, 0.5, 1.5], colors=[C["blue"], C["red"]], alpha=0.12)
-            ax.contour(g1, g2, Z, levels=[0.5], colors="k", linewidths=2.2)
-            ax.scatter(X_tr[y_tr == 0, 0], X_tr[y_tr == 0, 1], marker="o", s=30, facecolor="white",
-                       edgecolor=C["blue"], linewidths=1.6, zorder=5)
-            ax.scatter(X_tr[y_tr == 1, 0], X_tr[y_tr == 1, 1], marker="x", s=30, color=C["red"], linewidths=1.8,
-                       zorder=5)
-            ax.set_title(f"{name}: {model.score(X_te, y_te):.0%}", fontsize=15)
-            ax.set_xlim(*lim)
-            ax.set_ylim(*lim)
-            ax.set_aspect("equal")
+        fig, axs = plt.subplots(1, 2, figsize=(11, 4.2))
+        fig.subplots_adjust(left=0.01, right=0.99, bottom=0.02, top=0.88, wspace=0.05)
+        axs[0].imshow(flower)
+        axs[0].set_title("classification: is this a flower? (0/1)", fontsize=15)
+        axs[1].imshow(china)
+        axs[1].add_patch(plt.Rectangle((95, 25), 400, 300, fill=False, ec=C["red"], lw=3))
+        axs[1].text(100, 55, "building", color="k", fontsize=15, bbox=dict(fc="white", ec=C["red"], lw=1.5))
+        axs[1].set_title("object detection: what is where?", fontsize=15)
+        for ax in axs:
             ax.set_xticks([])
             ax.set_yticks([])
-            despine(ax)
-        save(fig, "why_nonlinear")
+        save(fig, "cv_tasks")
 
 
-def _mnist_train():
-    """The MNIST training images (60,000 x 28 x 28) and labels. Downloaded once into data/MNIST."""
-    from torchvision import datasets
-
-    ds = datasets.MNIST(root=ROOT / "data", train=True, download=True)
-    return ds.data.numpy(), ds.targets.numpy()
-
-
-def fig_mnist_digits():
-    """Three examples of every digit from the MNIST training set."""
-    X, y = _mnist_train()
+def fig_sobel():
+    g = load_gray("china.jpg")
+    sobel_v = np.array([[1, 0, -1], [2, 0, -2], [1, 0, -1]])
+    gv = np.abs(correlate2d(g, sobel_v, mode="valid"))
+    gh = np.abs(correlate2d(g, sobel_v.T, mode="valid"))
     with sketchy():
-        fig, axs = plt.subplots(3, 10, figsize=(10, 3.4))
-        fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.9, wspace=0.06, hspace=0.06)
-        for d in range(10):
-            idx = np.where(y == d)[0][:3]
-            axs[0, d].set_title(str(d), fontsize=16)
-            for r, i in enumerate(idx):
-                axs[r, d].imshow(X[i], cmap="gray", vmin=0, vmax=255)
-                axs[r, d].set_xticks([])
-                axs[r, d].set_yticks([])
-        save(fig, "mnist_digits")
+        fig, axs = plt.subplots(1, 3, figsize=(12.5, 3.6))
+        fig.subplots_adjust(left=0.01, right=0.99, bottom=0.02, top=0.86, wspace=0.05)
+        for ax, im, t in [(axs[0], g, "greyscale image"), (axs[1], gv, "vertical edges (Sobel)"),
+                          (axs[2], gh, "horizontal edges (Sobel)")]:
+            ax.imshow(im, cmap="gray_r" if im is not g else "gray", vmax=None if im is g else np.quantile(im, 0.99))
+            ax.set_title(t, fontsize=15)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        save(fig, "sobel")
 
 
-def fig_zero_vs_one():
-    """Binary problem: zeros (y = 0) versus ones (y = 1)."""
-    X, y = _mnist_train()
-    with sketchy():
-        fig, axs = plt.subplots(2, 4, figsize=(7.2, 3.9))
-        fig.subplots_adjust(left=0.1, right=0.99, bottom=0.02, top=0.98, wspace=0.06, hspace=0.08)
-        for r, d in enumerate([0, 1]):
-            for c, i in enumerate(np.where(y == d)[0][:4]):
-                axs[r, c].imshow(X[i], cmap="gray", vmin=0, vmax=255)
-                axs[r, c].set_xticks([])
-                axs[r, c].set_yticks([])
-            axs[r, 0].set_ylabel(f"$y = {d}$", fontsize=17, rotation=0, labelpad=30, va="center")
-        save(fig, "zero_vs_one")
-
-
-# =========================================================================== part 7b
-# --------------------------------------------------------------------------- figures
-def fig_simple_graph():
-    """J = 3(a + bc) with a = 5, b = 3, c = 2."""
-    leaves = {"a": (1.0, 3.6, "$a = 5$", "$\\partial J/\\partial a = 3$"),
-              "b": (1.0, 2.2, "$b = 3$", "$\\partial J/\\partial b = 6$"),
-              "c": (1.0, 0.8, "$c = 2$", "$\\partial J/\\partial c = 9$")}
-    ops = {"u": (4.2, 1.5, "$u = bc$", "6", "$\\partial J/\\partial u = 3$"),
-           "v": (7.0, 2.6, "$v = a + u$", "11", "$\\partial J/\\partial v = 3$"),
-           "J": (9.8, 2.6, "$J = 3v$", "33", "")}
-    W = {"a": 1.5, "b": 1.5, "c": 1.5, "u": 1.7, "v": 2.0, "J": 1.6}
-    P = {k: v[:2] for k, v in {**leaves, **ops}.items()}
-    edges = [("b", "u"), ("c", "u"), ("a", "v"), ("u", "v"), ("v", "J")]
-    for step in (1, 2):
+def fig_conv_steps():
+    out = correlate2d(X_NG, K_VERT, mode="valid")
+    positions = [(0, 0), (0, 1), (3, 3)]
+    for step, (r, c) in enumerate(positions, start=1):
+        shown = np.zeros_like(out, dtype=bool)
+        if step == 1:
+            shown[0, 0] = True
+        elif step == 2:
+            shown[0, :2] = True
+        else:
+            shown[:] = True
         with sketchy():
-            fig, ax = plt.subplots(figsize=(11, 4.4))
+            fig, ax = plt.subplots(figsize=(12, 4.6))
             fig.subplots_adjust(0, 0, 1, 1)
-            blank(ax, (0, 11.2), (-0.2, 4.8))
-            for p, q in edges:
-                edge(ax, P[p], W[p], P[q], W[q])
-            for k, (xc, yc, lab, grad) in leaves.items():
-                node_box(ax, xc, yc, lab, W[k], kind="leaf")
-                if step == 2:
-                    red(ax, xc, yc - 0.4, grad)
-            for k, (xc, yc, lab, val, grad) in ops.items():
-                node_box(ax, xc, yc, lab, W[k], kind="loss" if k == "J" else "op")
-                ax.text(xc, yc + 0.4, f"= {val}", ha="center", va="bottom", fontsize=14, color=C["navy"])
-                if step == 2 and grad:
-                    red(ax, xc, yc - 0.4, grad)
-            ax.text(5.6, 4.45, "forward: values from left to right", ha="center", fontsize=14, color=C["navy"])
-            if step == 2:
-                ax.text(5.6, 0.05, "backward: derivatives of $J$ from right to left (chain rule)", ha="center",
-                        fontsize=14, color=C["red"])
-            save(fig, f"simple_graph_step{step}")
+            blank(ax, (-0.3, 16.6), (-0.6, 6.9))
+            grid(ax, X_NG, 0, 6.3, hl=(r, c, 3, 3))
+            ax.text(3, -0.3, "input $6 \\times 6$", ha="center", fontsize=14)
+            ax.text(6.7, 3.3, "$\\ast$", fontsize=26, ha="center", va="center")
+            grid(ax, K_VERT, 7.5, 4.8, fc="#FFF8E1")
+            ax.text(9.0, 1.2, "filter $3 \\times 3$", ha="center", fontsize=14)
+            ax.text(11.2, 3.3, "$=$", fontsize=24, ha="center", va="center")
+            grid(ax, out, 12.0, 5.3, fc="#FCE4EC", hide=~shown, hl=(r, c, 1, 1) if step < 3 else None)
+            ax.text(14.0, 0.6, "output $4 \\times 4$", ha="center", fontsize=14)
+            save(fig, f"conv_step{step}")
+    print("    conv output:\n", out)
 
 
-def fig_logreg_graph():
+def fig_edge_example():
+    left = np.array([[10, 10, 10, 0, 0, 0]] * 6)
     with sketchy():
-        fig, ax = plt.subplots(figsize=(11.5, 3.6))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (0, 12.2), (-0.4, 3.6))
-        leaves = [(1.0, 2.6, "$\\mathbf{x}$", "data"), (1.0, 1.5, "$\\mathbf{w}$", "leaf"), (1.0, 0.4, "$b$", "leaf")]
-        for xc, yc, t, k in leaves:
-            node_box(ax, xc, yc, t, 0.9, kind=k)
-        z = (4.4, 1.5, "$z = \\mathbf{w}\\cdot\\mathbf{x} + b$", 2.6)
-        a = (7.6, 1.5, "$a = \\sigma(z)$", 1.9)
-        L = (10.6, 1.5, "$L(a, y)$", 1.7)
-        for xc, yc, _, _ in leaves:
-            edge(ax, (xc, yc), 0.9, z[:2], z[3])
-        edge(ax, z[:2], z[3], a[:2], a[3])
-        edge(ax, a[:2], a[3], L[:2], L[3])
-        node_box(ax, *z[:3], z[3])
-        node_box(ax, *a[:3], a[3])
-        node_box(ax, *L[:3], L[3], kind="loss")
-        red(ax, 10.6, 1.05, "start", fs=12)
-        red(ax, 7.6, 1.05, "$da = -\\frac{y}{a} + \\frac{1 - y}{1 - a}$")
-        red(ax, 4.4, 1.05, "$dz = da\\,\\sigma'(z) = a - y$")
-        red(ax, 1.75, 1.95, "$d\\mathbf{w} = (a - y)\\,\\mathbf{x}$", ha="left", va="center")
-        red(ax, 1.75, 0.1, "$db = a - y$", ha="left", va="center")
-        ax.text(6.1, 3.25, "notation: $d\\theta = \\partial L / \\partial \\theta$ for one example", ha="center",
-                fontsize=14, color=C["red"])
-        save(fig, "logreg_graph")
+        fig, axs = plt.subplots(2, 1, figsize=(11, 6.6))
+        fig.subplots_adjust(0, 0, 1, 1, hspace=0.05)
+        for ax, X, t in [(axs[0], left, "bright to dark"), (axs[1], left[:, ::-1], "dark to bright")]:
+            blank(ax, (-0.3, 17.5), (-0.4, 6.6))
+            out = correlate2d(X, K_VERT, mode="valid")
+            grid(ax, X, 0, 6.3, cell=0.95, shade=X, vmax=10, fs=12)
+            ax.text(6.4, 3.3, "$\\ast$", fontsize=24, ha="center", va="center")
+            grid(ax, K_VERT, 7.1, 4.75, cell=0.95, shade=K_VERT + 1, vmax=2, fs=12)
+            ax.text(10.6, 3.3, "$=$", fontsize=22, ha="center", va="center")
+            grid(ax, out, 11.3, 5.25, cell=0.95, shade=out - out.min(), vmax=max(1, np.ptp(out)), fs=12)
+            ax.text(16.0, 3.0, t, fontsize=15, ha="left", va="center", color=C["navy"], rotation=90)
+        save(fig, "edge_example")
 
 
-def fig_backprop_flow():
-    """Two-layer network as a chain; backward arrows reuse every intermediate derivative."""
-    chain = [("$\\mathbf{a}^{[0]}$", "data", 0.9), ("$\\mathbf{z}^{[1]}$", "op", 0.9), ("$\\mathbf{a}^{[1]}$", "op", 0.9),
-             ("$\\mathbf{z}^{[2]}$", "op", 0.9), ("$a^{[2]}$", "op", 0.9), ("$L$", "loss", 0.8)]
-    xs = [0.8, 3.0, 5.2, 7.4, 9.6, 11.6]
-    y0 = 1.6
+def fig_filters():
+    filters = [("vertical", K_VERT), ("horizontal", K_VERT.T),
+               ("Sobel", np.array([[1, 0, -1], [2, 0, -2], [1, 0, -1]])),
+               ("Scharr", np.array([[3, 0, -3], [10, 0, -10], [3, 0, -3]]))]
     with sketchy():
-        fig, ax = plt.subplots(figsize=(12, 4.4))
+        fig, ax = plt.subplots(figsize=(12, 3.2))
         fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (0, 12.4), (-0.6, 4.2))
-        for (t, k, w), x in zip(chain, xs):
-            node_box(ax, x, y0, t, w, kind=k, fs=16)
-        for i in range(5):
-            edge(ax, (xs[i], y0), chain[i][2], (xs[i + 1], y0), chain[i + 1][2])
-        for x, lab in [(3.0, 1), (7.4, 2)]:
-            node_box(ax, x - 0.55, 3.3, f"$\\mathbf{{W}}^{{[{lab}]}}$", 0.9, kind="leaf", fs=14)
-            node_box(ax, x + 0.55, 3.3, f"$\\mathbf{{b}}^{{[{lab}]}}$", 0.8, kind="leaf", fs=14)
-            arrow(ax, (x - 0.45, 2.95), (x - 0.12, y0 + 0.36), lw=1.5, ms=13)
-            arrow(ax, (x + 0.45, 2.95), (x + 0.12, y0 + 0.36), lw=1.5, ms=13)
-            red(ax, x - 1.15, 3.3, f"$d\\mathbf{{W}}^{{[{lab}]}}$", ha="right", va="center")
-            red(ax, x + 1.1, 3.3, f"$d\\mathbf{{b}}^{{[{lab}]}}$", ha="left", va="center")
-        for i in range(5, 1, -1):
-            arrow(ax, (xs[i] - 0.25, y0 - 0.4), (xs[i - 1] + 0.25, y0 - 0.4), color=C["red"], lw=2, ms=15, rad=-0.35)
-        arrow(ax, (xs[1] - 0.25, y0 - 0.4), (xs[1] - 0.4, y0 - 0.35), color=C["red"], lw=0.01, ms=1)
-        for x, lab in zip(xs[1:5], ["$d\\mathbf{z}^{[1]}$", "$d\\mathbf{a}^{[1]}$", "$d\\mathbf{z}^{[2]}$", "$da^{[2]}$"]):
-            red(ax, x, y0 - 0.95, lab, fs=14)
-        ax.text(6.2, -0.45, "backward pass: every $d(\\cdot)$ is computed once and reused", ha="center",
-                fontsize=14, color=C["red"])
-        save(fig, "backprop_flow")
+        blank(ax, (-0.3, 17.6), (-0.9, 3.9))
+        for k, (name, K) in enumerate(filters):
+            x0 = 0.4 + 4.4 * k
+            grid(ax, K, x0, 3.2, fc="#FFF8E1")
+            ax.text(x0 + 1.5, -0.45, name, ha="center", fontsize=15)
+        save(fig, "filters")
 
 
-def fig_deep_network():
-    sizes = [3, 5, 5, 3, 1]
-    r, dx, dy = 0.28, 2.1, 0.78
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(10.5, 4.8))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (-0.2, 10.6), (-1.6, 4.4))
-        pos = []
-        for l, n in enumerate(sizes):
-            kind = "in" if l == 0 else ("out" if l == len(sizes) - 1 else "hidden")
-            P = layer_positions(n, 0.8 + l * dx, dy, 1.8)
-            for p in P:
-                neuron(ax, *p, r, kind, lw=1.8)
-            pos.append(P)
-            ax.text(0.8 + l * dx, -0.85, f"$l = {l}$", ha="center", fontsize=14, color=C["orange"])
-            ax.text(0.8 + l * dx, -1.35, f"$n^{{[{l}]}} = {n}$", ha="center", fontsize=14)
-        for A, B in zip(pos[:-1], pos[1:]):
-            for p in A:
-                for q in B:
-                    connect(ax, p, q, r, lw=0.8, ms=7)
-        arrow(ax, (pos[-1][0][0] + r, pos[-1][0][1]), (pos[-1][0][0] + 1.0, pos[-1][0][1]), lw=1.8)
-        ax.text(pos[-1][0][0] + 1.1, pos[-1][0][1], "$\\hat y$", fontsize=17, va="center")
-        ax.text(5.0, 4.15, "$L = 4$ layers (the input layer is not counted)", ha="center", fontsize=14,
-                color=C["navy"])
-        save(fig, "deep_network")
-
-
-def fig_blocks():
-    """Forward and backward pass as a chain of layer blocks."""
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(12, 4.6))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (0, 12.4), (-0.4, 4.6))
-        xs = [2.4, 5.4, 9.0]
-        names = ["layer 1", "layer $l$", "layer $L$"]
-        for x, n in zip(xs, names):
-            box(ax, x, 3.3, n, 1.6, 0.75, fc="#E3F2FD", ec=C["blue"], fs=14)
-            box(ax, x, 1.1, n, 1.6, 0.75, fc="#FCE4EC", ec=C["red"], fs=14)
-            arrow(ax, (x, 2.9), (x, 1.5), color=C["grey"], lw=1.4, ms=12)
-            ax.text(x + 0.1, 2.2, "cache", fontsize=11, color=C["grey"], va="center")
-        ax.text(0.55, 3.3, "$\\mathbf{A}^{[0]}$", fontsize=15, va="center")
-        arrow(ax, (1.0, 3.3), (1.57, 3.3), lw=1.8)
-        ax.text(3.9, 3.3, "...", fontsize=18, ha="center", va="center")
-        arrow(ax, (3.23, 3.3), (3.7, 3.3), lw=1.8)
-        arrow(ax, (4.1, 3.3), (4.57, 3.3), lw=1.8)
-        ax.text(6.6, 3.62, "$\\mathbf{A}^{[l]}$", fontsize=14, ha="center")
-        arrow(ax, (6.23, 3.3), (7.0, 3.3), lw=1.8)
-        ax.text(7.4, 3.3, "...", fontsize=18, ha="center", va="center")
-        arrow(ax, (7.75, 3.3), (8.17, 3.3), lw=1.8)
-        arrow(ax, (9.83, 3.3), (10.5, 3.3), lw=1.8)
-        box(ax, 11.3, 3.3, "$J$", 1.0, 0.7, fc="#FCE4EC", ec=C["red"], fs=15)
-        ax.text(4.5, 4.15, "forward: $\\mathbf{Z}^{[l]} = \\mathbf{A}^{[l-1]}(\\mathbf{W}^{[l]})^{\\top} + \\mathbf{b}^{[l]}$, "
-                           "$\\mathbf{A}^{[l]} = g^{[l]}(\\mathbf{Z}^{[l]})$", ha="center", fontsize=14, color=C["navy"])
-        arrow(ax, (11.3, 2.92), (10.3, 1.35), color=C["red"], lw=1.8, rad=-0.2)
-        ax.text(10.95, 1.95, "$d\\mathbf{A}^{[L]}$", fontsize=13, color=C["red"])
-        for (xa, xb) in [(8.17, 7.75), (7.0, 6.23), (4.57, 4.1), (3.7, 3.23)]:
-            arrow(ax, (xa, 1.1), (xb, 1.1), color=C["red"], lw=1.8)
-        ax.text(7.4, 1.1, "...", fontsize=18, ha="center", va="center", color=C["red"])
-        ax.text(3.9, 1.1, "...", fontsize=18, ha="center", va="center", color=C["red"])
-        ax.text(6.6, 1.38, "$d\\mathbf{A}^{[l-1]}$", fontsize=13, ha="center", color=C["red"])
-        for x, l in zip(xs, ["1", "l", "L"]):
-            ax.text(x, 0.45, f"$d\\mathbf{{W}}^{{[{l}]}},\\ d\\mathbf{{b}}^{{[{l}]}}$", ha="center", va="top",
-                    fontsize=13, color=C["red"])
-        ax.text(6.2, -0.25, "backward: each layer receives $d\\mathbf{A}^{[l]}$, returns $d\\mathbf{A}^{[l-1]}$ and its own "
-                           "gradients", ha="center", fontsize=14, color=C["red"])
-        save(fig, "blocks")
-
-
-def fig_vanishing():
+def _digits_data():
     import torch
+
+    d = load_digits()
+    X = torch.tensor(d.images / 16.0, dtype=torch.float32).unsqueeze(1)        # (1797, 1, 8, 8)
+    y = torch.tensor(d.target)
+    idx_tr, idx_te = train_test_split(np.arange(len(y)), test_size=0.3, random_state=0, stratify=d.target)
+    return X, y, idx_tr, idx_te
+
+
+def _small_cnn():
     from torch import nn
 
-    torch.manual_seed(0)
-    Xb = torch.randn(256, 64)
-    yb = torch.randint(0, 2, (256, 1)).float()
-    results = []
-    for label, act, he in [("sigmoid", nn.Sigmoid, False), ("ReLU, default init", nn.ReLU, False),
-                           ("ReLU, He init", nn.ReLU, True)]:
-        torch.manual_seed(0)
-        layers = []
-        for _ in range(10):
-            lin = nn.Linear(64, 64)
-            if he:
-                nn.init.kaiming_normal_(lin.weight, nonlinearity="relu")
-                nn.init.zeros_(lin.bias)
-            layers += [lin, act()]
-        net = nn.Sequential(*layers, nn.Linear(64, 1))
-        nn.functional.binary_cross_entropy_with_logits(net(Xb), yb).backward()
-        results.append((label, [net[2 * l].weight.grad.norm().item() for l in range(10)]))
-    cols = [C["red"], C["orange"], C["green"]]
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(8, 4.4))
-        fig.subplots_adjust(left=0.13, right=0.97, bottom=0.15, top=0.95)
-        for (label, g), col in zip(results, cols):
-            ax.semilogy(np.arange(1, 11), g, color=col, lw=2.8, marker="o", ms=6, label=label)
-        ax.set_xlabel("layer $l$ (1 = closest to the input)")
-        ax.set_ylabel("$\\|\\partial J / \\partial \\mathbf{W}^{[l]}\\|$ (log scale)")
-        ax.set_xticks(range(1, 11))
-        ax.legend(loc="lower right", fontsize=13, frameon=False)
-        despine(ax)
-        save(fig, "vanishing")
-    for label, g in results:
-        print(f"    {label}: layer 1 {g[0]:.1e}, layer 10 {g[-1]:.1e}")
+    return nn.Sequential(
+        nn.Conv2d(1, 8, kernel_size=3, padding=1), nn.ReLU(), nn.MaxPool2d(2),     # 8 x 4 x 4
+        nn.Conv2d(8, 16, kernel_size=3, padding=1), nn.ReLU(), nn.MaxPool2d(2),    # 16 x 2 x 2
+        nn.Flatten(), nn.Linear(64, 10))
 
 
-def _train_digits(epochs=30):
+def _mlp():
+    from torch import nn
+
+    return nn.Sequential(nn.Flatten(), nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 10))
+
+
+def _train(model, X, y, idx_tr, idx_te, epochs=40, lr=0.1, seed=0):
     import torch
     from torch import nn
     from torch.utils.data import DataLoader, TensorDataset
-    from sklearn.datasets import load_digits
-    from sklearn.model_selection import train_test_split
 
-    digits = load_digits()
-    X = torch.tensor(digits.data / 16.0, dtype=torch.float32)
-    y = torch.tensor(digits.target)
-    idx_tr, idx_te = train_test_split(np.arange(len(y)), test_size=0.3, random_state=0, stratify=digits.target)
-    loader = DataLoader(TensorDataset(X[idx_tr], y[idx_tr]), batch_size=64, shuffle=True)
-    X_te, y_te = X[idx_te], y[idx_te]
-    torch.manual_seed(0)
-    model = nn.Sequential(nn.Linear(64, 128), nn.ReLU(), nn.Linear(128, 128), nn.ReLU(), nn.Linear(128, 10))
+    torch.manual_seed(seed)
+    loader = DataLoader(TensorDataset(X[idx_tr], y[idx_tr]), batch_size=32, shuffle=True)
+    opt = torch.optim.SGD(model.parameters(), lr=lr)
     loss_fn = nn.CrossEntropyLoss()
-    optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
-    hist = []
+    accs = []
     for _ in range(epochs):
         model.train()
-        total = 0.0
         for Xb, yb in loader:
             loss = loss_fn(model(Xb), yb)
-            optimizer.zero_grad()
+            opt.zero_grad()
             loss.backward()
-            optimizer.step()
-            total += loss.item() * len(yb)
+            opt.step()
         model.eval()
         with torch.no_grad():
-            pred_te = model(X_te).argmax(dim=1)
-            acc = (pred_te == y_te).float().mean().item()
-            tr_acc = (model(X[idx_tr]).argmax(dim=1) == y[idx_tr]).float().mean().item()
-        hist.append((total / len(idx_tr), tr_acc, acc))
-    return np.array(hist), digits.images[idx_te], y_te.numpy(), pred_te.numpy()
+            accs.append((model(X[idx_te]).argmax(1) == y[idx_te]).float().mean().item())
+    return accs
 
 
-def fig_digits_training():
-    hist, imgs, y_te, pred = _train_digits()
-    ep = np.arange(1, len(hist) + 1)
+def fig_learned_filters_and_cnn_vs_mlp():
+    import torch
+
+    X, y, idx_tr, idx_te = _digits_data()
+    torch.manual_seed(0)
+    cnn = _small_cnn()
+    acc_cnn = _train(cnn, X, y, idx_tr, idx_te)
+    torch.manual_seed(0)
+    mlp = _mlp()
+    acc_mlp = _train(mlp, X, y, idx_tr, idx_te)
+    n_cnn = sum(p.numel() for p in cnn.parameters())
+    n_mlp = sum(p.numel() for p in mlp.parameters())
+    W = cnn[0].weight.detach().numpy()[:, 0]                  # (8, 3, 3)
+    x0 = X[idx_te[0]:idx_te[0] + 1]
+    with torch.no_grad():
+        fmap = torch.relu(cnn[0](x0))[0].numpy()             # (8, 8, 8)
     with sketchy():
-        fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2))
-        fig.subplots_adjust(left=0.08, right=0.98, bottom=0.16, top=0.9, wspace=0.25)
-        a1.plot(ep, hist[:, 0], color=C["blue"], lw=3)
-        a1.set_xlabel("epoch")
-        a1.set_ylabel("training loss")
-        a1.set_title("cross-entropy loss", fontsize=16)
-        despine(a1)
-        a2.plot(ep, 100 * hist[:, 1], color=C["blue"], lw=2.6, label="training set")
-        a2.plot(ep, 100 * hist[:, 2], color=C["red"], lw=2.6, label="test set")
-        a2.set_ylim(0, 102)
-        a2.set_xlabel("epoch")
-        a2.set_ylabel("accuracy (%)")
-        a2.set_title(f"test accuracy after {len(hist)} epochs: {100 * hist[-1, 2]:.1f}%", fontsize=16)
-        a2.legend(loc="lower right", fontsize=13, frameon=False)
-        despine(a2)
-        save(fig, "digits_training")
-        fig, axs = plt.subplots(2, 8, figsize=(11, 3.4))
-        fig.subplots_adjust(0.01, 0.02, 0.99, 0.9, wspace=0.15, hspace=0.45)
-        wrong = np.where(pred != y_te)[0][:4]
-        right = np.where(pred == y_te)[0][:16 - len(wrong)]
-        show = np.r_[right[:12], wrong]
-        for ax, i in zip(axs.ravel(), show):
-            ax.imshow(imgs[i], cmap="gray_r")
+        fig, axs = plt.subplots(2, 9, figsize=(12.5, 3.6), gridspec_kw=dict(width_ratios=[1.3] + [1] * 8))
+        fig.subplots_adjust(left=0.01, right=0.99, bottom=0.03, top=0.86, wspace=0.12, hspace=0.3)
+        axs[0, 0].axis("off")
+        axs[0, 0].text(0.5, 0.5, "learned\n3 x 3\nfilters", ha="center", va="center", fontsize=13,
+                       transform=axs[0, 0].transAxes)
+        axs[1, 0].imshow(X[idx_te[0], 0].numpy(), cmap="gray_r")
+        axs[1, 0].set_title("input", fontsize=12)
+        for k in range(8):
+            v = np.abs(W[k]).max()
+            axs[0, k + 1].imshow(W[k], cmap="RdBu_r", vmin=-v, vmax=v)
+            axs[1, k + 1].imshow(fmap[k], cmap="gray_r")
+            axs[0, k + 1].set_title(f"filter {k + 1}", fontsize=11)
+        for ax in axs.ravel():
             ax.set_xticks([])
             ax.set_yticks([])
-            ok = pred[i] == y_te[i]
-            ax.set_title(f"pred {pred[i]}" + ("" if ok else f" (is {y_te[i]})"), fontsize=12,
-                         color=C["green"] if ok else C["red"])
-        save(fig, "digits_predictions")
-    print(f"    final: train loss {hist[-1, 0]:.4f}, train acc {hist[-1, 1]:.4f}, test acc {hist[-1, 2]:.4f}; "
-          f"wrong {int((pred != y_te).sum())} of {len(y_te)}")
-
-
-# =========================================================================== part 7c (and appendix)
-# --------------------------------------------------------------------------- long version
-def fig_chain():
-    """Two-layer network as a chain of mappings: local ('easy') derivatives in blue, accumulated ones in red."""
-    xs = [0.8, 3.1, 5.4, 7.7, 10.0, 12.0]
-    names = ["$\\mathbf{a}^{[0]}$", "$\\mathbf{z}^{[1]}$", "$\\mathbf{a}^{[1]}$", "$\\mathbf{z}^{[2]}$", "$a^{[2]}$", "$L$"]
-    kinds = ["data", "op", "op", "op", "op", "loss"]
-    local = [None, "$g'(\\mathbf{z}^{[1]})$", "$\\mathbf{W}^{[2]}$", "$\\sigma'(z^{[2]})$", "$\\partial L/\\partial a^{[2]}$"]
-    acc = {4: "$\\partial L/\\partial a^{[2]}$", 3: "$\\partial L/\\partial z^{[2]}$", 2: "$\\partial L/\\partial \\mathbf{a}^{[1]}$",
-           1: "$\\partial L/\\partial \\mathbf{z}^{[1]}$"}
-    y0 = 1.7
-    for step in (1, 2, 3):
-        with sketchy():
-            fig, ax = plt.subplots(figsize=(12.5, 4.6))
-            fig.subplots_adjust(0, 0, 1, 1)
-            blank(ax, (0, 12.9), (-0.7, 4.4))
-            for x, t, k in zip(xs, names, kinds):
-                node_box(ax, x, y0, t, 0.95, kind=k, fs=16)
-            for i in range(5):
-                edge(ax, (xs[i], y0), 0.95, (xs[i + 1], y0), 0.95)
-                if local[i]:
-                    ax.text((xs[i] + xs[i + 1]) / 2, y0 + 0.12, local[i], ha="center", va="bottom", fontsize=12,
-                            color=C["blue"])
-            for x, lab in [(3.1, 1), (7.7, 2)]:
-                node_box(ax, x - 0.6, 3.5, f"$\\mathbf{{W}}^{{[{lab}]}}$", 0.95, kind="leaf", fs=14)
-                node_box(ax, x + 0.6, 3.5, f"$\\mathbf{{b}}^{{[{lab}]}}$", 0.85, kind="leaf", fs=14)
-                arrow(ax, (x - 0.5, 3.15), (x - 0.12, y0 + 0.36), lw=1.5, ms=13)
-                arrow(ax, (x + 0.5, 3.15), (x + 0.12, y0 + 0.36), lw=1.5, ms=13)
-            show = {1: [], 2: [4, 3], 3: [4, 3, 2, 1]}[step]
-            for i in show:
-                red(ax, xs[i], y0 - 0.45, acc[i], fs=13)
-            if step >= 2:
-                for i in range(5, 3, -1):
-                    arrow(ax, (xs[i] - 0.3, y0 - 0.95), (xs[i - 1] + 0.3, y0 - 0.95), color=C["red"], lw=2, ms=14)
-                red(ax, 7.7 - 1.25, 3.5, "$\\partial L/\\partial \\mathbf{W}^{[2]}$", ha="right", va="center")
-                red(ax, 7.7 + 1.15, 3.5, "$\\partial L/\\partial \\mathbf{b}^{[2]}$", ha="left", va="center")
-            if step == 3:
-                for i in range(3, 1, -1):
-                    arrow(ax, (xs[i] - 0.3, y0 - 0.95), (xs[i - 1] + 0.3, y0 - 0.95), color=C["red"], lw=2, ms=14)
-                red(ax, 3.1 - 1.25, 3.5, "$\\partial L/\\partial \\mathbf{W}^{[1]}$", ha="right", va="center")
-                red(ax, 3.1 + 1.15, 3.5, "$\\partial L/\\partial \\mathbf{b}^{[1]}$", ha="left", va="center")
-            caption = {1: "forward: a chain of simple mappings (blue: the local, 'easy' derivative of each step)",
-                       2: "layer 2: two steps back from the loss",
-                       3: "layer 1: the same steps, continued one layer further"}[step]
-            ax.text(6.4, -0.55, caption, ha="center", fontsize=14, color=C["navy"] if step == 1 else C["red"])
-            save(fig, f"chain_step{step}")
-
-
-def fig_chain_deep():
-    """L = 4: every layer repeats the same backward step."""
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(12.5, 3.8))
-        fig.subplots_adjust(0, 0, 1, 1)
-        blank(ax, (0, 12.9), (-0.6, 3.4))
-        xs = [0.6, 2.9, 5.2, 7.5, 9.8, 12.2]
-        labels = ["$\\mathbf{a}^{[0]}$", "$\\mathbf{a}^{[1]}$", "$\\mathbf{a}^{[2]}$", "$\\mathbf{a}^{[3]}$", "$\\mathbf{a}^{[4]}$", "$L$"]
-        for x, t in zip(xs, labels):
-            node_box(ax, x, 1.4, t, 0.9, kind="loss" if t == "$L$" else ("data" if x == 0.6 else "op"), fs=15)
-        for l in range(4):
-            xm = (xs[l] + xs[l + 1]) / 2
-            box(ax, xm, 2.75, f"layer {l + 1}: $\\mathbf{{W}}^{{[{l + 1}]}}, \\mathbf{{b}}^{{[{l + 1}]}}$", 2.0, 0.55,
-                fc="#E3F2FD", ec=C["blue"], fs=12)
-            arrow(ax, (xm, 2.45), (xm, 1.55), lw=1.4, ms=12)
-            red(ax, xm, 0.95, f"$d\\mathbf{{W}}^{{[{l + 1}]}}, d\\mathbf{{b}}^{{[{l + 1}]}}$", fs=12)
-        for i in range(5):
-            edge(ax, (xs[i], 1.4), 0.9, (xs[i + 1], 1.4), 0.9)
-        for i in range(5, 0, -1):
-            arrow(ax, (xs[i] - 0.3, 0.35), (xs[i - 1] + 0.3, 0.35), color=C["red"], lw=2, ms=14)
-        ax.text(6.4, -0.4, "backward: $d\\mathbf{a}^{[l]} \\to d\\mathbf{z}^{[l]} \\to d\\mathbf{W}^{[l]}, d\\mathbf{b}^{[l]}$ "
-                           "and $d\\mathbf{a}^{[l-1]}$, for $l = 4, 3, 2, 1$", ha="center", fontsize=14, color=C["red"])
-        save(fig, "chain_deep")
-
-
-# --------------------------------------------------------------------------- appendix
-def _matrix_panel(ax, M, title, vmax=None):
-    v = vmax if vmax is not None else 2.2 * np.abs(M).max()
-    ax.imshow(np.abs(M), cmap="Blues", vmin=0, vmax=v)
-    for (i, j), val in np.ndenumerate(M):
-        ax.text(j, i, "0" if abs(val) < 1e-12 else f"{val:.2f}", ha="center", va="center", fontsize=12, color="k")
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.set_title(title, fontsize=15)
-
-
-def fig_jacobians():
-    rng = np.random.default_rng(3)
-    W = np.round(rng.normal(0, 0.6, size=(4, 3)), 2)
-    z = rng.normal(size=4)
-    s = 1 / (1 + np.exp(-z))
-    D = np.diag(s * (1 - s))
-    p = np.exp([2.0, 1.0, 0.1])
-    p = p / p.sum()
-    S = np.diag(p) - np.outer(p, p)
-    with sketchy():
-        fig, axs = plt.subplots(1, 3, figsize=(12, 4.0), gridspec_kw=dict(width_ratios=[3, 4, 3]))
-        fig.subplots_adjust(left=0.02, right=0.98, bottom=0.04, top=0.84, wspace=0.25)
-        _matrix_panel(axs[0], W, "$\\partial\\mathbf{z}/\\partial\\mathbf{a} = \\mathbf{W}$ (dense)")
-        _matrix_panel(axs[1], D, "$\\partial\\mathbf{a}/\\partial\\mathbf{z} = \\mathrm{diag}(\\sigma'(\\mathbf{z}))$")
-        _matrix_panel(axs[2], S, "softmax: $\\mathrm{diag}(\\mathbf{p}) - \\mathbf{p}\\mathbf{p}^{\\top}$")
-        save(fig, "jacobians")
-
-
-def fig_gradcheck():
-    rng = np.random.default_rng(0)
-    x = rng.normal(size=5)
-    yv = np.array([0, 0, 1.0])
-    A = rng.normal(size=(8, 5)) * 0.5
-    c = rng.normal(size=8) * 0.1
-    B = rng.normal(size=(3, 8)) * 0.5
-    e = rng.normal(size=3) * 0.1
-
-    def loss(A):
-        h = np.tanh(A @ x + c)
-        s = B @ h + e
-        s = s - s.max()
-        return -np.log((np.exp(s) / np.exp(s).sum()) @ yv)
-
-    h = np.tanh(A @ x + c)
-    s = B @ h + e
-    pr = np.exp(s - s.max())
-    pr /= pr.sum()
-    gA = np.outer((B.T @ (pr - yv)) * (1 - h ** 2), x)          # backpropagation
-    eps = np.logspace(-12, -1, 23)
-    central, forward = [], []
-    for ep in eps:
-        nc, nf = np.zeros_like(A), np.zeros_like(A)
-        L0 = loss(A)
-        for idx in np.ndindex(A.shape):
-            old = A[idx]
-            A[idx] = old + ep
-            Lp = loss(A)
-            A[idx] = old - ep
-            Lm = loss(A)
-            A[idx] = old
-            nc[idx] = (Lp - Lm) / (2 * ep)
-            nf[idx] = (Lp - L0) / ep
-        rel = lambda n: np.linalg.norm(n - gA) / (np.linalg.norm(n) + np.linalg.norm(gA))  # noqa: E731
-        central.append(rel(nc))
-        forward.append(rel(nf))
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(7.6, 4.6))
-        fig.subplots_adjust(left=0.15, right=0.97, bottom=0.15, top=0.95)
-        ax.loglog(eps, forward, color=C["orange"], lw=2.6, marker="o", ms=4, label="forward difference")
-        ax.loglog(eps, central, color=C["blue"], lw=2.6, marker="o", ms=4, label="central difference")
-        ax.set_xlabel("step size $\\varepsilon$")
-        ax.set_ylabel("relative error vs. backprop")
-        ax.legend(loc="upper center", fontsize=13, frameon=False)
-        ax.text(1e-11, 1e-10, "rounding errors\ndominate", fontsize=12, color=C["grey"])
-        ax.text(3e-4, 1e-10, "truncation errors\ndominate", fontsize=12, color=C["grey"])
+        fig.text(0.5, 0.94, "top: the 8 filters of the first layer after training; bottom: their feature maps "
+                            "(after ReLU) for one test digit", ha="center", fontsize=13)
+        save(fig, "learned_filters")
+        fig, ax = plt.subplots(figsize=(7.6, 4.4))
+        fig.subplots_adjust(left=0.13, right=0.97, bottom=0.15, top=0.95)
+        ep = np.arange(1, len(acc_cnn) + 1)
+        ax.plot(ep, 100 * np.array(acc_mlp), color=C["orange"], lw=2.8, label=f"MLP, {n_mlp:,} parameters")
+        ax.plot(ep, 100 * np.array(acc_cnn), color=C["blue"], lw=2.8, label=f"small CNN, {n_cnn:,} parameters")
+        ax.set_ylim(0, 102)
+        ax.set_xlabel("epoch")
+        ax.set_ylabel("test accuracy (%)")
+        ax.legend(loc="lower right", fontsize=13, frameon=False)
         despine(ax)
-        save(fig, "gradcheck")
-    i = int(np.argmin(central))
-    print(f"    best central: {central[i]:.1e} at eps {eps[i]:.0e}; best forward: {min(forward):.1e}")
+        save(fig, "cnn_vs_mlp")
+    print(f"    CNN {n_cnn} params, final acc {acc_cnn[-1]:.4f}; MLP {n_mlp} params, final acc {acc_mlp[-1]:.4f}")
 
 
-FIGURES = {   # name: (output folder, function)
-    "housing_relu": (OUT_A, fig_housing_relu),
-    "housing_network": (OUT_A, fig_housing_networks),
-    "two_layer": (OUT_A, fig_two_layer),
-    "neuron_zoom": (OUT_A, fig_neuron_zoom),
-    "architectures": (OUT_A, fig_architectures),
-    "image_to_vector": (OUT_A, fig_image_to_vector),
-    "activations": (OUT_A, fig_activations),
-    "why_nonlinear": (OUT_A, fig_why_nonlinear),
-    "mnist_digits": (OUT_A, fig_mnist_digits),
-    "zero_vs_one": (OUT_A, fig_zero_vs_one),
-    "simple_graph": (OUT_B, fig_simple_graph),
-    "logreg_graph": (OUT_B, fig_logreg_graph),
-    "backprop_flow": (OUT_B, fig_backprop_flow),
-    "deep_network": (OUT_B, fig_deep_network),
-    "blocks": (OUT_B, fig_blocks),
-    "vanishing": (OUT_B, fig_vanishing),
-    "digits": (OUT_B, fig_digits_training),
-    "chain_step": (OUT_C, fig_chain),
-    "chain_deep": (OUT_C, fig_chain_deep),
-    "jacobians": (OUT_C, fig_jacobians),
-    "gradcheck": (OUT_C, fig_gradcheck),
+def fig_padding():
+    rng = np.random.default_rng(2)
+    X = rng.integers(0, 10, size=(6, 6))
+    P = np.pad(X, 1)
+    pad_mask = np.ones_like(P, dtype=bool)
+    pad_mask[1:-1, 1:-1] = False
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(11, 4.8))
+        fig.subplots_adjust(0, 0, 1, 1)
+        blank(ax, (-0.3, 16.6), (-1.0, 8.3))
+        for r in range(8):
+            for c in range(8):
+                ax.add_patch(plt.Rectangle((c, 8 - r - 1), 1, 1, fc="#E0E0E0" if pad_mask[r, c] else "white",
+                                           ec="k", lw=1.2))
+                ax.text(c + 0.5, 8 - r - 0.5, str(P[r, c]), ha="center", va="center", fontsize=12,
+                        color=C["grey"] if pad_mask[r, c] else "k")
+        ax.add_patch(plt.Rectangle((0, 5), 3, 3, fill=False, ec=C["red"], lw=3.2))
+        ax.text(4, -0.6, "$6 \\times 6$ input, padded with $p = 1$: $8 \\times 8$", ha="center", fontsize=14)
+        ax.text(9.9, 4.0, "$\\ast$ filter $3\\times 3$ $=$", fontsize=16, ha="center", va="center")
+        grid(ax, np.zeros((6, 6)), 11.6, 6.4, fc="#FCE4EC", hide=np.ones((6, 6), bool), cell=0.8)
+        ax.text(14.0, 1.0, "output $6 \\times 6$", ha="center", fontsize=14)
+        save(fig, "padding")
+
+
+def fig_stride_steps():
+    rng = np.random.default_rng(5)
+    X = rng.integers(0, 10, size=(7, 7))
+    K = np.array([[3, 4, 4], [1, 0, 2], [-1, 0, 3]])
+    out = correlate2d(X, K, mode="valid")[::2, ::2]
+    positions = [(0, 0), (0, 2), (2, 0)]
+    for step, (r, c) in enumerate(positions, start=1):
+        shown = np.zeros_like(out, dtype=bool)
+        if step == 1:
+            shown[0, 0] = True
+        elif step == 2:
+            shown[0, :2] = True
+        else:
+            shown[:] = True
+        with sketchy():
+            fig, ax = plt.subplots(figsize=(12, 4.6))
+            fig.subplots_adjust(0, 0, 1, 1)
+            blank(ax, (-0.3, 16.6), (-0.8, 7.4))
+            grid(ax, X, 0, 7.0, cell=0.95, hl=(r, c, 3, 3))
+            ax.text(3.3, -0.45, "input $7 \\times 7$, stride $s = 2$", ha="center", fontsize=14)
+            ax.text(7.4, 3.6, "$\\ast$", fontsize=26, ha="center", va="center")
+            grid(ax, K, 8.1, 5.0, fc="#FFF8E1")
+            ax.text(9.6, 1.4, "filter $3 \\times 3$", ha="center", fontsize=14)
+            ax.text(11.8, 3.6, "$=$", fontsize=24, ha="center", va="center")
+            grid(ax, out, 12.6, 5.1, fc="#FCE4EC", hide=~shown, hl=(r // 2, c // 2, 1, 1) if step < 3 else None)
+            ax.text(14.1, 1.4, "output $3 \\times 3$", ha="center", fontsize=14)
+            save(fig, f"stride_step{step}")
+    print("    stride input\n", X, "\n    stride output\n", out)
+
+
+# --------------------------------------------------------------------------- 7b
+def _cube(ax, x0, y0, n, depth, cell, colors, labels=None, alpha=1.0):
+    """Draw `depth` stacked n x n grids (back to front), offset diagonally."""
+    off = 0.35 * cell
+    for d in range(depth - 1, -1, -1):
+        dx, dy = d * off, d * off
+        for r in range(n):
+            for c in range(n):
+                ax.add_patch(plt.Rectangle((x0 + dx + c * cell, y0 + dy - (r + 1) * cell), cell, cell,
+                                           fc=colors[d], ec="k", lw=0.9, alpha=alpha))
+        if labels:
+            ax.text(x0 + dx + n * cell + 0.1, y0 + dy - 0.3 * cell, labels[d], fontsize=11, va="center")
+
+
+def fig_volume():
+    rgb = ["#FFCDD2", "#C8E6C9", "#BBDEFB"]
+    for name, n_filters in [("volume_one_filter", 1), ("volume_two_filters", 2)]:
+        with sketchy():
+            fig, ax = plt.subplots(figsize=(12, 4.6))
+            fig.subplots_adjust(0, 0, 1, 1)
+            blank(ax, (0, 16.4), (-1.2, 6.0))
+            _cube(ax, 0.2, 4.4, 6, 3, 0.62, rgb, labels=["R", "G", "B"][::-1] and ["R", "G", "B"])
+            ax.text(2.1, -0.4, "input $6 \\times 6 \\times 3$", ha="center", fontsize=14)
+            fcols = [["#FFE0B2"] * 3, ["#E1BEE7"] * 3]
+            outs = ["#FFE0B2", "#E1BEE7"]
+            for k in range(n_filters):
+                yk = 4.2 - 2.6 * k if n_filters == 2 else 3.4
+                ax.text(5.6, yk - 0.9, "$\\ast$", fontsize=22, ha="center", va="center")
+                _cube(ax, 6.2, yk, 3, 3, 0.55, fcols[k])
+                ax.text(7.4, yk - 2.05, f"filter {k + 1}: $3 \\times 3 \\times 3$", ha="center", fontsize=12)
+                arrow(ax, (8.9, yk - 0.9), (10.2, yk - 0.9))
+                grid(ax, np.zeros((4, 4)), 10.4, yk + 0.35, cell=0.5, fc=outs[k], hide=np.ones((4, 4), bool))
+                ax.text(11.4, yk - 1.9, "$4 \\times 4$", ha="center", fontsize=12)
+            if n_filters == 2:
+                arrow(ax, (12.6, 2.2), (13.4, 2.2))
+                _cube(ax, 13.6, 3.2, 4, 2, 0.5, outs[::-1])
+                ax.text(14.7, 0.3, "output $4 \\times 4 \\times 2$", ha="center", fontsize=13)
+            save(fig, name)
+
+
+def fig_pooling():
+    X = np.array([[1, 3, 2, 1], [2, 9, 1, 1], [1, 3, 2, 3], [5, 6, 1, 2]])
+    blocks = X.reshape(2, 2, 2, 2).swapaxes(1, 2)
+    mx = blocks.max(axis=(2, 3))
+    av = blocks.mean(axis=(2, 3))
+    cols = ["#BBDEFB", "#C8E6C9", "#FFE0B2", "#F8BBD0"]
+    with sketchy():
+        fig, axs = plt.subplots(1, 2, figsize=(12, 3.8))
+        fig.subplots_adjust(0.01, 0.02, 0.99, 0.86, wspace=0.05)
+        for ax, M, t, fmt in [(axs[0], mx, "max pooling ($f = 2$, $s = 2$)", "{:g}"),
+                              (axs[1], av, "average pooling ($f = 2$, $s = 2$)", "{:.2f}")]:
+            blank(ax, (-0.2, 8.6), (-0.4, 4.4))
+            for r in range(4):
+                for c in range(4):
+                    ax.add_patch(plt.Rectangle((c, 4 - r - 1), 1, 1, fc=cols[(r // 2) * 2 + c // 2], ec="k", lw=1.2))
+                    ax.text(c + 0.5, 4 - r - 0.5, str(X[r, c]), ha="center", va="center", fontsize=14)
+            arrow(ax, (4.3, 2.0), (5.3, 2.0))
+            for r in range(2):
+                for c in range(2):
+                    ax.add_patch(plt.Rectangle((5.6 + c * 1.2, 3.2 - (r + 1) * 1.2), 1.2, 1.2, fc=cols[r * 2 + c],
+                                               ec="k", lw=1.4))
+                    ax.text(5.6 + (c + 0.5) * 1.2, 3.2 - (r + 0.5) * 1.2, fmt.format(M[r, c]), ha="center",
+                            va="center", fontsize=14)
+            ax.set_title(t, fontsize=15)
+        save(fig, "pooling")
+
+
+def _block_diagram(name, layers, title=None, width=12.5):
+    """layers: list of (label, shape_text, kind) with kind in {in, conv, pool, fc, out}."""
+    styles = {"in": ("#F5F5F5", "k"), "conv": ("#E3F2FD", C["blue"]), "pool": ("#FFF8E1", C["orange"]),
+              "fc": ("#E8F5E9", C["green"]), "out": ("#FCE4EC", C["red"])}
+    n = len(layers)
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(width, 2.9))
+        fig.subplots_adjust(0, 0, 1, 1)
+        blank(ax, (0, 1.6 * n + 0.2), (-0.9, 2.2))
+        for k, (lab, shp, kind) in enumerate(layers):
+            xc = 0.9 + 1.6 * k
+            fc, ec = styles[kind]
+            box(ax, xc, 1.0, lab, 1.25, 1.0, fc=fc, ec=ec, fs=12)
+            ax.text(xc, -0.25, shp, ha="center", fontsize=11, color=C["navy"])
+            if k < n - 1:
+                arrow(ax, (xc + 0.66, 1.0), (xc + 0.95, 1.0), lw=1.6, ms=12)
+        if title:
+            ax.text(0.8 * n + 0.1, 1.95, title, ha="center", fontsize=13, color=C["navy"])
+        save(fig, name)
+
+
+def fig_architectures():
+    _block_diagram("example_net", [
+        ("input", "32 x 32 x 3", "in"), ("CONV1\n5 x 5, 8", "28 x 28 x 8", "conv"), ("POOL1\nmax 2", "14 x 14 x 8", "pool"),
+        ("CONV2\n5 x 5, 16", "10 x 10 x 16", "conv"), ("POOL2\nmax 2", "5 x 5 x 16", "pool"), ("flatten", "400", "in"),
+        ("FC3", "120", "fc"), ("FC4", "84", "fc"), ("softmax", "10", "out")])
+    _block_diagram("lenet5", [
+        ("input", "32 x 32 x 1", "in"), ("conv\n5 x 5, 6", "28 x 28 x 6", "conv"), ("avg pool\n2, s = 2", "14 x 14 x 6", "pool"),
+        ("conv\n5 x 5, 16", "10 x 10 x 16", "conv"), ("avg pool\n2, s = 2", "5 x 5 x 16", "pool"),
+        ("conv / FC\n120", "120", "fc"), ("FC", "84", "fc"), ("output", "10", "out")])
+
+
+# --------------------------------------------------------------------------- 7c
+def fig_transfer():
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(12, 4.6))
+        fig.subplots_adjust(0, 0, 1, 1)
+        blank(ax, (0, 15.5), (-0.6, 6.0))
+        ax.text(0.2, 5.4, "task 1: ImageNet, 1.2 million images, 1000 classes", fontsize=14, color=C["navy"])
+        box(ax, 1.3, 4.2, "image", 1.8, 0.9, fc="#F5F5F5")
+        box(ax, 6.2, 4.2, "convolutional layers (body)", 6.4, 1.0, fc="#E3F2FD", ec=C["blue"], fs=14)
+        box(ax, 11.6, 4.2, "head: 1000 classes", 3.0, 1.0, fc="#FCE4EC", ec=C["red"], fs=14)
+        arrow(ax, (2.25, 4.2), (2.95, 4.2))
+        arrow(ax, (9.45, 4.2), (10.05, 4.2))
+        ax.text(0.2, 2.4, "task 2: a few hundred images of bees and ants", fontsize=14, color=C["navy"])
+        box(ax, 1.3, 1.2, "image", 1.8, 0.9, fc="#F5F5F5")
+        box(ax, 6.2, 1.2, "same body: copied weights", 6.4, 1.0, fc="#E3F2FD", ec=C["blue"], fs=14)
+        box(ax, 11.6, 1.2, "new head: 2 classes", 3.0, 1.0, fc="#E8F5E9", ec=C["green"], fs=14)
+        arrow(ax, (2.25, 1.2), (2.95, 1.2))
+        arrow(ax, (9.45, 1.2), (10.05, 1.2))
+        arrow(ax, (6.2, 3.65), (6.2, 1.75), color=C["blue"], lw=2.4)
+        ax.text(6.4, 2.65, "reuse", fontsize=13, color=C["blue"])
+        ax.text(6.2, 0.2, "frozen, or fine-tuned with a small learning rate", ha="center", fontsize=12, color=C["grey"])
+        ax.text(11.6, 0.2, "trained from scratch", ha="center", fontsize=12, color=C["grey"])
+        save(fig, "transfer")
+
+
+def fig_augment():
+    import torch
+    from PIL import Image
+    from torchvision.transforms import v2
+
+    img = Image.fromarray(load_sample_image("flower.jpg"))
+    transforms = [("original", None),
+                  ("RandomResizedCrop", v2.RandomResizedCrop(size=(300, 400), scale=(0.3, 0.8), antialias=True)),
+                  ("RandomHorizontalFlip", v2.RandomHorizontalFlip(p=1.0)),
+                  ("ColorJitter", v2.ColorJitter(brightness=0.5, hue=0.3)),
+                  ("RandomRotation", v2.RandomRotation(degrees=30)),
+                  ("RandomPerspective", v2.RandomPerspective(distortion_scale=0.5, p=1.0))]
+    torch.manual_seed(3)
+    with sketchy():
+        fig, axs = plt.subplots(2, 3, figsize=(12, 5.6))
+        fig.subplots_adjust(0.01, 0.01, 0.99, 0.94, wspace=0.05, hspace=0.18)
+        for ax, (name, t) in zip(axs.ravel(), transforms):
+            out = img if t is None else t(img)
+            ax.imshow(out)
+            ax.set_title(name, fontsize=14)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        save(fig, "augment")
+
+
+PEOPLE = [dict(skin="#FFE0BD", hair=C["navy"], style="spiky"),
+          dict(skin="#F1C27D", hair="#8D5524", style="bob"),
+          dict(skin="#FFDBAC", hair="#E6A01E", style="flat"),
+          dict(skin="#C68642", hair="k", style="bald")]
+
+
+def draw_face(ax, x, y, s, person, variant=0):
+    """A simple cartoon face of `person` (0..3); `variant` changes expression and tilt slightly."""
+    p = PEOPLE[person]
+    tilt = [0, 8, -8][variant % 3]
+    from matplotlib.patches import Ellipse, Arc
+
+    ax.add_patch(Ellipse((x, y), 1.6 * s, 2.0 * s, angle=tilt, fc=p["skin"], ec="k", lw=1.6, zorder=3))
+    if p["style"] == "spiky":
+        for k in range(5):
+            xx = x - 0.7 * s + 0.35 * s * k
+            ax.add_patch(plt.Polygon([[xx - 0.18 * s, y + 0.75 * s], [xx, y + 1.3 * s], [xx + 0.18 * s, y + 0.75 * s]],
+                                     fc=p["hair"], ec="k", lw=1, zorder=4))
+    elif p["style"] == "bob":
+        ax.add_patch(Ellipse((x, y + 0.55 * s), 1.75 * s, 1.1 * s, angle=tilt, fc=p["hair"], ec="k", lw=1, zorder=2))
+        ax.add_patch(Ellipse((x, y + 0.75 * s), 1.4 * s, 0.6 * s, angle=tilt, fc=p["hair"], ec="none", zorder=4))
+    elif p["style"] == "flat":
+        ax.add_patch(plt.Rectangle((x - 0.75 * s, y + 0.62 * s), 1.5 * s, 0.32 * s, angle=tilt, fc=p["hair"], ec="k",
+                                   lw=1, zorder=4))
+    dx = 0.32 * s
+    for sgn in (-1, 1):
+        ax.add_patch(plt.Circle((x + sgn * dx, y + 0.18 * s), 0.09 * s, fc="k", zorder=5))
+    if variant % 3 == 1:
+        ax.add_patch(Arc((x, y - 0.35 * s), 0.7 * s, 0.4 * s, theta1=200, theta2=340, lw=1.8, zorder=5))
+    elif variant % 3 == 2:
+        ax.plot([x - 0.25 * s, x + 0.25 * s], [y - 0.42 * s, y - 0.42 * s], color="k", lw=1.8, zorder=5)
+    else:
+        ax.add_patch(Arc((x, y - 0.3 * s), 0.6 * s, 0.35 * s, theta1=200, theta2=340, lw=1.8, zorder=5))
+
+
+def fig_one_shot():
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(12, 4.0))
+        fig.subplots_adjust(0, 0, 1, 1)
+        blank(ax, (0, 16), (-0.4, 4.8))
+        ax.text(3.6, 4.35, "database: one photo per person", ha="center", fontsize=14, color=C["navy"])
+        for k in range(4):
+            draw_face(ax, 0.9 + 1.9 * k, 2.4, 0.7, k, 0)
+            ax.text(0.9 + 1.9 * k, 0.7, f"person {k + 1}", ha="center", fontsize=12)
+        ax.plot([8.3, 8.3], [0.2, 4.5], color=C["light"], lw=2)
+        draw_face(ax, 10.0, 2.4, 0.7, 1, 1)
+        ax.text(10.0, 0.7, "new photo", ha="center", fontsize=12)
+        arrow(ax, (11.0, 2.4), (12.2, 2.4))
+        ax.text(14.1, 2.6, "same as person 2", ha="center", fontsize=15, color=C["green"])
+        ax.text(14.1, 1.9, "(or: \"not recognised\")", ha="center", fontsize=12, color=C["grey"])
+        save(fig, "one_shot")
+
+
+def fig_siamese():
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(12, 4.6))
+        fig.subplots_adjust(0, 0, 1, 1)
+        blank(ax, (0, 16), (-0.6, 5.6))
+        rng = np.random.default_rng(1)
+        for row, (yc, person, var, lab) in enumerate([(4.0, 1, 0, "1"), (1.2, 1, 1, "2")]):
+            draw_face(ax, 1.0, yc, 0.6, person, var)
+            ax.text(1.0, yc - 1.05, f"$\\mathbf{{x}}^{{({lab})}}$", ha="center", fontsize=14)
+            arrow(ax, (1.7, yc), (2.7, yc))
+            box(ax, 5.0, yc, "CNN (same weights)", 4.4, 1.0, fc="#E3F2FD", ec=C["blue"], fs=14)
+            arrow(ax, (7.25, yc), (8.2, yc))
+            v = rng.uniform(0.2, 1.0, 8) if row == 0 else np.clip(v + rng.normal(0, 0.08, 8), 0.1, 1)
+            for k in range(8):
+                ax.add_patch(plt.Rectangle((8.4 + 0.42 * k, yc - 0.3), 0.42, 0.6, fc=plt.get_cmap("viridis")(v[k]),
+                                           ec="k", lw=0.8))
+            ax.text(10.1, yc + 0.55, f"encoding $\\mathbf{{f}}(\\mathbf{{x}}^{{({lab})}}) \\in \\mathbb{{R}}^{{128}}$",
+                    ha="center", fontsize=13)
+        arrow(ax, (12.0, 4.0), (13.2, 2.9), rad=-0.2)
+        arrow(ax, (12.0, 1.2), (13.2, 2.3), rad=0.2)
+        box(ax, 14.5, 2.6, "$d = \\|\\mathbf{f}(\\mathbf{x}^{(1)}) - \\mathbf{f}(\\mathbf{x}^{(2)})\\|^2$", 2.9, 1.0,
+            fc="#FCE4EC", ec=C["red"], fs=12)
+        ax.text(14.5, 1.6, "small: same person", ha="center", fontsize=12, color=C["green"])
+        save(fig, "siamese")
+
+
+def fig_triplet():
+    with sketchy():
+        fig, axs = plt.subplots(1, 2, figsize=(11.5, 4.4))
+        fig.subplots_adjust(0.02, 0.02, 0.98, 0.88, wspace=0.08)
+        for ax, (P, N, t) in zip(axs, [((3.6, 3.4), (1.9, 1.0), "before training: P far, N close"),
+                                        ((1.6, 2.4), (4.4, 0.6), "after training: margin $\\alpha$ between them")]):
+            blank(ax, (-0.2, 5.6), (-0.6, 4.6))
+            A = (1.0, 1.5)
+            for (pt, person, var, lab, col) in [(A, 1, 0, "A", C["navy"]), (P, 1, 1, "P", C["green"]),
+                                                 (N, 2, 2, "N", C["red"])]:
+                draw_face(ax, *pt, 0.38, person, var)
+                ax.text(pt[0] + 0.45, pt[1] + 0.45, lab, fontsize=16, color=col)
+            ax.plot([A[0], P[0]], [A[1], P[1]], color=C["green"], lw=2, ls="--", zorder=1)
+            ax.plot([A[0], N[0]], [A[1], N[1]], color=C["red"], lw=2, ls="--", zorder=1)
+            ax.set_title(t, fontsize=14)
+        fig.text(0.5, 0.02, "points: encodings $\\mathbf{f}(\\cdot)$ of anchor A, positive P (same person), "
+                            "negative N (different person)", ha="center", fontsize=12, color=C["grey"])
+        save(fig, "triplet")
+
+
+# --------------------------------------------------------------------------- neural style transfer
+def _style_mosaic(n=512, seed=0):
+    """Style image 1: a stained-glass mosaic (Voronoi tiles, dark lead lines), generated here."""
+    from scipy.ndimage import binary_dilation
+    from scipy.spatial import cKDTree
+
+    rng = np.random.default_rng(seed)
+    pts = rng.uniform(0, n, size=(260, 2))
+    gy, gx = np.mgrid[0:n, 0:n]
+    _, lab = cKDTree(pts).query(np.c_[gx.ravel(), gy.ravel()])
+    lab = lab.reshape(n, n)
+    palette = np.array([[214, 40, 40], [247, 127, 0], [252, 191, 73], [0, 109, 119], [131, 197, 190],
+                        [42, 157, 143], [38, 70, 83], [106, 76, 147], [233, 196, 106], [29, 53, 87]]) / 255
+    img = palette[rng.integers(0, len(palette), len(pts))][lab]
+    edge = (np.diff(lab, axis=0, prepend=lab[:1]) != 0) | (np.diff(lab, axis=1, prepend=lab[:, :1]) != 0)
+    img[binary_dilation(edge, iterations=2)] = 0.08
+    return img
+
+
+def _style_swirl(n=512, seed=1):
+    """Style image 2: swirling brush-stroke bands in blue and yellow, generated here."""
+    from scipy.ndimage import gaussian_filter
+
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:n, 0:n] / n
+    r = np.hypot(x - 0.5, y - 0.45)
+    th = np.arctan2(y - 0.45, x - 0.5)
+    noise = gaussian_filter(rng.normal(size=(n, n)), 3) * 6
+    field = np.sin(16 * r + 3 * th + noise) + 0.5 * np.sin(9 * x + 5 * np.sin(6 * y))
+    t = ((np.tanh(1.5 * field) + 1) / 2)[..., None]
+    blue, light, yellow = np.array([0.08, 0.2, 0.5]), np.array([0.4, 0.62, 0.86]), np.array([0.98, 0.82, 0.25])
+    img = np.where(t < 0.5, blue + (light - blue) * 2 * t, light + (yellow - light) * (2 * t - 1))
+    return np.clip(img, 0, 1)
+
+
+def _vgg_features():
+    """VGG-19 convolutional layers pretrained on ImageNet (downloaded once by torchvision, about 550 MB)."""
+    from torchvision import models
+
+    return models.vgg19(weights=models.VGG19_Weights.IMAGENET1K_V1).features.eval()
+
+
+def _to_tensor(img, max_side):
+    """(H, W, 3) array in [0, 1] -> (1, 3, h, w) tensor whose longer side is max_side."""
+    import torch
+    import torch.nn.functional as F
+
+    t = torch.tensor(np.asarray(img), dtype=torch.float32).permute(2, 0, 1)[None]
+    h, w = t.shape[2:]
+    f = max_side / max(h, w)
+    return F.interpolate(t, size=(round(h * f), round(w * f)), mode="bilinear", align_corners=False)
+
+
+def _style_transfer(content, style, features, steps=300, snapshots=(), style_weight=1e6, content_weight=1.0):
+    """Gatys et al. (2015), as in the PyTorch tutorial: optimise the pixels of G with L-BFGS.
+
+    Content: activations of conv_4; style: Gram matrices of conv_1, ..., conv_5 (VGG-19 numbering by order).
+    Returns the generated image and a dict {iteration: image} of snapshots, all as (H, W, 3) arrays.
+    """
+    import torch
+    import torch.nn.functional as F
+    from torch import nn
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    content = content.to(device)
+    style = F.interpolate(style, size=content.shape[2:], mode="bilinear", align_corners=False).to(device)
+    mean = torch.tensor([0.485, 0.456, 0.406], device=device).view(1, 3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225], device=device).view(1, 3, 1, 1)
+    content_layers = {"conv_4"}
+    style_layers = {"conv_1", "conv_2", "conv_3", "conv_4", "conv_5"}
+    model, i = nn.Sequential(), 0
+    for layer in features.children():                     # copy VGG up to conv_5, with tagged layer names
+        if isinstance(layer, nn.Conv2d):
+            i += 1
+            name = f"conv_{i}"
+        elif isinstance(layer, nn.ReLU):
+            name, layer = f"relu_{i}", nn.ReLU(inplace=False)
+        else:
+            name = f"pool_{i}"
+        model.add_module(name, layer)
+        if name == "conv_5":
+            break
+    model = model.to(device).eval()
+    for q in model.parameters():
+        q.requires_grad_(False)
+
+    def activations(x):
+        out, h = {}, (x - mean) / std
+        for name, layer in model.named_children():
+            h = layer(h)
+            if name in content_layers or name in style_layers:
+                out[name] = h
+        return out
+
+    def gram(a):
+        b, c, h, w = a.shape
+        f = a.view(b * c, h * w)
+        return f @ f.T / (b * c * h * w)
+
+    with torch.no_grad():
+        target_c = {k: v for k, v in activations(content).items() if k in content_layers}
+        target_s = {k: gram(v) for k, v in activations(style).items() if k in style_layers}
+    G = content.clone().requires_grad_(True)              # start from the content image
+    opt = torch.optim.LBFGS([G])
+    count, pics = [0], {}
+    to_np = lambda t: t.detach().clamp(0, 1)[0].permute(1, 2, 0).cpu().numpy()   # noqa: E731
+    while count[0] < steps:
+        def closure():
+            with torch.no_grad():
+                G.clamp_(0, 1)
+            opt.zero_grad()
+            act = activations(G)
+            j_content = sum(F.mse_loss(act[k], target_c[k]) for k in content_layers)
+            j_style = sum(F.mse_loss(gram(act[k]), target_s[k]) for k in style_layers)
+            loss = content_weight * j_content + style_weight * j_style
+            loss.backward()
+            count[0] += 1
+            if count[0] in snapshots:
+                pics[count[0]] = to_np(G)
+            return loss
+        opt.step(closure)
+    return to_np(G), pics
+
+
+def _image_row(name, panels, height=3.4):
+    with sketchy():
+        fig, axs = plt.subplots(1, len(panels), figsize=(3.9 * len(panels), height))
+        fig.subplots_adjust(left=0.01, right=0.99, bottom=0.02, top=0.86, wspace=0.05)
+        for ax, (img, title) in zip(np.atleast_1d(axs), panels):
+            ax.imshow(img)
+            ax.set_title(title, fontsize=15)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        save(fig, name)
+
+
+FORCE = False   # set by "--force" on the command line: redo neural style transfer even if its figures exist
+
+
+def fig_style_transfer(steps=300):
+    """Two style-transfer examples and the progress of the optimisation (slow: several minutes on a CPU).
+
+    The optimisation only runs for figures that do not exist yet; use --force to compute them again.
+    """
+    need1 = FORCE or not all((OUT / f"{n}.png").exists() for n in ("nst_example_1", "nst_iterations"))
+    need2 = FORCE or not (OUT / "nst_example_2.png").exists()
+    if not (need1 or need2):
+        print("    style-transfer figures exist already; skipped (use --force to compute them again)")
+        return
+    from PIL import Image
+
+    photo = ROOT / "styles" / "backgrounds" / "source" / "title-photo.jpg"      # the University cloisters
+    cloister = (np.asarray(Image.open(photo).convert("RGB")) / 255.0 if photo.exists()
+                else load_sample_image("china.jpg") / 255.0)
+    flower = load_sample_image("flower.jpg") / 255.0
+    swirl, mosaic = _style_swirl(), _style_mosaic()
+    import torch
+
+    side = 384 if torch.cuda.is_available() else 256       # image size: smaller on a CPU to keep it fast
+    features = _vgg_features()
+    if need1:
+        marks = tuple(sorted({k for k in (10, 50, 100, steps) if k <= steps}))
+        g1, snaps = _style_transfer(_to_tensor(flower, side), _to_tensor(swirl, side), features, steps, marks)
+        _image_row("nst_example_1", [(flower, "content image $C$"), (swirl, "style image $S$"),
+                                     (g1, "generated image $G$")])
+        _image_row("nst_iterations", [(snaps[k], f"after {k} iterations") for k in marks], height=2.9)
+    else:
+        print("    nst_example_1, nst_iterations exist already; skipped")
+    if need2:
+        g2, _ = _style_transfer(_to_tensor(cloister, side), _to_tensor(mosaic, side), features, steps)
+        _image_row("nst_example_2", [(cloister, "content: the University cloisters"), (mosaic, "style: a mosaic"),
+                                     (g2, "generated")])
+    else:
+        print("    nst_example_2 exists already; skipped")
+
+
+FIGURES = {
+    "cv_tasks": fig_cv_tasks, "sobel": fig_sobel, "conv_step": fig_conv_steps, "edge_example": fig_edge_example,
+    "filters": fig_filters, "learned": fig_learned_filters_and_cnn_vs_mlp, "padding": fig_padding,
+    "stride_step": fig_stride_steps, "volume": fig_volume, "pooling": fig_pooling, "architectures": fig_architectures,
+    "transfer": fig_transfer, "augment": fig_augment, "one_shot": fig_one_shot, "siamese": fig_siamese,
+    "triplet": fig_triplet,
+    "nst": fig_style_transfer,                 # neural style transfer: slow, see the top of this file
 }
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:]
-    print(f"Font: {FONTS[0]}")
-    for key, (folder, fn) in FIGURES.items():
+    FORCE = "--force" in sys.argv[1:]
+    wanted = [a for a in sys.argv[1:] if not a.startswith("--")]
+    print(f"Font: {FONTS[0]}  ->  {OUT}")
+    for key, fn in FIGURES.items():
         if not wanted or any(w in key for w in wanted):
-            OUT = folder                    # save() writes to the folder of this figure
-            print(f"{key}  ->  {folder.relative_to(ROOT)}")
+            print(key)
             fn()

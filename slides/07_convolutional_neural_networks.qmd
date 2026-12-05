@@ -1,6 +1,6 @@
 ---
 title: "Convolutional Neural Networks"
-subtitle: "Part 8a: convolution, edge detection, padding and stride. Part 8b: CNN layers and architectures. Part 8c: transfer learning, data augmentation, face verification and neural style transfer"
+subtitle: "Part 7a: convolution, edge detection, padding and stride. Part 7b: CNN layers and architectures. Part 7c: transfer learning, data augmentation, face verification and neural style transfer"
 author:
   - name: Khiem Nguyen
     email: khiem.nguyen@glasgow.ac.uk
@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 8: Convolutional neural networks"
+    footer: "Machine Learning, Lecture 7: Convolutional neural networks"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -26,7 +26,7 @@ Images are large, and neighbouring pixels belong together. Convolutional neural 
 
 :::: {.columns}
 ::: {.column width="31%"}
-**Part 8a: convolution**
+**Part 7a: convolution**
 
 - why fully connected networks do not scale to images;
 - the **convolution** operation and **edge detection**;
@@ -35,7 +35,7 @@ Images are large, and neighbouring pixels belong together. Convolutional neural 
 ::: {.column width="3%"}
 :::
 ::: {.column width="31%"}
-**Part 8b: CNN architectures**
+**Part 7b: CNN architectures**
 
 - convolutions over **volumes** and many filters;
 - **pooling**, shapes and parameter counts;
@@ -44,7 +44,7 @@ Images are large, and neighbouring pixels belong together. Convolutional neural 
 ::: {.column width="3%"}
 :::
 ::: {.column width="31%"}
-**Part 8c: applications**
+**Part 7c: applications**
 
 - **transfer learning** from pretrained networks;
 - **data augmentation**;
@@ -52,7 +52,7 @@ Images are large, and neighbouring pixels belong together. Convolutional neural 
 :::
 ::::
 
-# Part 8a: the convolution operation {.part-slide}
+# Part 7a: the convolution operation {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Motivation, edge detection, the convolution operation, learned filters, padding and stride
@@ -66,7 +66,7 @@ Motivation, edge detection, the convolution operation, learned filters, padding 
 
 - **Image classification**: what is in the image?
 - **Object detection**: what objects are there, and where (bounding boxes)?
-- **Neural style transfer**: redraw a photo in the style of a painting (part 8c).
+- **Neural style transfer**: redraw a photo in the style of a painting (part 7c).
 
 ::: small
 Photos: scikit-learn's sample images (`sklearn.datasets.load_sample_image`).
@@ -171,13 +171,13 @@ Instead of designing the nine numbers by hand, treat them as **parameters**:
 $$
 K = \begin{pmatrix} w_1 & w_2 & w_3\\ w_4 & w_5 & w_6\\ w_7 & w_8 & w_9\end{pmatrix}
 $$
-and learn them by **backpropagation and gradient descent**, exactly like the weights of Lecture 7.
+and learn them by **backpropagation and gradient descent**, exactly like the weights of Lecture 5.
 
 . . .
 
 ![](figures/cnn-sketch/learned_filters.png){width="74%" fig-align="center"}
 
-A small network trained on $8\times 8$ handwritten digits (part 8b) learned these filters by itself. Several respond to strokes in particular directions: learned edge detectors.
+A small network trained on $8\times 8$ handwritten digits (part 7b) learned these filters by itself. Several respond to strokes in particular directions: learned edge detectors.
 
 # Padding and stride
 
@@ -246,7 +246,7 @@ i.e. one sequence is **flipped** before sliding. In 2D this means rotating the f
 - Mathematical convolution has nice algebraic properties, e.g. it is associative: $(a \ast b) \ast c = a \ast (b \ast c)$. These matter in signal processing, but not for learning.
 - Since the filter is **learned**, flipping it makes no difference: the network simply learns the flipped filter. So deep-learning libraries skip the flip and still call the operation "convolution", and so do we.
 
-## Summary of part 8a
+## Summary of part 7a
 
 - Fully connected networks need far too many parameters for images.
 - A **convolution** slides an $f \times f$ filter over the image and sums element-wise products: $(X \ast K)[i, j] = \sum_{u,v} X[i + u, j + v]\,K[u, v]$.
@@ -255,9 +255,9 @@ i.e. one sequence is **flipped** before sliding. In 2D this means rotating the f
 - Output size: $\lfloor (n + 2p - f)/s\rfloor + 1$.
 - Deep-learning "convolution" is cross-correlation; for learned filters the difference does not matter.
 
-**Next, part 8b**: colour images and many filters, pooling, and complete convolutional networks.
+**Next, part 7b**: colour images and many filters, pooling, and complete convolutional networks.
 
-## Check your understanding: part 8a
+## Check your understanding: part 7a
 
 1. Compute the output entry for the window in rows 2 to 4 and columns 1 to 3 of the $6\times 6$ example (the value in row 2, column 1 of the $4 \times 4$ output).
 2. A $32 \times 32$ image is convolved with a $5 \times 5$ filter, $p = 0$, $s = 1$. What is the output size? What padding gives a same convolution?
@@ -273,7 +273,7 @@ i.e. one sequence is **flipped** before sliding. In 2D this means rotating the f
 5. The filter entries are learned; the network can learn the flipped filter just as well.
 :::
 
-# Part 8b: CNN layers and architectures {.part-slide}
+# Part 7b: CNN layers and architectures {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Convolutions over volumes, pooling, a complete CNN, classic networks, why convolutions work
@@ -281,7 +281,7 @@ Convolutions over volumes, pooling, a complete CNN, classic networks, why convol
 
 ## Where we are
 
-In part 8a we met the **convolution** of a single-channel image with a single filter:
+In part 7a we met the **convolution** of a single-channel image with a single filter:
 
 - a small $f \times f$ filter slides over the image and sums element-wise products;
 - its entries are **parameters**, learned by backpropagation like any weight;
@@ -289,7 +289,7 @@ In part 8a we met the **convolution** of a single-channel image with a single fi
 
 . . .
 
-Part 8b builds complete networks from this operation:
+Part 7b builds complete networks from this operation:
 
 - colour images have several **channels**, and a layer uses **many filters** at once;
 - **pooling** layers shrink the feature maps;
@@ -326,7 +326,7 @@ and stack the $n_C'$ results into $\mathbf a^{[l]}$.
 
 . . .
 
-This mirrors a fully connected layer (Lecture 7a):
+This mirrors a fully connected layer (Lecture 5a):
 $$
 \underbrace{\mathbf z^{[l]} = \mathbf W^{[l]}\mathbf a^{[l-1]} + \mathbf b^{[l]}}_{\text{fully connected}}
 \qquad\longleftrightarrow\qquad
@@ -348,7 +348,7 @@ $$
 . . .
 
 - The count does **not** depend on the size of the image: the same 280 parameters work for a $64 \times 64$ or a $4000 \times 3000$ image.
-- Compare with the 12 million parameters of a fully connected layer on a $64 \times 64 \times 3$ image (part 8a).
+- Compare with the 12 million parameters of a fully connected layer on a $64 \times 64 \times 3$ image (part 7a).
 
 ## Notation for layer $l$
 
@@ -397,7 +397,7 @@ Decoded: output channel $j$ of example $i$ is
 $$
 \text{out}(N_i, C_{\text{out},j}) = \text{bias}(C_{\text{out},j}) + \sum_{k=0}^{C_{\text{in}} - 1} \text{weight}(C_{\text{out},j}, k) \star \text{input}(N_i, k),
 $$
-where $k$ runs over the **input channels** and $\star$ is the 2D cross-correlation of part 8a.
+where $k$ runs over the **input channels** and $\star$ is the 2D cross-correlation of part 7a.
 
 ## `nn.Linear` versus `nn.Conv2d`
 
@@ -433,7 +433,7 @@ A typical convolutional network combines
 
 1. **convolutional layers (CONV)**: learn local pattern detectors, with few parameters;
 2. **pooling layers (POOL)**: reduce height and width, with no parameters;
-3. **fully connected layers (FC)**: combine all features at the end, as in Lecture 7.
+3. **fully connected layers (FC)**: combine all features at the end, as in Lecture 5.
 
 . . .
 
@@ -494,7 +494,7 @@ net(torch.rand(2, 3, 32, 32)).shape      # torch.Size([2, 10])
 sum(p.numel() for p in net.parameters()) # 62958
 ```
 
-Training is exactly as in Lecture 7b: `nn.CrossEntropyLoss`, an optimiser, and the same training loop.
+Training is exactly as in Lecture 5b: `nn.CrossEntropyLoss`, an optimiser, and the same training loop.
 
 ## Does the convolution help?
 
@@ -519,7 +519,7 @@ On these tiny images both work. The CNN reaches the same accuracy with fewer par
 - They show how the building blocks (CONV, POOL, FC) are combined in practice.
 - Ideas that work for one vision task often work for others.
 - Their design choices explain modern networks: deeper, smaller filters, ReLU, more data.
-- Pretrained versions are freely available and are the starting point of **transfer learning** (part 8c).
+- Pretrained versions are freely available and are the starting point of **transfer learning** (part 7c).
 
 ## LeNet-5 (LeCun et al., 1998)
 
@@ -579,7 +579,7 @@ K. Simonyan, A. Zisserman (2014), Very deep convolutional networks for large-sca
 
 ## Training a convolutional network
 
-- The cost function is the same as in Lectures 3 and 7, the average loss over the training examples:
+- The cost function is the same as in Lectures 2 and 5, the average loss over the training examples:
 $$
 J = \frac1m\sum_{i=1}^{m} L\big(\hat{\mathbf y}^{(i)}, \mathbf y^{(i)}\big), \qquad L = \text{cross-entropy for classification.}
 $$
@@ -596,7 +596,7 @@ $$
 
 **In numbers**: mapping a $32 \times 32 \times 3$ image to $28 \times 28 \times 6$ outputs takes $(5 \cdot 5 \cdot 3 + 1)\cdot 6 = 456$ parameters with six $5\times 5$ filters, but $3072 \cdot 4704 + 4704 = 14{,}455{,}392$ with a fully connected layer.
 
-## Summary of part 8b
+## Summary of part 7b
 
 - A filter has as many channels as its input; $n_C'$ filters give $n_C'$ output channels.
 - A CONV layer has $(f^2 n_C^{[l-1]} + 1)\, n_C^{[l]}$ parameters, independent of the image size.
@@ -606,9 +606,9 @@ $$
 - Classic networks: LeNet-5 (60k parameters), AlexNet (61M), VGG-16 (138M).
 - Convolutions work because of parameter sharing and sparse connections.
 
-**Next, part 8c**: transfer learning, data augmentation, face verification and neural style transfer.
+**Next, part 7c**: transfer learning, data augmentation, face verification and neural style transfer.
 
-## Check your understanding: part 8b
+## Check your understanding: part 7b
 
 1. An input of $64 \times 64 \times 3$ goes through `nn.Conv2d(3, 16, 5, padding=2)`. What is the output shape, and how many parameters does the layer have?
 2. After that, `nn.MaxPool2d(2)`: what is the shape now? How many parameters does it add?
@@ -624,7 +624,7 @@ $$
 5. FC3 ($48{,}120$): it connects all $400$ flattened features to $120$ units.
 :::
 
-# Part 8c: CNN applications {.part-slide}
+# Part 7c: CNN applications {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Transfer learning, data augmentation, face verification, neural style transfer
@@ -632,7 +632,7 @@ Transfer learning, data augmentation, face verification, neural style transfer
 
 ## Where we are
 
-In part 8b we built and trained complete convolutional networks:
+In part 7b we built and trained complete convolutional networks:
 
 - a CONV layer has $(f^2 n_C^{[l-1]} + 1)\,n_C^{[l]}$ parameters, independent of the image size;
 - typical networks shrink height and width while increasing the number of channels;
@@ -640,7 +640,7 @@ In part 8b we built and trained complete convolutional networks:
 
 . . .
 
-Part 8c shows four ways to **use** such networks well:
+Part 7c shows four ways to **use** such networks well:
 
 - **transfer learning**: start from a network trained on another task;
 - **data augmentation**: get more out of few training images;
@@ -653,7 +653,7 @@ Part 8c shows four ways to **use** such networks well:
 
 - Task: classify photos of **bees** and **ants** (the example in the course notebook on Moodle, after the PyTorch transfer-learning tutorial).
 - The data set is tiny: about 120 training images per class.
-- Training a convolutional network from scratch on so few images overfits badly (Lecture 4).
+- Training a convolutional network from scratch on so few images overfits badly (Lecture 3).
 
 . . .
 
@@ -882,7 +882,7 @@ L. A. Gatys, A. S. Ecker, M. Bethge (2015), A neural algorithm of artistic style
 ## What do the layers of a CNN detect?
 
 - Each **channel** of a hidden layer responds to one pattern; its feature map shows where in the image the pattern occurs.
-- **Early layers** respond to simple, local patterns: edges in particular directions, colours (compare the learned filters of part 8a).
+- **Early layers** respond to simple, local patterns: edges in particular directions, colours (compare the learned filters of part 7a).
 - **Deeper layers** see larger regions of the image and respond to more complex patterns: textures, then parts of objects (eyes, wheels), then whole objects.
 
 . . .
@@ -915,7 +915,7 @@ where $\alpha, \beta > 0$ balance content against style.
 
 ## Content cost
 
-- Use a pretrained network, e.g. VGG (part 8b), and one hidden layer $l$, neither too shallow nor too deep.
+- Use a pretrained network, e.g. VGG (part 7b), and one hidden layer $l$, neither too shallow nor too deep.
 - Let $\mathbf a^{[l](C)}$ and $\mathbf a^{[l](G)}$ be the activations of layer $l$ for the images $C$ and $G$.
 - If they are similar, the two images have similar content:
 $$
@@ -954,14 +954,14 @@ $$
 
 - The normalisation constant and the layer weights $\lambda^{[l]}$ can be absorbed into $\alpha$ and $\beta$; implementations differ in these constants (the lecturer's implementation omits them).
 
-## Summary of part 8c
+## Summary of part 7c
 
 - **Transfer learning**: reuse the body of a network pretrained on a large data set and train a new head; fine-tune more layers when you have more data.
 - **Data augmentation**: random, label-preserving transformations of the training images reduce overfitting (`torchvision.transforms.v2`).
 - **Face verification**: a Siamese network maps images to encodings; train it with the **triplet loss** $\max(d(A, P) - d(A, N) + \alpha, 0)$ on hard triplets. One photo per person suffices at deployment.
 - **Neural style transfer**: minimise $\alpha J_{\text{content}} + \beta J_{\text{style}}$ over the pixels of $G$; content from activations, style from Gram matrices.
 
-## Check your understanding: part 8c
+## Check your understanding: part 7c
 
 1. You have 500 labelled X-ray images. Would you freeze the body of a pretrained network or fine-tune all layers? Why?
 2. Give a transformation that is a sensible augmentation for photos of cats but not for images of handwritten digits.
@@ -979,7 +979,7 @@ $$
 
 # Wrapping up
 
-## Lecture 8 at a glance
+## Lecture 7 at a glance
 
 | topic | key formula or idea |
 |:---|:---|

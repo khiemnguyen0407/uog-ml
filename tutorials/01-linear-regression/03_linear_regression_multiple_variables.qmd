@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 3: Multiple Linear Regression"
-subtitle: "Lecture 2, Part 2b: Linear regression with many features"
+title: "Self-study Lab 1.3: Multiple Linear Regression"
+subtitle: "Lecture 1, Part 1b: Linear regression with many features"
 ---
 
 ## Objectives
@@ -15,7 +15,7 @@ In this self-study lab you will
 
 ## Tools
 
-- **NumPy** and **Matplotlib**, as in Labs 1 and 2;
+- **NumPy** and **Matplotlib**, as in Labs 1.1 and 1.2;
 - **scikit-learn**, to load the data and as a reference solution;
 - the standard modules **time** and **timeit**, to measure running times.
 
@@ -173,7 +173,7 @@ print(f"loop: {1000 * t_loop:.1f} ms, vectorised: {1000 * t_vec:.2f} ms, "
 
 ## The cost function
 
-The squared-error cost has the same form as in Lab 2, with $\mathbf w\cdot\mathbf x^{(i)}$ in place of $wx^{(i)}$:
+The squared-error cost has the same form as in Lab 1.2, with $\mathbf w\cdot\mathbf x^{(i)}$ in place of $wx^{(i)}$:
 $$
 J(\mathbf w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)^2 .
 $$
@@ -273,7 +273,7 @@ def compute_gradient(X, y, w, b):
 
 ### Checking the gradient
 
-As in Lab 2, we compare with central finite differences, now changing one weight $w_j$ at a time:
+As in Lab 1.2, we compare with central finite differences, now changing one weight $w_j$ at a time:
 $$
 \frac{\partial J}{\partial w_j} \approx \frac{J(\mathbf w + \varepsilon\,\mathbf e_j, b) - J(\mathbf w - \varepsilon\,\mathbf e_j, b)}{2\varepsilon},
 $$
@@ -348,7 +348,7 @@ def gradient_descent(X, y, alpha=0.1, n_iters=1000):
 
 ### A reference solution
 
-To judge the result of gradient descent, we compute the exact minimiser of $J$ with scikit-learn (Lab 5 explains how it is found).
+To judge the result of gradient descent, we compute the exact minimiser of $J$ with scikit-learn (Lab 1.5 explains how it is found).
 
 ```{python}
 model = LinearRegression()
@@ -358,11 +358,11 @@ J_min = compute_cost(X_train, y_train, w_ref, b_ref)
 print(f"w_ref = {w_ref.round(3)}, b_ref = {b_ref:.2f}, J_min = {J_min:.2f}")
 ```
 
-The weights are interpreted as in the lecture: each $w_j$ is the change in the prediction when $x_j$ increases by one unit **while all other features stay fixed**. For example, one more unit of BMI at the same age, sex and blood pressure goes with about $8.5$ points more disease progression. With BMI alone (Labs 1 and 2) the slope was $10.23$: patients with a high BMI also tend to have a high blood pressure, so part of that effect is now explained by BP.
+The weights are interpreted as in the lecture: each $w_j$ is the change in the prediction when $x_j$ increases by one unit **while all other features stay fixed**. For example, one more unit of BMI at the same age, sex and blood pressure goes with about $8.5$ points more disease progression. With BMI alone (Labs 1.1 and 1.2) the slope was $10.23$: patients with a high BMI also tend to have a high blood pressure, so part of that effect is now explained by BP.
 
 ### Running gradient descent on the raw features
 
-The features have very different sizes: `sex` is 1 or 2, while BP is around 100. As we saw in Lab 2, large input values force a small learning rate. Here $\alpha$ must be below about $1.6\times 10^{-4}$, otherwise gradient descent diverges (try $\alpha = 2\times 10^{-4}$!). We use $\alpha = 1.5\times 10^{-4}$ and $100\,000$ iterations.
+The features have very different sizes: `sex` is 1 or 2, while BP is around 100. As we saw in Lab 1.2, large input values force a small learning rate. Here $\alpha$ must be below about $1.6\times 10^{-4}$, otherwise gradient descent diverges (try $\alpha = 2\times 10^{-4}$!). We use $\alpha = 1.5\times 10^{-4}$ and $100\,000$ iterations.
 
 ```{python}
 w_gd, b_gd, J_hist = gradient_descent(X_train, y_train, alpha=1.5e-4, n_iters=100_000)
@@ -378,7 +378,7 @@ print(f"gradient descent: w = {w_gd.round(3)}, b = {b_gd:.2f}, J = {J_hist[-1]:.
 print(f"scikit-learn:     w = {w_ref.round(3)}, b = {b_ref:.2f}, J = {J_min:.2f}")
 ```
 
-The cost decreases at every iteration, so the implementation works. However, after $100\,000$ iterations the cost is still about $11\%$ above its minimum, and the parameters are far from the reference values; the bias, for instance, is about $-42$ instead of $-199$. The reason is the one from Lab 2: features on very different scales turn the bowl $J$ into an extremely long and narrow valley. A small $\alpha$ is needed to stay stable across the valley, and then progress along the valley is very slow. In Lab 4 we fix this with **feature scaling**.
+The cost decreases at every iteration, so the implementation works. However, after $100\,000$ iterations the cost is still about $11\%$ above its minimum, and the parameters are far from the reference values; the bias, for instance, is about $-42$ instead of $-199$. The reason is the one from Lab 1.2: features on very different scales turn the bowl $J$ into an extremely long and narrow valley. A small $\alpha$ is needed to stay stable across the valley, and then progress along the valley is very slow. In Lab 1.4 we fix this with **feature scaling**.
 
 ## Challenges
 
@@ -392,4 +392,4 @@ The cost decreases at every iteration, so the implementation works. However, aft
 - The model $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$ is `X @ w + b` for all examples at once; keep `w` and `y` one-dimensional.
 - Vectorised code is shorter than loops and hundreds of times faster.
 - Gradient: $\nabla_{\mathbf w}J = \frac1m\mathbf X^{\top}\mathbf e$ and $\partial J/\partial b = \frac1m\sum_i e^{(i)}$, with $\mathbf e = \mathbf X\mathbf w + b - \mathbf y$. Check gradient code with finite differences.
-- On features with very different scales, gradient descent converges very slowly. **Next (Lab 4):** feature scaling and choosing the learning rate.
+- On features with very different scales, gradient descent converges very slowly. **Next (Lab 1.4):** feature scaling and choosing the learning rate.

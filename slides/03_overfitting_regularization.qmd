@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 4: Overfitting, regularisation and model selection"
+    footer: "Machine Learning, Lecture 3: Overfitting, regularisation and model selection"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -35,8 +35,8 @@ By the end of this lecture you should be able to
 
 We now have models for both kinds of supervised learning:
 
-- **regression** (Lecture 2): $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$, with the squared-error cost;
-- **classification** (Lecture 3): logistic and softmax regression, with the logistic and cross-entropy losses.
+- **regression** (Lecture 1): $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$, with the squared-error cost;
+- **classification** (Lecture 2): logistic and softmax regression, with the logistic and cross-entropy losses.
 
 All of them are trained in the same way: choose the parameters that **minimise the cost on the training set**.
 
@@ -168,7 +168,7 @@ For polynomial models, selecting features means choosing a lower degree.
 
 - To pass exactly through noisy points, the unregularised model uses huge weights that almost cancel each other.
 - Small weights mean that the prediction changes only gently when $x$ changes: a **simpler, smoother** model.
-- (Both models use standardised polynomial features; Lecture 2.)
+- (Both models use standardised polynomial features; Lecture 1.)
 
 ## Three ways to address overfitting
 
@@ -230,7 +230,7 @@ $$
 
 . . .
 
-The first term gives the gradient of Lecture 2. The penalty only depends on $w_j$, and $\frac{\partial}{\partial w_j}\frac{\lambda}{2m}w_j^2 = \frac{\lambda}{m}w_j$:
+The first term gives the gradient of Lecture 1. The penalty only depends on $w_j$, and $\frac{\partial}{\partial w_j}\frac{\lambda}{2m}w_j^2 = \frac{\lambda}{m}w_j$:
 $$
 \frac{\partial J}{\partial w_j} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)\,x_j^{(i)} + {\color{purple}{\frac{\lambda}{m}\,w_j}},
 \qquad j = 1, \dots, n,
@@ -282,7 +282,7 @@ def gradient_descent_reg(X, y, lam,
 ```
 :::
 ::: {.column width="38%"}
-Compared with Lecture 2, only one term is new: `lam / m * w`.
+Compared with Lecture 1, only one term is new: `lam / m * w`.
 
 Checked on the 11-point data set with standardised features $x, \dots, x^4$ and $\lambda = 1$: the result agrees to four decimals with scikit-learn's `Ridge(alpha=1)` and with the normal equation on the next slide.
 :::
@@ -290,7 +290,7 @@ Checked on the 11-point data set with standardised features $x, \dots, x^4$ and 
 
 ## The regularised normal equation (optional)
 
-With $\boldsymbol\theta = (b, w_1, \dots, w_n)$ and $\tilde{\mathbf X} = [\,\mathbf 1\ \ \mathbf X\,]$ as in Lecture 2, setting the gradient to zero gives
+With $\boldsymbol\theta = (b, w_1, \dots, w_n)$ and $\tilde{\mathbf X} = [\,\mathbf 1\ \ \mathbf X\,]$ as in Lecture 1, setting the gradient to zero gives
 $$
 \big(\tilde{\mathbf X}^{\top}\tilde{\mathbf X} + \lambda\,\mathbf D\big)\,\boldsymbol\theta = \tilde{\mathbf X}^{\top}\mathbf y,
 \qquad
@@ -321,7 +321,7 @@ With $\lambda = 1$ the islands disappear and the boundary becomes smooth.
 :::
 ::::
 
-**Cost function**: the logistic cost of Lecture 3 plus the same penalty,
+**Cost function**: the logistic cost of Lecture 2 plus the same penalty,
 $$
 J(\mathbf w, b) = -\frac1m\sum_{i=1}^{m}\Big[y^{(i)}\log f_{\mathbf w,b}(\mathbf x^{(i)}) + \big(1 - y^{(i)}\big)\log\big(1 - f_{\mathbf w,b}(\mathbf x^{(i)})\big)\Big] + {\color{purple}{\frac{\lambda}{2m}\sum_{j=1}^{n} w_j^2}} .
 $$
@@ -338,8 +338,8 @@ $$
 
 - Exactly the same formulas as for regularised linear regression...
 - ...but with $f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)$, the sigmoid of the linear part.
-- In code: add `lam / m * w` to the gradient of Lecture 3.
-- **Softmax regression** (Lecture 3b) is regularised in the same way: add $\frac{\lambda}{2m}\sum_{k=1}^{K}\|\mathbf w_k\|^2$ to the cross-entropy cost; the biases $b_k$ are again not penalised.
+- In code: add `lam / m * w` to the gradient of Lecture 2.
+- **Softmax regression** (Lecture 2b) is regularised in the same way: add $\frac{\lambda}{2m}\sum_{k=1}^{K}\|\mathbf w_k\|^2$ to the cross-entropy cost; the biases $b_k$ are again not penalised.
 
 # Model selection
 
@@ -445,7 +445,7 @@ model = LogisticRegression(C=100)       # weak regularisation    (lambda = 0.01)
 ```
 
 - scikit-learn uses $C = 1/\lambda$: a **smaller** $C$ means **more** regularisation.
-- The default $C = 1$ means that `LogisticRegression` is always regularised unless you say otherwise (Lecture 3).
+- The default $C = 1$ means that `LogisticRegression` is always regularised unless you say otherwise (Lecture 2).
 - Choose $C$ exactly like $\lambda$: with a validation set or cross-validation, e.g. `LogisticRegressionCV` or `GridSearchCV`.
 
 ## Regularisation everywhere
@@ -455,8 +455,8 @@ The idea of this lecture, penalising large weights and choosing the strength on 
 | where | the regularisation parameter |
 |:---|:---|
 | linear and logistic regression | $\lambda$; in scikit-learn `Ridge(alpha=lam)`, `LogisticRegression(C=1/lam)` |
-| support vector machines (Lecture 5) | $C$ in `SVC(C=...)`: again, smaller $C$ means more regularisation |
-| neural networks in PyTorch (Lectures 6, 7) | `torch.optim.SGD(params, lr=alpha, weight_decay=lam / m)` |
+| support vector machines (Lecture 4) | $C$ in `SVC(C=...)`: again, smaller $C$ means more regularisation |
+| neural networks in PyTorch (Lectures 5, 6) | `torch.optim.SGD(params, lr=alpha, weight_decay=lam / m)` |
 
 : {tbl-colwidths="[38,62]"}
 

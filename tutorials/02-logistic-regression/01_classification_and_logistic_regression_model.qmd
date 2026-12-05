@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 7: Classification and the Logistic Regression Model"
-subtitle: "Lecture 3, Part 3a: Binary classification"
+title: "Self-study Lab 2.1: Classification and the Logistic Regression Model"
+subtitle: "Lecture 2, Part 2a: Binary classification"
 ---
 
 ## Objectives
@@ -13,7 +13,7 @@ In this lab you will
 - turn probabilities into class predictions with a threshold;
 - compute and draw decision boundaries: in 1D, in 2D, and curved ones.
 
-How the parameters $\mathbf w$ and $b$ are found is the topic of Labs 8 and 9. In this lab we either choose them ourselves or let scikit-learn find them.
+How the parameters $\mathbf w$ and $b$ are found is the topic of Labs 2.2 and 2.3. In this lab we either choose them ourselves or let scikit-learn find them.
 
 ## Tools
 
@@ -68,7 +68,7 @@ plt.show()
 
 ## Why not linear regression?
 
-A first idea is to reuse Lecture 2: fit a straight line $f_{w,b}(x) = wx + b$ by least squares and predict $\hat y = 1$ whenever $f_{w,b}(x) \ge 0.5$. The **decision boundary**, the point that separates the two predictions, is where the line crosses $0.5$: $x = (0.5 - b)/w$.
+A first idea is to reuse Lecture 1: fit a straight line $f_{w,b}(x) = wx + b$ by least squares and predict $\hat y = 1$ whenever $f_{w,b}(x) \ge 0.5$. The **decision boundary**, the point that separates the two predictions, is where the line crosses $0.5$: $x = (0.5 - b)/w$.
 
 ```{python}
 def classify_with_linear_regression(x, y):
@@ -138,7 +138,7 @@ For $z$ around $-1000$, `np.exp(-z)` overflows to infinity. NumPy then prints a 
 
 ### The model
 
-Logistic regression puts the linear model of Lecture 2 inside the sigmoid:
+Logistic regression puts the linear model of Lecture 1 inside the sigmoid:
 $$
 f_{\mathbf w,b}(\mathbf x) = g(\underbrace{\mathbf w\cdot\mathbf x + b}_{z}) = \frac{1}{1 + e^{-(\mathbf w\cdot\mathbf x + b)}} .
 $$
@@ -161,7 +161,7 @@ plt.show()
 We obtain the lecture's values, $w \approx 1.44$ and $b \approx -3.77$. The sigmoid flattens out at $1$ for the two large tumours, so they hardly affect the fit, and the boundary at $2.63$ cm lies between the two classes.
 
 ::: {.callout-note title="A note on scikit-learn's default settings"}
-By default, `LogisticRegression` applies **regularisation**, which keeps the weights small (Lecture 4). For these data this matters: they are *perfectly separable*, and without regularisation the weights would grow without bound. Lab 9 shows why.
+By default, `LogisticRegression` applies **regularisation**, which keeps the weights small (Lecture 3). For these data this matters: they are *perfectly separable*, and without regularisation the weights would grow without bound. Lab 2.3 shows why.
 :::
 
 ### The output is a probability
@@ -231,7 +231,7 @@ plt.grid(True)
 plt.show()
 ```
 
-As in the lecture, $\tau = 0.3$, $0.5$ and $0.7$ give boundaries at about $13.9$, $14.75$ and $15.6$. A **higher** threshold predicts "malignant" only when the model is more certain: fewer false alarms, but more missed tumours. A **lower** threshold catches more malignant tumours at the cost of more false alarms, which is usually preferred in medical screening. The right threshold depends on the cost of each kind of mistake; Lab 9 counts both.
+As in the lecture, $\tau = 0.3$, $0.5$ and $0.7$ give boundaries at about $13.9$, $14.75$ and $15.6$. A **higher** threshold predicts "malignant" only when the model is more certain: fewer false alarms, but more missed tumours. A **lower** threshold catches more malignant tumours at the cost of more false alarms, which is usually preferred in medical screening. The right threshold depends on the cost of each kind of mistake; Lab 2.3 counts both.
 
 ### 2D: a straight line
 
@@ -290,7 +290,7 @@ def explore_boundary(w1, w2, b):
 
 ### Curved boundaries
 
-As in polynomial regression (Lab 5), new features make the boundary curved. With the features $x_1^2$ and $x_2^2$ the model is $f_{\mathbf w,b}(\mathbf x) = g\big(w_1x_1^2 + w_2x_2^2 + b\big)$, and its boundary $w_1x_1^2 + w_2x_2^2 + b = 0$ is an ellipse. We generate data around the lecture's ellipse $x_1^2 + 2x_2^2 = 3$, with $y = 1$ mostly outside and $y = 0$ mostly inside, and let scikit-learn fit the model.
+As in polynomial regression (Lab 1.5), new features make the boundary curved. With the features $x_1^2$ and $x_2^2$ the model is $f_{\mathbf w,b}(\mathbf x) = g\big(w_1x_1^2 + w_2x_2^2 + b\big)$, and its boundary $w_1x_1^2 + w_2x_2^2 + b = 0$ is an ellipse. We generate data around the lecture's ellipse $x_1^2 + 2x_2^2 = 3$, with $y = 1$ mostly outside and $y = 0$ mostly inside, and let scikit-learn fit the model.
 
 ```{python}
 rng = np.random.default_rng(1)
@@ -314,7 +314,7 @@ plt.show()
 
 After scaling so that $b = -3$, the learned weights are close to $(1, 2)$: the model has recovered the ellipse. Only the features are new; the model is still linear in the parameters.
 
-With many more polynomial features, the boundary can take almost any shape. As in the lecture, we use all $20$ monomials of $x_1$ and $x_2$ up to degree $5$ for the "two moons" data. The pipeline creates the features, scales them (Lab 4) and fits the model; $C = 100$ means weak regularisation.
+With many more polynomial features, the boundary can take almost any shape. As in the lecture, we use all $20$ monomials of $x_1$ and $x_2$ up to degree $5$ for the "two moons" data. The pipeline creates the features, scales them (Lab 1.4) and fits the model; $C = 100$ means weak regularisation.
 
 ```{python}
 X_moons, y_moons = make_moons(n_samples=160, noise=0.22, random_state=3)
@@ -328,7 +328,7 @@ for a, degree in zip(ax, [1, 5]):
 plt.show()
 ```
 
-The straight line classifies $83\%$ of the training examples correctly, and the degree-$5$ boundary $94\%$. A very flexible boundary can, however, follow the noise in the training data instead of the true pattern (**overfitting**, Lecture 4).
+The straight line classifies $83\%$ of the training examples correctly, and the degree-$5$ boundary $94\%$. A very flexible boundary can, however, follow the noise in the training data instead of the true pattern (**overfitting**, Lecture 3).
 
 ## Challenges
 
@@ -346,4 +346,4 @@ The straight line classifies $83\%$ of the training examples correctly, and the 
 - Predict $\hat y = 1$ when $f \ge \tau$. For $\tau = 0.5$ the decision boundary is $\mathbf w\cdot\mathbf x + b = 0$: a point in 1D, a line in 2D, a hyperplane in general. Changing $\tau$ moves the boundary.
 - Polynomial features give curved decision boundaries.
 
-**Next (Lab 8):** the cost function that measures how well $\mathbf w$ and $b$ fit the data.
+**Next (Lab 2.2):** the cost function that measures how well $\mathbf w$ and $b$ fit the data.

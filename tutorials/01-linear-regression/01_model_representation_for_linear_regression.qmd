@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 1: Model Representation for Linear Regression"
-subtitle: "Lecture 2, Part 2a: Linear regression with one feature"
+title: "Self-study Lab 1.1: Model Representation for Linear Regression"
+subtitle: "Lecture 1, Part 1a: Linear regression with one feature"
 ---
 
 ## Objectives
@@ -197,7 +197,7 @@ This first guess follows the trend roughly but is too flat: it is too high for s
 
 ### Interpreting the parameters
 
-In the lecture we saw that the best line for these data is $\hat y = 10.23\,x - 117.77$. In Lab 2 you will compute it yourself.
+In the lecture we saw that the best line for these data is $\hat y = 10.23\,x - 117.77$. In Lab 1.2 you will compute it yourself.
 
 ```{python}
 w_best, b_best = 10.23, -117.77
@@ -241,7 +241,7 @@ print(np.linalg.solve(A, np.array([y1, y2])))
 plot_model(x_train, y_train, w_two, b_two)
 ```
 
-The line passes exactly through the two chosen points but ignores the other $440$ patients: it is too flat and lies below most of the data for large BMI. A different pair of points would give a different line. With more than two points that do not lie on one line, no line passes through all of them, so we need a measure of how well a line fits **all** the data: the **cost function** of Lab 2.
+The line passes exactly through the two chosen points but ignores the other $440$ patients: it is too flat and lies below most of the data for large BMI. A different pair of points would give a different line. With more than two points that do not lie on one line, no line passes through all of them, so we need a measure of how well a line fits **all** the data: the **cost function** of Lab 1.2.
 :::
 
 ## Summary
@@ -251,4 +251,4 @@ The line passes exactly through the two chosen points but ignores the other $440
 - The model $f_{w,b}(x) = wx + b$ is one vectorised line of code: `w * x + b`.
 - The slope $w$ and the intercept $b$ determine the line. Do not trust predictions far outside the range of the data.
 
-**Next (Lab 2):** a cost function that measures how well a line fits the data, and gradient descent to find the best $w$ and $b$.
+**Next (Lab 1.2):** a cost function that measures how well a line fits the data, and gradient descent to find the best $w$ and $b$.

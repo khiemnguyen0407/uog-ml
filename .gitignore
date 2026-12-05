@@ -2,7 +2,7 @@
 
 # Old course materials, kept locally for reference only.
 # The leading "/" matches only the folder at the top of the repo, so that
-# e.g. slides/figures/ and tutorials/05-pytorch/figures/ are still tracked.
+# e.g. slides/figures/ and tutorials/06-pytorch/figures/ are still tracked.
 /figures/
 /00-libtorch/
 /00-pytorch/

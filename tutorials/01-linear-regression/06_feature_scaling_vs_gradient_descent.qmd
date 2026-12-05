@@ -1,11 +1,11 @@
 ---
-title: "Self-study Lab 6: Why Feature Scaling Helps Gradient Descent"
-subtitle: "Lecture 2, Part 2b: Linear regression with many features"
+title: "Self-study Lab 1.6: Why Feature Scaling Helps Gradient Descent"
+subtitle: "Lecture 1, Part 1b: Linear regression with many features"
 ---
 
 ## Objectives
 
-Lab 4 showed that feature scaling makes gradient descent hundreds of times faster. In this short lab you will see **why**:
+Lab 1.4 showed that feature scaling makes gradient descent hundreds of times faster. In this short lab you will see **why**:
 
 - on a quadratic function whose curvature differs strongly between two directions, one learning rate cannot suit both directions;
 - rescaling a variable turns the long, narrow contour ellipses into circles;
@@ -165,7 +165,7 @@ for a, (title, Z, alpha, w1_lim, w2_lim) in zip(ax, setups):
     for i in range(W1.shape[0]):
         for j in range(W1.shape[1]):
             J_grid[i, j] = cost(Z, np.array([W1[i, j], W2[i, j]]))
-    w_best = np.linalg.solve(Z.T @ Z, Z.T @ y_c)          # normal equation (Lab 5)
+    w_best = np.linalg.solve(Z.T @ Z, Z.T @ y_c)          # normal equation (Lab 1.5)
     J_best = cost(Z, w_best)
     path = gd_weights(Z, alpha, 25)
 
@@ -184,7 +184,7 @@ plt.show()
 - **Raw features:** S1 varies about eight times more than BMI ($\sigma_1 \approx 34.6$, $\sigma_2 \approx 4.4$), so $J$ is about $60$ times more sensitive to $w_1$ than to $w_2$. The contours are long, narrow ellipses, $\alpha$ is limited by the steep $w_1$-direction, and after $25$ steps $w_2$ is only halfway to its optimal value.
 - **Scaled features:** both features vary equally, the contours are almost circles, and gradient descent reaches the minimum within $25$ steps. The ellipses are slightly tilted because S1 and BMI are correlated; scaling cannot remove that.
 
-With all ten features, the cost lives in eleven dimensions and cannot be drawn, but the mechanism is the same: this is why scaling sped up gradient descent so dramatically in Lab 4.
+With all ten features, the cost lives in eleven dimensions and cannot be drawn, but the mechanism is the same: this is why scaling sped up gradient descent so dramatically in Lab 1.4.
 
 ## Challenges
 

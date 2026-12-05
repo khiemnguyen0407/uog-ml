@@ -1,6 +1,6 @@
 ---
-title: "Linear Regression Models in PyTorch"
-subtitle: "Introduction to PyTorch, Part 3"
+title: "Self-study Lab 6.3: Linear Regression Models in PyTorch"
+subtitle: "Lecture 6: PyTorch"
 ---
 
 # Linear regression

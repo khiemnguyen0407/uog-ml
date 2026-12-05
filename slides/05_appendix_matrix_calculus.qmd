@@ -1,5 +1,5 @@
 ---
-title: "Appendix to Lecture 7: Backpropagation with Matrix Calculus"
+title: "Appendix to Lecture 5: Backpropagation with Matrix Calculus"
 subtitle: "A compact, rigorous derivation (optional)"
 author:
   - name: Khiem Nguyen
@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 7, optional appendix: backpropagation with matrix calculus"
+    footer: "Machine Learning, Lecture 5, optional appendix: backpropagation with matrix calculus"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -22,7 +22,7 @@ format:
 
 ## Purpose and conventions
 
-This optional appendix proves the backpropagation equations of Lecture 7 (part 7b) with matrix calculus, without working entry by entry.
+This optional appendix proves the backpropagation equations of Lecture 5 (part 5b) with matrix calculus, without working entry by entry.
 
 - In the derivation we use **column** vectors: $\mathbf z^{[l]} = \mathbf W^{[l]}\mathbf a^{[l-1]} + \mathbf b^{[l]}$, $\ \mathbf a^{[l]} = g^{[l]}(\mathbf z^{[l]})$. At the end we translate to the row/batch form used in PyTorch.
 - $L$ is the loss of one example. For a scalar $L$ and a matrix $\mathbf X$, the **gradient** $\nabla_{\mathbf X}L$ has the **same shape** as $\mathbf X$, with entries $\partial L/\partial X_{ij}$.
@@ -123,7 +123,7 @@ $$
 
 ## From columns to rows and mini-batches
 
-PyTorch stores one example per **row**: $\mathbf z_{\text{row}} = \mathbf a_{\text{row}}\mathbf W^{\top} + \mathbf b$ is the transpose of $\mathbf z = \mathbf W\mathbf a + \mathbf b$. Transposing the theorem gives the row form of Lecture 7:
+PyTorch stores one example per **row**: $\mathbf z_{\text{row}} = \mathbf a_{\text{row}}\mathbf W^{\top} + \mathbf b$ is the transpose of $\mathbf z = \mathbf W\mathbf a + \mathbf b$. Transposing the theorem gives the row form of Lecture 5:
 $$
 d\mathbf z^{[l]} = \big(d\mathbf z^{[l+1]}\mathbf W^{[l+1]}\big)\odot g^{[l]\prime}\big(\mathbf z^{[l]}\big),
 \qquad
@@ -142,7 +142,7 @@ since a sum of outer products of matching rows is a single matrix product. Likew
 ## Why backwards? The cost of the gradient
 
 - **Reverse mode** (backpropagation): start from the scalar $L$ and pass one vector per layer backwards. Each step costs about as much as the corresponding forward step, so the **whole gradient costs a small constant times one forward pass**, whatever the number of parameters.
-- **Forward mode**: push derivatives forwards, one input direction at a time. That needs one pass **per parameter**: hopeless for the 669,706 parameters of the MNIST network of Lecture 7.
+- **Forward mode**: push derivatives forwards, one input direction at a time. That needs one pass **per parameter**: hopeless for the 669,706 parameters of the MNIST network of Lecture 5.
 - The general principle: for a function $\mathbb R^N \to \mathbb R$ with large $N$, reverse-mode differentiation is the right choice. This is what autograd in PyTorch implements.
 
 ## Checking gradients numerically

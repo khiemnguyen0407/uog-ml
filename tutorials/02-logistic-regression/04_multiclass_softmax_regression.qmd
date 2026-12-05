@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 10: Multiclass Classification with Softmax Regression"
-subtitle: "Lecture 3, Part 3b: Multiclass classification"
+title: "Self-study Lab 2.4: Multiclass Classification with Softmax Regression"
+subtitle: "Lecture 2, Part 2b: Multiclass classification"
 ---
 
 ## Objectives
@@ -99,7 +99,7 @@ With $K = 2$ classes, called $0$ and $1$, dividing the numerator and the denomin
 $$
 P(y = 1 \mid \mathbf x) = \frac{e^{z_1}}{e^{z_0} + e^{z_1}} = \frac{1}{1 + e^{-(z_1 - z_0)}} = g\big((\mathbf w_1 - \mathbf w_0)\cdot\mathbf x + (b_1 - b_0)\big),
 $$
-the logistic regression model of Part 3a with $\mathbf w = \mathbf w_1 - \mathbf w_0$ and $b = b_1 - b_0$. Softmax regression therefore **generalises** logistic regression. It also shows that only the **differences** between the scores matter: adding the same vector to every $\mathbf w_k$ (and the same number to every $b_k$) does not change any probability.
+the logistic regression model of Part 2a with $\mathbf w = \mathbf w_1 - \mathbf w_0$ and $b = b_1 - b_0$. Softmax regression therefore **generalises** logistic regression. It also shows that only the **differences** between the scores matter: adding the same vector to every $\mathbf w_k$ (and the same number to every $b_k$) does not change any probability.
 
 ```{python}
 z0, z1 = 0.3, 1.8
@@ -179,7 +179,7 @@ The cost of softmax regression is the **cross-entropy**
 $$
 J(\mathbf W, \mathbf b) = -\frac1m\sum_{i=1}^{m}\sum_{k=1}^{K}\delta_{k, y^{(i)}}\log p_k^{(i)} = -\frac1m\sum_{i=1}^{m}\log p_{y^{(i)}}^{(i)} .
 $$
-For each example, only one term of the inner sum survives: **minus the log-probability of the true class**. This is the idea of the logistic loss (Lab 8), and for $K = 2$ the cross-entropy is exactly the logistic cost. For the lecture's example $\mathbf p = (0.659, 0.242, 0.099)$:
+For each example, only one term of the inner sum survives: **minus the log-probability of the true class**. This is the idea of the logistic loss (Lab 2.2), and for $K = 2$ the cross-entropy is exactly the logistic cost. For the lecture's example $\mathbf p = (0.659, 0.242, 0.099)$:
 
 ```{python}
 p = np.array([0.659, 0.242, 0.099])        # = softmax(2, 1, 0.1), rounded
@@ -234,7 +234,7 @@ print(f"largest difference in dJ/dW: {np.max(np.abs(dJ_dW - dJ_dW_fd)):.1e}")
 
 ### Gradient descent
 
-This is the lecture's gradient descent. It contains one extra term, `lam / m * W`, in the update of $\mathbf W$. This term is the **regularisation** that scikit-learn applies by default, with $\lambda = 1/C = 1$ (Lecture 4 explains it). With it, our result should match scikit-learn's default model.
+This is the lecture's gradient descent. It contains one extra term, `lam / m * W`, in the update of $\mathbf W$. This term is the **regularisation** that scikit-learn applies by default, with $\lambda = 1/C = 1$ (Lecture 3 explains it). With it, our result should match scikit-learn's default model.
 
 ```{python}
 def gradient_descent(X, y, K, lam=1.0, alpha=0.5, n_iters=20000):
@@ -258,7 +258,7 @@ print(f"largest difference from scikit-learn: W {np.max(np.abs(W_gd - toy_model.
 Our gradient descent reproduces scikit-learn's parameters.
 
 ::: {.callout-note title="Why include regularisation here?"}
-The six examples are perfectly separable. As in Lab 9, the cost without regularisation then has no minimum, and the weights would grow without bound. Moreover, since only differences between the scores matter, many parameter sets give the same probabilities. Regularisation picks one of them: the one with the smallest weights.
+The six examples are perfectly separable. As in Lab 2.3, the cost without regularisation then has no minimum, and the weights would grow without bound. Moreover, since only differences between the scores matter, many parameter sets give the same probabilities. Regularisation picks one of them: the one with the smallest weights.
 :::
 
 ## Real data: the iris flowers

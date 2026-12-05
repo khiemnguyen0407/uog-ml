@@ -1,6 +1,6 @@
 ---
 title: "Logistic Regression"
-subtitle: "Part 3a: binary classification. Part 3b: multiclass classification with softmax regression"
+subtitle: "Part 2a: binary classification. Part 2b: multiclass classification with softmax regression"
 author:
   - name: Khiem Nguyen
     email: khiem.nguyen@glasgow.ac.uk
@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 3: Logistic regression"
+    footer: "Machine Learning, Lecture 2: Logistic regression"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -22,11 +22,11 @@ format:
 
 ## This lecture
 
-In classification the target is a **category**, not a number. Part 3a treats two classes, part 3b any number of classes; the second contains the first as the special case $K = 2$.
+In classification the target is a **category**, not a number. Part 2a treats two classes, part 2b any number of classes; the second contains the first as the special case $K = 2$.
 
 :::: {.columns}
 ::: {.column width="47%"}
-**Part 3a: binary classification**
+**Part 2a: binary classification**
 
 - why linear regression fails for classification;
 - the **logistic regression** model, with outputs that are **probabilities**;
@@ -37,7 +37,7 @@ In classification the target is a **category**, not a number. Part 3a treats two
 ::: {.column width="6%"}
 :::
 ::: {.column width="47%"}
-**Part 3b: multiclass classification**
+**Part 2b: multiclass classification**
 
 - multiclass problems and their notation;
 - the **softmax** function and **softmax regression**;
@@ -47,7 +47,7 @@ In classification the target is a **category**, not a number. Part 3a treats two
 :::
 ::::
 
-# Part 3a: binary classification {.part-slide}
+# Part 2a: binary classification {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Classification, the logistic regression model, decision boundaries, the cost function, gradient descent, scikit-learn
@@ -147,7 +147,7 @@ f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b) = \frac{1}{1 + e^{-(
 $$
 :::
 
-- The **linear part** $z = \mathbf w\cdot\mathbf x + b$ is exactly the model of Lecture 2.
+- The **linear part** $z = \mathbf w\cdot\mathbf x + b$ is exactly the model of Lecture 1.
 - The **sigmoid** squashes $z$ into the interval $(0, 1)$.
 
 ## Logistic regression on the tumour data
@@ -328,7 +328,7 @@ Changing the sign of all parameters swaps the two regions.
 
 - Left: only $x_1$ and $x_2$, so the boundary is a straight line.
 - Right: all 20 monomials up to degree 5 ($x_1, x_2, x_1^2, x_1x_2, \dots, x_2^5$). The boundary can take almost any shape.
-- More flexible is not always better: a very wiggly boundary may follow the noise in the training data (**overfitting**, Lecture 4).
+- More flexible is not always better: a very wiggly boundary may follow the noise in the training data (**overfitting**, Lecture 3).
 
 # The cost function
 
@@ -368,7 +368,7 @@ $$
 
 :::: {.columns}
 ::: {.column width="44%"}
-- Linear model $f = \mathbf w\cdot\mathbf x + b$: this $J$ is a convex bowl (Lecture 2).
+- Linear model $f = \mathbf w\cdot\mathbf x + b$: this $J$ is a convex bowl (Lecture 1).
 - Sigmoid model (left plot): $J$ is **not convex**. It has flat plateaus where gradient descent stalls, and can have local minima.
 - The logistic loss (right plot, next slides) gives a **convex** cost with a single minimum.
 :::
@@ -575,11 +575,11 @@ model.score(X_test, y_test)          # 0.923: accuracy on the test set
 
 . . .
 
-- `LogisticRegression` applies **regularisation** by default ($C = 1$, Lecture 4). Use `C=np.inf` to switch it off (older versions: `penalty=None`).
+- `LogisticRegression` applies **regularisation** by default ($C = 1$, Lecture 3). Use `C=np.inf` to switch it off (older versions: `penalty=None`).
 :::
 ::::
 
-## Summary of part 3a
+## Summary of part 2a
 
 - **Binary classification**: $y \in \{0, 1\}$; linear regression is a poor classifier.
 - **Model**: $f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)$ with the sigmoid $g(z) = 1/(1 + e^{-z})$; the output is $P(y = 1 \mid \mathbf x)$.
@@ -589,9 +589,9 @@ model.score(X_test, y_test)          # 0.923: accuracy on the test set
 - **Gradient descent**: same update formulas as linear regression, with the sigmoid inside $f$.
 - **scikit-learn**: `LogisticRegression`, `predict`, `predict_proba`, `score`; regularised by default.
 
-**Next, part 3b**: more than two classes, with the softmax function and the cross-entropy loss.
+**Next, part 2b**: more than two classes, with the softmax function and the cross-entropy loss.
 
-## Check your understanding: part 3a
+## Check your understanding: part 2a
 
 1. Why can the output of linear regression not be read as a probability?
 2. A model gives $f_{\mathbf w,b}(\mathbf x) = 0.2$ for a tumour. What is the probability that it is benign? What is $\hat y$ for $\tau = 0.5$?
@@ -607,7 +607,7 @@ model.score(X_test, y_test)          # 0.923: accuracy on the test set
 5. $f_{\mathbf w,b}$ is the sigmoid of $\mathbf w\cdot\mathbf x + b$ instead of $\mathbf w\cdot\mathbf x + b$ itself, so the errors $f - y$, and hence the gradients, are different.
 :::
 
-# Part 3b: multiclass classification {.part-slide}
+# Part 2b: multiclass classification {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Multiclass problems, the softmax model, the cross-entropy loss, scikit-learn, the confusion matrix, one-vs-rest
@@ -615,7 +615,7 @@ Multiclass problems, the softmax model, the cross-entropy loss, scikit-learn, th
 
 ## Where we are
 
-In part 3a we classified into **two** classes:
+In part 2a we classified into **two** classes:
 
 - a linear score $z = \mathbf w\cdot\mathbf x + b$, turned into a probability by the sigmoid, $P(y = 1 \mid \mathbf x) = g(z)$;
 - the logistic loss, convex and derived from maximum likelihood;
@@ -623,12 +623,12 @@ In part 3a we classified into **two** classes:
 
 . . .
 
-Part 3b handles $K \ge 3$ classes with the same ingredients:
+Part 2b handles $K \ge 3$ classes with the same ingredients:
 
 - **one score per class**, $z_k = \mathbf w_k\cdot\mathbf x + b_k$;
 - the **softmax** turns the $K$ scores into $K$ probabilities that sum to 1 (the sigmoid's job for $K = 2$);
 - the **cross-entropy** loss generalises the logistic loss, and the gradient is again error times input;
-- for $K = 2$, everything reduces exactly to part 3a.
+- for $K = 2$, everything reduces exactly to part 2a.
 
 # Multiclass classification
 
@@ -664,7 +664,7 @@ $$
 
 . . .
 
-In binary classification (part 3a) the model gave two probabilities:
+In binary classification (part 2a) the model gave two probabilities:
 $$
 \underbrace{P(y = 0 \mid \mathbf x)}_{1 - f_{\mathbf w,b}(\mathbf x)} + \underbrace{P(y = 1 \mid \mathbf x)}_{f_{\mathbf w,b}(\mathbf x)} = 1 .
 $$
@@ -741,7 +741,7 @@ $$
 
 . . .
 
-With $\mathbf w = \mathbf w_1 - \mathbf w_0$ and $b = b_1 - b_0$ this is exactly the sigmoid model of part 3a:
+With $\mathbf w = \mathbf w_1 - \mathbf w_0$ and $b = b_1 - b_0$ this is exactly the sigmoid model of part 2a:
 $$
 P(y = 1 \mid \mathbf x) = g(\mathbf w\cdot\mathbf x + b) = f_{\mathbf w,b}(\mathbf x),
 \qquad
@@ -809,7 +809,7 @@ J(\mathbf W, \mathbf b) = -\frac1m\sum_{i=1}^{m}\sum_{k=1}^{K}\delta_{k, y^{(i)}
 $$
 :::
 
-- For each example, only one term of the inner sum survives: **minus the log-probability of the true class**. This is the same idea as the logistic loss of part 3a, and again it follows from maximum likelihood.
+- For each example, only one term of the inner sum survives: **minus the log-probability of the true class**. This is the same idea as the logistic loss of part 2a, and again it follows from maximum likelihood.
 
 . . .
 
@@ -834,7 +834,7 @@ So the cross-entropy becomes
 $$
 J = -\frac1m\sum_{i=1}^{m}\Big[\big(1 - y^{(i)}\big)\log\big(1 - f_{\mathbf w,b}(\mathbf x^{(i)})\big) + y^{(i)}\log f_{\mathbf w,b}(\mathbf x^{(i)})\Big],
 $$
-which is exactly the logistic cost of part 3a. Softmax regression with its cross-entropy loss contains binary logistic regression as the special case $K = 2$.
+which is exactly the logistic cost of part 2a. Softmax regression with its cross-entropy loss contains binary logistic regression as the special case $K = 2$.
 
 ## The gradient
 
@@ -853,7 +853,7 @@ $$
 \frac{\partial J}{\partial b_k} = \frac1m\sum_{i=1}^{m}\big(p_k^{(i)} - \delta_{k, y^{(i)}}\big).
 $$
 
-Once again: **error times input**, exactly as in Lecture 2 and part 3a.
+Once again: **error times input**, exactly as in Lecture 1 and part 2a.
 
 . . .
 
@@ -889,7 +889,7 @@ def gradient_descent(X, y, K, lam=1.0,
 ::: {.column width="42%"}
 - `X @ W.T + b` computes all $m \times K$ scores at once.
 - `E.T @ X / m` is the gradient $\frac1m(\mathbf P - \mathbf Y)^{\top}\mathbf X$ for all $w_{kj}$.
-- With $\lambda = 1$ (Lecture 4) this reproduces scikit-learn's `LogisticRegression(C=1)` on the iris data to three decimals.
+- With $\lambda = 1$ (Lecture 3) this reproduces scikit-learn's `LogisticRegression(C=1)` on the iris data to three decimals.
 
 **Why subtract the maximum?** $e^{1000}$ overflows: the naive softmax of $(1000, 999, 998)$ gives `nan`. Since $\operatorname{softmax}(\mathbf z - c) = \operatorname{softmax}(\mathbf z)$, subtracting $\max_k z_k$ changes nothing mathematically and gives $(0.665, 0.245, 0.090)$.
 :::
@@ -989,7 +989,7 @@ Entry $(i, j)$ counts the test examples of **true** class $i$ that were **predic
 - Predict the class whose classifier is the most confident.
 - Works with any binary classifier (`sklearn.multiclass.OneVsRestClassifier`). Softmax regression instead trains one model whose probabilities are consistent and sum to 1.
 
-## Summary of part 3b
+## Summary of part 2b
 
 - **Multiclass classification**: $y \in \{1, \dots, K\}$; the model outputs a probability distribution over the $K$ classes, and predicts the most probable class.
 - **Softmax**: $\operatorname{softmax}(\mathbf z)_k = e^{z_k}/\sum_l e^{z_l}$; **softmax regression** uses $z_k = \mathbf w_k\cdot\mathbf x + b_k$, with $K(n + 1)$ parameters.
@@ -998,7 +998,7 @@ Entry $(i, j)$ counts the test examples of **true** class $i$ that were **predic
 - **Cross-entropy loss**: $J = -\frac1m\sum_i\log p^{(i)}_{y^{(i)}}$; gradient $\frac1m\sum_i(p_k^{(i)} - \delta_{k,y^{(i)}})\,x_j^{(i)}$: error times input.
 - **Evaluation**: accuracy and the **confusion matrix**.
 
-## Check your understanding: part 3b
+## Check your understanding: part 2b
 
 1. Compute $\operatorname{softmax}(1, 1, 1)$. Which class is predicted?
 2. How many parameters does softmax regression have for $n = 4$ features and $K = 3$ classes?
@@ -1014,9 +1014,9 @@ Entry $(i, j)$ counts the test examples of **true** class $i$ that were **predic
 
 # Wrapping up
 
-## Lecture 3 at a glance
+## Lecture 2 at a glance
 
-| | two classes (3a) | $K$ classes (3b) |
+| | two classes (2a) | $K$ classes (2b) |
 |:---|:---|:---|
 | labels | $y \in \{0, 1\}$ | $y \in \{1, \dots, K\}$, one-hot vector $\mathbf y$ |
 | scores | $z = \mathbf w\cdot\mathbf x + b$ | $z_k = \mathbf w_k\cdot\mathbf x + b_k$, $\ k = 1, \dots, K$ |

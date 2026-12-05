@@ -4,8 +4,8 @@
 #  everything below is inherited automatically.
 #
 #  Render everything (HTML + PDF):    quarto render
-#  Render one file, one format:       quarto render 05-pytorch/01_tensors.qmd --to pdf
-#  Live preview while editing:        quarto preview 05-pytorch/01_tensors.qmd
+#  Render one file, one format:       quarto render 06-pytorch/01_tensors.qmd --to pdf
+#  Live preview while editing:        quarto preview 06-pytorch/01_tensors.qmd
 #
 #  The course name shown on each tutorial is set per chapter folder
 #  in its _metadata.yml (field `course`).

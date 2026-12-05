@@ -1,6 +1,6 @@
 ---
-title: "Jacobians, VJPs and JVPs: What `backward()` Really Computes"
-subtitle: "Introduction to PyTorch, Part 5"
+title: "Self-study Lab 6.5: Jacobians, VJPs and JVPs: What `backward()` Really Computes"
+subtitle: "Lecture 6: PyTorch, beyond the lecture"
 ---
 
 ::: {.callout-note}

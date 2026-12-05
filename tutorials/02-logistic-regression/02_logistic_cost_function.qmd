@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 8: The Logistic Cost Function"
-subtitle: "Lecture 3, Part 3a: Binary classification"
+title: "Self-study Lab 2.2: The Logistic Cost Function"
+subtitle: "Lecture 2, Part 2a: Binary classification"
 ---
 
 ## Objectives
@@ -12,7 +12,7 @@ To train logistic regression, we need a cost function $J(\mathbf w, b)$ that mea
 - see where the logistic loss comes from (maximum likelihood, optional);
 - compute the cost without taking the logarithm of zero.
 
-Lab 9 then minimises this cost with gradient descent.
+Lab 2.3 then minimises this cost with gradient descent.
 
 ## Tools
 
@@ -24,13 +24,13 @@ from sklearn.linear_model import LogisticRegression
 np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
 
 def sigmoid(z):
-    """Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 7)."""
+    """Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 2.1)."""
     return 1.0 / (1.0 + np.exp(-z))
 ```
 
 ## The training set
 
-We use a small data set from the lecture: ten tumours with one feature $x$ and labels $y \in \{0, 1\}$. Unlike the tumour data of Lab 7, the two classes overlap: no single point separates them.
+We use a small data set from the lecture: ten tumours with one feature $x$ and labels $y \in \{0, 1\}$. Unlike the tumour data of Lab 2.1, the two classes overlap: no single point separates them.
 
 ```{python}
 x_train = np.array([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0])
@@ -51,7 +51,7 @@ The model is $f_{w,b}(x) = g(wx + b)$, and we want the parameters $(w, b)$ that 
 
 ## Why not the squared error?
 
-In Lecture 2 we used the average of the per-example **losses** $L = \frac12\big(f_{w,b}(x^{(i)}) - y^{(i)}\big)^2$. For a linear model, this cost is a convex bowl. With the sigmoid inside $f_{w,b}$, it is not. We evaluate it on a grid of $(w, b)$ values:
+In Lecture 1 we used the average of the per-example **losses** $L = \frac12\big(f_{w,b}(x^{(i)}) - y^{(i)}\big)^2$. For a linear model, this cost is a convex bowl. With the sigmoid inside $f_{w,b}$, it is not. We evaluate it on a grid of $(w, b)$ values:
 
 ```{python}
 W, B = np.meshgrid(np.linspace(-4, 6, 141), np.linspace(-20, 10, 141))
@@ -146,7 +146,7 @@ plt.grid(True)
 plt.show()
 ```
 
-The logistic cost is **convex**: a single valley without plateaus, with its minimum near $(w, b) = (1.35, -3.72)$. Gradient descent cannot get stuck in it. Here scikit-learn located the minimum; Lab 9 finds the same point with our own gradient descent.
+The logistic cost is **convex**: a single valley without plateaus, with its minimum near $(w, b) = (1.35, -3.72)$. Gradient descent cannot get stuck in it. Here scikit-learn located the minimum; Lab 2.3 finds the same point with our own gradient descent.
 
 ::: {.callout-note collapse="true" title="Where does the logistic loss come from? (optional)"}
 The model states $P(y = 1 \mid \mathbf x) = f$ and $P(y = 0 \mid \mathbf x) = 1 - f$, or in one formula $P(y \mid \mathbf x) = f^{\,y}(1 - f)^{1 - y}$. If the training examples are independent, the probability that the model assigns to all observed labels, the **likelihood**, is the product $\prod_{i=1}^{m} P\big(y^{(i)} \mid \mathbf x^{(i)}\big)$. Good parameters make it large. Taking $-\frac1m\log$ turns the product into a sum and maximising into minimising:
@@ -173,7 +173,7 @@ print(f"sigmoid(40.0) == 1.0: {sigmoid(40.0) == 1.0}")
 print(f"losses: {logistic_loss(sigmoid(z_big), y_big)}")      # NumPy warns
 ```
 
-NumPy prints two `RuntimeWarning`s, and both losses are wrong. For $y = 0$ the true loss is about $40$, not $\infty$. For $y = 1$ the true loss is tiny, but the formula computes $0\cdot\log(0) = 0\cdot(-\infty)$, which is undefined (`nan`). One such example turns the whole cost into `inf` or `nan`. Large values of $z$ are common, e.g. for unscaled features or during training on separable data (Lab 9).
+NumPy prints two `RuntimeWarning`s, and both losses are wrong. For $y = 0$ the true loss is about $40$, not $\infty$. For $y = 1$ the true loss is tiny, but the formula computes $0\cdot\log(0) = 0\cdot(-\infty)$, which is undefined (`nan`). One such example turns the whole cost into `inf` or `nan`. Large values of $z$ are common, e.g. for unscaled features or during training on separable data (Lab 2.3).
 
 The cure is to compute the loss directly from $z$. Since $-\log g(z) = \log(1 + e^{-z})$ and $-\log\big(1 - g(z)\big) = \log(1 + e^{z})$,
 $$
@@ -203,4 +203,4 @@ scikit-learn and PyTorch compute the logistic loss in the same way. From now on 
 - The logistic cost $J(\mathbf w, b)$, the average loss, is convex. Minimising it is maximum likelihood estimation.
 - Compute the loss from $z$ with `np.logaddexp`, never as $\log(1 - g(z))$ for large $z$.
 
-**Next (Lab 9):** minimising $J$ with gradient descent, and logistic regression with scikit-learn.
+**Next (Lab 2.3):** minimising $J$ with gradient descent, and logistic regression with scikit-learn.

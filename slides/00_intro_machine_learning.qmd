@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 1: Introduction"
+    footer: "Machine Learning, Lecture 0: Introduction"
     include-after-body: styles/contact.html
     embed-resources: true
   beamer:
@@ -78,10 +78,10 @@ Example, a spam filter:
 
 Knowing the algorithms is only half of the story. Equally important is **practical know-how**:
 
-- how to prepare data and scale features (Lecture 2);
-- how to tell whether a model underfits or overfits, and what to do about it (Lecture 4);
-- how to evaluate a model honestly on data it has not seen (Lectures 2 to 5);
-- how to implement and train models efficiently (Lectures 6 and 7).
+- how to prepare data and scale features (Lecture 1);
+- how to tell whether a model underfits or overfits, and what to do about it (Lecture 3);
+- how to evaluate a model honestly on data it has not seen (Lectures 1 to 4);
+- how to implement and train models efficiently (Lectures 5 and 6).
 
 Throughout the course we learn not only the tools, but also **how and when to use them**.
 
@@ -155,7 +155,7 @@ Predict a **number**, such as a price, a temperature or a dosage.
 The output can take infinitely many values: a **continuous** range.
 :::
 
-Lecture 2 treats linear regression in detail, first with one feature (2a), then with many (2b).
+Lecture 1 treats linear regression in detail, first with one feature (1a), then with many (1b).
 
 ## A classification problem
 
@@ -181,7 +181,7 @@ The output takes one of a **small, finite** set of values.
 
 - The classes need not be numbers, and they have no natural order. In code we still encode them as $0, 1, 2, \dots$
 - Inputs can have many features: a $28 \times 28$ greyscale image has 784.
-- Lecture 3 covers classification with two classes (3a) and with more than two classes (3b).
+- Lecture 2 covers classification with two classes (2a) and with more than two classes (2b).
 
 ## Regression versus classification
 
@@ -227,7 +227,7 @@ Sources: Sarle, *Neural Networks and Statistical Models*, Proc. 19th SAS Users G
 
 . . .
 
-A popular joke: *"When you raise money, it is AI. When you hire, it is machine learning. When you do the work, it is linear regression."* Joke or truth? After Lecture 2 you can judge for yourself.
+A popular joke: *"When you raise money, it is AI. When you hire, it is machine learning. When you do the work, it is linear regression."* Joke or truth? After Lecture 1 you can judge for yourself.
 
 ## AI can write code: why learn the fundamentals?
 
@@ -245,7 +245,7 @@ Two examples follow. Both look perfectly reasonable at first sight.
 
 :::: {.columns}
 ::: {.column width="52%"}
-Fit a straight line by gradient descent (Lecture 2). Suppose an assistant suggests:
+Fit a straight line by gradient descent (Lecture 1). Suppose an assistant suggests:
 
 ```python
 for _ in range(5000):
@@ -273,7 +273,7 @@ A model for detecting fraudulent card payments reaches **99% accuracy** on the t
 . . .
 
 - Suppose 1% of all payments are fraudulent. A "model" that always answers **"not fraud"** is also 99% accurate, and it never detects a single fraud.
-- Accuracy alone says little when the classes are this unbalanced. You need a **baseline** and other measures, such as how many frauds were actually found (Lectures 3 and 4).
+- Accuracy alone says little when the classes are this unbalanced. You need a **baseline** and other measures, such as how many frauds were actually found (Lectures 2 and 3).
 
 . . .
 

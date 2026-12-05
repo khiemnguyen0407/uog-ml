@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 4: Feature Scaling and the Learning Rate"
-subtitle: "Lecture 2, Part 2b: Linear regression with many features"
+title: "Self-study Lab 1.4: Feature Scaling and the Learning Rate"
+subtitle: "Lecture 1, Part 1b: Linear regression with many features"
 ---
 
 ## Objectives
@@ -56,9 +56,9 @@ ax[1, 0].set_ylabel('disease progression $y$')
 plt.show()
 ```
 
-## Tools from Lab 3
+## Tools from Lab 1.3
 
-We reuse the vectorised cost and gradient descent from Lab 3, and compute the exact minimum $J_{\min}$ with scikit-learn as a reference.
+We reuse the vectorised cost and gradient descent from Lab 1.3, and compute the exact minimum $J_{\min}$ with scikit-learn as a reference.
 
 ```{python}
 def compute_cost(X, y, w, b):
@@ -265,7 +265,7 @@ plt.show()
 $J$ must decrease at every iteration. If it goes up, the two usual causes are
 
 - **$\alpha$ too large**, as for $\alpha = 0.5$ above: use a smaller $\alpha$;
-- **a bug**, for example `w = w + alpha * dJ_dw` instead of `w - ...` (Challenge 1 of Lab 3).
+- **a bug**, for example `w = w + alpha * dJ_dw` instead of `w - ...` (Challenge 1 of Lab 1.3).
 
 A useful debugging rule: with a sufficiently small $\alpha$, $J$ **must** decrease at every iteration. If it does not, look for a bug.
 

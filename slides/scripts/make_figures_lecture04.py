@@ -1,14 +1,14 @@
 """
-Sketch-style figures for Lecture 4: Overfitting, regularisation and model selection.
+Sketch-style figures for Lecture 4: Support vector machines.
 
 Run from anywhere:
-    python scripts/make_figures_lecture04.py                  # all figures
-    python scripts/make_figures_lecture04.py fit lambda       # only figures whose name contains these words
+    python scripts/make_figures_lecture04.py                     # all figures
+    python scripts/make_figures_lecture04.py lagrange kernel     # only figures whose name contains these words
 
-Output: figures/overfitting-sketch/*.png (relative to the project root).
+Output: figures/svm-sketch/*.png (relative to the project root).
 
-Requirements: numpy, matplotlib >= 3.7, scikit-learn. All data are synthetic and generated here with
-fixed random seeds, so the figures (and the numbers quoted on the slides) are reproducible.
+Requirements: numpy, matplotlib >= 3.7, scikit-learn. All data are synthetic (make_blobs, make_moons)
+with fixed random seeds, so the figures and the numbers quoted on the slides are reproducible.
 
 Fonts: the hand-drawn look uses the "xkcd Script" font (scripts/fonts/xkcd-script.ttf,
 CC BY-NC 3.0, https://github.com/ipython/xkcd-font). If it is missing, Matplotlib falls back to
@@ -16,11 +16,6 @@ Humor Sans / Comic Neue / Comic Sans MS, so the script still runs.
 
 Figures that are shown one after another on the same slide ("builds") are drawn on canvases of
 identical size with fixed margins (no bbox_inches="tight"), so they line up exactly.
-
-Regularised fits use the cost of the lecture,
-    J(w, b) = 1/(2m) * sum (f(x_i) - y_i)^2 + lambda/(2m) * sum_j w_j^2,
-which has the same minimiser as scikit-learn's Ridge(alpha=lambda). Polynomial features are always
-standardised before fitting.
 """
 
 from __future__ import annotations
@@ -38,7 +33,7 @@ from matplotlib import font_manager  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "figures" / "overfitting-sketch"
+OUT = ROOT / "figures" / "svm-sketch"
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
 # Palette taken from the Beamer colour theme (beamercolorthemeCaltechBeaver.sty)
@@ -125,318 +120,352 @@ def data_points(ax, x, y, s=90, **kw):
     ax.scatter(x, y, marker="x", s=s, color=C["red"], linewidths=2.4, zorder=5, **kw)
 
 
-def neg_points(ax, x, y, s=110, **kw):
-    """Negative class (y = 0): open circles."""
-    ax.scatter(x, y, marker="o", s=s, facecolor="white", edgecolor=C["blue"], linewidths=2.2, zorder=5, **kw)
+# --------------------------------------------------------------------------- helpers
+from sklearn.datasets import make_blobs, make_moons  # noqa: E402
+from sklearn.model_selection import train_test_split  # noqa: E402
+from sklearn.pipeline import make_pipeline  # noqa: E402
+from sklearn.preprocessing import StandardScaler  # noqa: E402
+from sklearn.svm import SVC  # noqa: E402
 
-
-def pos_points(ax, x, y, s=110, **kw):
-    """Positive class (y = 1): crosses."""
-    ax.scatter(x, y, marker="x", s=s, color=C["red"], linewidths=2.6, zorder=5, **kw)
-
-
+CLASS_COLORS = [C["red"], C["blue"], C["green"], C["purple"]]
+CLASS_MARKERS = ["x", "o", "^", "s"]
 LABEL_BOX = dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85)
 
 
-def _region_plot(ax, decision, xlim, ylim, alpha=0.1):
-    g1, g2 = np.meshgrid(np.linspace(*xlim, 400), np.linspace(*ylim, 400))
-    Z = decision(g1, g2)
-    ax.contourf(g1, g2, (Z >= 0).astype(float), levels=[-0.5, 0.5, 1.5], colors=[C["blue"], C["red"]],
-                alpha=alpha)
-    ax.contour(g1, g2, Z, levels=[0], colors=[C["green"]], linewidths=3)
+def class_points(ax, X, y, s=70, alpha=1.0, labels=None):
+    for k in np.unique(y):
+        P = X[y == k]
+        kw = dict(s=s, alpha=alpha, zorder=5, label=None if labels is None else labels[k])
+        if CLASS_MARKERS[k] == "x":
+            ax.scatter(P[:, 0], P[:, 1], marker="x", color=CLASS_COLORS[k], linewidths=2.2, **kw)
+        else:
+            ax.scatter(P[:, 0], P[:, 1], marker=CLASS_MARKERS[k], facecolor="white", edgecolor=CLASS_COLORS[k],
+                       linewidths=2.0, **kw)
 
 
-# --------------------------------------------------------------------------- data and helpers
-from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge  # noqa: E402
-from sklearn.pipeline import make_pipeline  # noqa: E402
-from sklearn.preprocessing import PolynomialFeatures, StandardScaler  # noqa: E402
+def region_plot(ax, predict, xlim, ylim, K, alpha=0.12, n=400):
+    """Shade the predicted class of every point and draw the borders between regions."""
+    g1, g2 = np.meshgrid(np.linspace(*xlim, n), np.linspace(*ylim, n))
+    Z = predict(np.c_[g1.ravel(), g2.ravel()]).reshape(g1.shape)
+    ax.contourf(g1, g2, Z, levels=np.arange(K + 1) - 0.5, colors=CLASS_COLORS[:K], alpha=alpha)
+    ax.contour(g1, g2, Z, levels=np.arange(K) + 0.5, colors="k", linewidths=2.2)
 
 
-def true_f(x):
-    """The (unknown) function behind the regression data."""
-    return 1.0 + 2.2 * x - 1.6 * x ** 2
-
-
-NOISE = 0.1
-
-
-def make_regression_data(m, seed, grid=False):
-    rng = np.random.default_rng(seed)
-    if grid:
-        x = np.linspace(0.05, 1.0, m) + rng.uniform(-0.02, 0.02, m)
-    else:
-        x = np.sort(rng.uniform(0.02, 1.0, m))
-    return x, true_f(x) + rng.normal(0, NOISE, m)
-
-
-X_TRAIN, Y_TRAIN = make_regression_data(11, seed=5, grid=True)      # the small training set of the slides
-
-
-def poly_model(degree, lam=0.0):
-    """Polynomial features -> standardisation -> (regularised) least squares.
-
-    lam is the lambda of the lecture; Ridge(alpha=lam) minimises the same cost (up to the factor 2m)."""
-    reg = LinearRegression() if lam == 0 else Ridge(alpha=lam)
-    return make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(), reg)
-
-
-def fit(degree, x, y, lam=0.0):
-    return poly_model(degree, lam).fit(x.reshape(-1, 1), y)
-
-
-def predict(model, x):
-    return model.predict(np.asarray(x).reshape(-1, 1))
-
-
-def mse(model, x, y):
-    return float(np.mean((predict(model, x) - y) ** 2))
-
-
-XS = np.linspace(0.0, 1.05, 500)
-YLIM = (0.6, 2.25)
-
-
-def reg_axes(ax, title=None, color="k"):
-    ax.set_xlim(0, 1.05)
-    ax.set_ylim(*YLIM)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.set_xlabel("$x$")
-    ax.set_ylabel("$y$")
-    if title:
-        ax.set_title(title, fontsize=16, color=color)
+def plain_axes(ax, xlim, ylim, xlabel="$x_1$", ylabel="$x_2$", ticks=False):
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
+    if not ticks:
+        ax.set_xticks([])
+        ax.set_yticks([])
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
     despine(ax)
 
 
-def plot_fit(ax, model, color=C["blue"], lw=3, **kw):
-    ax.plot(XS, np.clip(predict(model, XS), YLIM[0] - 1, YLIM[1] + 1), color=color, lw=lw, **kw)
-
-
-# --------------------------------------------------------------------------- regression figures
-def fig_data():
-    with sketchy():
-        fig, ax = plt.subplots(figsize=(7, 4.4))
-        fig.subplots_adjust(left=0.08, right=0.97, bottom=0.12, top=0.96)
-        data_points(ax, X_TRAIN, Y_TRAIN, s=110)
-        reg_axes(ax)
-        save(fig, "data")
-
-
-def fig_fit_regression():
-    """Underfit (degree 1), overfit (degree 10), just right (degree 2); cumulative three-step build."""
-    panels = [(1, "underfit: degree 1", C["red"]), (2, "just right: degree 2", C["green"]),
-              (10, "overfit: degree 10", C["red"])]
-    order = [0, 2, 1]                      # reveal order: underfit, overfit, just right
-    for step in (1, 2, 3):
-        shown = set(order[:step])
-        with sketchy():
-            fig, axs = plt.subplots(1, 3, figsize=(12, 3.8))
-            fig.subplots_adjust(left=0.03, right=0.99, bottom=0.12, top=0.88, wspace=0.12)
-            for k, (ax, (deg, title, col)) in enumerate(zip(axs, panels)):
-                if k not in shown:
-                    ax.axis("off")
-                    continue
-                model = fit(deg, X_TRAIN, Y_TRAIN)
-                plot_fit(ax, model)
-                data_points(ax, X_TRAIN, Y_TRAIN, s=70)
-                reg_axes(ax, title, col)
-            save(fig, f"fit_regression_step{step}")
-
-
-def fig_bias_variance():
-    """Fits on six different training sets: degree 1 is consistently wrong, degree 10 is all over the place."""
-    sets = [make_regression_data(11, seed=s, grid=True) for s in range(20, 26)]
-    cmap = plt.get_cmap("viridis")
-    with sketchy():
-        fig, axs = plt.subplots(1, 2, figsize=(11, 4.2))
-        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.12, top=0.86, wspace=0.12)
-        for ax, deg, title in [(axs[0], 1, "degree 1 on 6 training sets: high bias"),
-                               (axs[1], 10, "degree 10 on 6 training sets: high variance")]:
-            for k, (x, y) in enumerate(sets):
-                plot_fit(ax, fit(deg, x, y), color=cmap(0.85 * k / 5), lw=2)
-            ax.plot(XS, true_f(XS), color="k", lw=2.4, ls="--")
-            reg_axes(ax, title)
-        axs[0].text(0.62, 0.75, "dashed: true function", fontsize=13)
-        save(fig, "bias_variance")
-
-
-def fig_more_data():
-    x_big, y_big = make_regression_data(120, seed=9)
-    with sketchy():
-        fig, axs = plt.subplots(1, 2, figsize=(11, 4.2))
-        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.12, top=0.86, wspace=0.12)
-        for ax, (x, y), title in [(axs[0], (X_TRAIN, Y_TRAIN), "degree 10, $m = 11$: overfit"),
-                                  (axs[1], (x_big, y_big), "degree 10, $m = 120$: fits well")]:
-            plot_fit(ax, fit(10, x, y))
-            data_points(ax, x, y, s=70 if len(x) < 50 else 30)
-            reg_axes(ax, title)
-        save(fig, "more_data")
-
-
-LAM_GOOD = 0.05
-
-
-def fig_regularised_fit():
-    """Degree 10 without and with regularisation, plus the size of the weights."""
-    m0 = fit(10, X_TRAIN, Y_TRAIN)
-    m1 = fit(10, X_TRAIN, Y_TRAIN, lam=LAM_GOOD)
-    w0, w1 = m0[-1].coef_, m1[-1].coef_
-    with sketchy():
-        fig, axs = plt.subplots(1, 2, figsize=(11, 4.2))
-        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.12, top=0.86, wspace=0.12)
-        for ax, model, title, col in [(axs[0], m0, "degree 10, $\\lambda = 0$", C["red"]),
-                                      (axs[1], m1, f"degree 10, $\\lambda = {LAM_GOOD:g}$", C["green"])]:
-            plot_fit(ax, model)
-            data_points(ax, X_TRAIN, Y_TRAIN, s=70)
-            reg_axes(ax, title, col)
-        save(fig, "regularised_fit")
-        fig, ax = plt.subplots(figsize=(11, 3.6))
-        fig.subplots_adjust(left=0.1, right=0.99, bottom=0.18, top=0.9)
-        j = np.arange(1, 11)
-        ax.bar(j - 0.2, np.abs(w0), width=0.38, color=C["red"], label="$\\lambda = 0$")
-        ax.bar(j + 0.2, np.abs(w1), width=0.38, color=C["green"], label=f"$\\lambda = {LAM_GOOD:g}$")
-        ax.set_yscale("log")
-        ax.set_ylim(1e-2, 1e9)
-        ax.set_xticks(j)
-        ax.set_xticklabels([f"$w_{{{k}}}$" for k in j])
-        ax.set_ylabel("$|w_j|$ (log scale)")
-        ax.legend(loc="upper left", frameon=False, fontsize=14, ncol=2)
-        despine(ax)
-        save(fig, "regularised_weights")
-    print(f"    |w| max: lambda=0 {np.abs(w0).max():.3g}, lambda={LAM_GOOD} {np.abs(w1).max():.3g}")
-    return w0, w1
-
-
-def fig_lambda_sweep():
-    lams = [(0.0, "$\\lambda = 0$: overfit", C["red"]),
-            (LAM_GOOD, f"$\\lambda = {LAM_GOOD:g}$: just right", C["green"]),
-            (1e4, "$\\lambda = 10^4$: underfit", C["red"])]
-    with sketchy():
-        fig, axs = plt.subplots(1, 3, figsize=(12, 3.8))
-        fig.subplots_adjust(left=0.03, right=0.99, bottom=0.12, top=0.88, wspace=0.12)
-        for ax, (lam, title, col) in zip(axs, lams):
-            plot_fit(ax, fit(10, X_TRAIN, Y_TRAIN, lam))
-            data_points(ax, X_TRAIN, Y_TRAIN, s=70)
-            reg_axes(ax, title, col)
-        axs[2].axhline(Y_TRAIN.mean(), color="k", ls=":", lw=1.4)
-        axs[2].text(0.45, Y_TRAIN.mean() - 0.16, "$f(x) \\approx b = \\bar y$", fontsize=15)
-        save(fig, "lambda_sweep")
-    big = fit(10, X_TRAIN, Y_TRAIN, 1e4)[-1]
-    print(f"    lambda=1e4: max|w| = {np.abs(big.coef_).max():.4f}, b = {big.intercept_:.4f}, mean y = {Y_TRAIN.mean():.4f}")
-
-
-def fig_validation_curves():
-    x_tr, y_tr = make_regression_data(15, seed=31)
-    x_va, y_va = make_regression_data(400, seed=32)
-    degrees = np.arange(1, 13)
-    tr = [mse(fit(d, x_tr, y_tr), x_tr, y_tr) for d in degrees]
-    va = [mse(fit(d, x_tr, y_tr), x_va, y_va) for d in degrees]
-    lams = np.logspace(-10, 2, 49)                       # lambda curve: the 11-point training set of the slides
-    trl = [mse(fit(10, X_TRAIN, Y_TRAIN, l), X_TRAIN, Y_TRAIN) for l in lams]
-    val = [mse(fit(10, X_TRAIN, Y_TRAIN, l), x_va, y_va) for l in lams]
-    best_d = int(degrees[int(np.argmin(va))])
-    best_l = float(lams[int(np.argmin(val))])
-    with sketchy():
-        for name, xs, a, bv, xlabel, logx, best in [
-            ("validation_degree", degrees, tr, va, "polynomial degree $d$", False, best_d),
-            ("validation_lambda", lams, trl, val, "$\\lambda$ (log scale), degree 10, $m = 11$", True, best_l),
-        ]:
-            fig, ax = plt.subplots(figsize=(7.4, 4.5))
-            fig.subplots_adjust(left=0.14, right=0.97, bottom=0.15, top=0.95)
-            ax.plot(xs, a, color=C["blue"], lw=2.8, marker="o" if not logx else None, ms=5, label="training error")
-            ax.plot(xs, bv, color=C["red"], lw=2.8, marker="o" if not logx else None, ms=5, label="validation error")
-            ax.axvline(best, color=C["green"], ls="--", lw=2)
-            ax.axhline(NOISE ** 2, color="k", ls=":", lw=1.4)
-            ax.set_yscale("log")
-            ax.set_ylim(5e-4 if logx else 1e-4, 0.3 if logx else 3)
-            if logx:
-                ax.set_xscale("log")
-            else:
-                ax.set_xticks(degrees)
-            ax.set_xlabel(xlabel)
-            ax.set_ylabel("MSE (log scale)")
-            ax.legend(loc="upper center" if logx else "upper right", frameon=False, fontsize=13)
-            despine(ax)
-            save(fig, name)
-    print(f"    best degree {best_d}, best lambda {best_l:.3g}; val MSE at best degree {min(va):.4f}, noise var {NOISE ** 2}")
-    print(f"    degree 1: train {tr[0]:.4f} val {va[0]:.4f}; degree 10: train {tr[9]:.2e} val {va[9]:.3f}")
-    i = int(np.argmin(val))
-    print(f"    lambda curve: lambda->0 val {val[0]:.3g}, best val {val[i]:.4f} at {lams[i]:.3g}, lambda=1e-3 val "
-          f"{mse(fit(10, X_TRAIN, Y_TRAIN, 1e-3), x_va, y_va):.4f}, lambda=1e2 val {val[-1]:.4f}")
-
-
-# --------------------------------------------------------------------------- classification figures
-def make_classification_data(m=70, seed=3, flip=0.08):
-    rng = np.random.default_rng(seed)
-    X = rng.uniform(-1, 1, size=(m, 2))
-    y = ((X[:, 0] + 0.3) ** 2 + 1.4 * (X[:, 1] + 0.25) ** 2 > 0.45).astype(int)
-    noisy = rng.random(m) < flip
-    y[noisy] = 1 - y[noisy]
+def _separable_data():
+    X, y = make_blobs(n_samples=[20, 20], centers=[[-1.3, -1.0], [1.3, 1.1]], cluster_std=0.55, random_state=6)
     return X, y
 
 
-def class_model(degree, C_=1e6):
-    return make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(),
-                         LogisticRegression(C=C_, max_iter=20000))
-
-
-def _class_panel(ax, model, X, y, title, col):
-    _region_plot(ax, lambda a, b: model.decision_function(np.c_[a.ravel(), b.ravel()]).reshape(a.shape),
-                 (-1.05, 1.05), (-1.05, 1.05), alpha=0.1)
-    neg_points(ax, X[y == 0, 0], X[y == 0, 1], s=55)
-    pos_points(ax, X[y == 1, 0], X[y == 1, 1], s=55)
-    ax.set_xlim(-1.05, 1.05)
-    ax.set_ylim(-1.05, 1.05)
-    ax.set_aspect("equal")
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.set_xlabel("$x_1$")
-    ax.set_ylabel("$x_2$")
-    ax.set_title(title, fontsize=16, color=col)
-    despine(ax)
-
-
-def fig_fit_classification():
-    X, y = make_classification_data()
-    panels = [(1, "underfit: degree 1", C["red"]), (2, "just right: degree 2", C["green"]),
-              (8, "overfit: degree 8", C["red"])]
-    models = [class_model(d).fit(X, y) for d, _, _ in panels]
-    order = [0, 2, 1]
-    for step in (1, 2, 3):
-        shown = set(order[:step])
+def fig_svm_margin():
+    X, y = _separable_data()
+    svm = SVC(kernel="linear", C=1e6).fit(X, y)
+    w, b = svm.coef_[0], svm.intercept_[0]
+    lim = (-3.0, 3.0)
+    xs = np.array(lim)
+    for step in (1, 2):
         with sketchy():
-            fig, axs = plt.subplots(1, 3, figsize=(12, 4.3))
-            fig.subplots_adjust(left=0.03, right=0.99, bottom=0.1, top=0.9, wspace=0.12)
-            for k, (ax, (deg, title, col), model) in enumerate(zip(axs, panels, models)):
-                if k not in shown:
-                    ax.axis("off")
-                    continue
-                _class_panel(ax, model, X, y, title, col)
-            save(fig, f"fit_classification_step{step}")
-    print("    training accuracy by degree:", [f"{m.score(X, y):.2f}" for m in models])
+            fig, ax = plt.subplots(figsize=(5.8, 5.2))
+            fig.subplots_adjust(left=0.1, right=0.97, bottom=0.1, top=0.92)
+            class_points(ax, X, y, s=65)
+            if step == 1:
+                # other separating lines: rotate the SVM line about the centre of the gap, keep only perfect separators
+                centre = 0.5 * (X[y == 0].mean(axis=0) + X[y == 1].mean(axis=0))
+                ang0 = np.arctan2(-w[0], w[1])
+                chosen = []
+                for dang, shift in [(0.45, 0.25), (-0.5, -0.2), (0.15, -0.45), (-0.25, 0.4), (0.3, 0.0)]:
+                    ang = ang0 + dang
+                    d = np.array([np.cos(ang), np.sin(ang)])
+                    nrm = np.array([-d[1], d[0]])
+                    p0 = centre + shift * nrm
+                    side = (X - p0) @ nrm
+                    if np.all(side[y == 1] * np.sign(side[y == 1].mean()) > 0) and np.all(side[y == 0] * np.sign(side[y == 1].mean()) < 0):
+                        chosen.append((p0, d))
+                    if len(chosen) == 3:
+                        break
+                for (p0, d), col in zip(chosen, [C["grey"], C["purple"], C["orange"]]):
+                    t = np.linspace(-6, 6, 2)
+                    ax.plot(p0[0] + t * d[0], p0[1] + t * d[1], color=col, lw=2.4)
+                ax.set_title("many lines separate the data", fontsize=16)
+            else:
+                for off, ls in [(0, "-"), (1, "--"), (-1, "--")]:
+                    ax.plot(xs, -(w[0] * xs + b - off) / w[1], color="k", lw=2.6 if off == 0 else 1.8, ls=ls)
+                sv = svm.support_vectors_
+                ax.scatter(sv[:, 0], sv[:, 1], s=320, facecolor="none", edgecolor=C["navy"], linewidths=2.2, zorder=6)
+                ax.set_title("SVM: the largest margin", fontsize=16)
+                ax.text(0.45, -1.95, "solid: $\\mathbf{w}\\cdot\\mathbf{x} + b = 0$", fontsize=13, bbox=LABEL_BOX)
+                ax.text(0.45, -2.35, "dashed: $\\mathbf{w}\\cdot\\mathbf{x} + b = \\pm 1$", fontsize=13, bbox=LABEL_BOX)
+                ax.text(0.45, -2.75, "circled: support vectors", fontsize=13, color=C["navy"], bbox=LABEL_BOX)
+            plain_axes(ax, lim, lim)
+            ax.set_aspect("equal")
+            save(fig, f"svm_margin_step{step}")
+    print(f"    linear SVM: margin width 2/|w| = {2 / np.linalg.norm(w):.3f}, support vectors {len(svm.support_vectors_)}")
 
 
-def fig_regularised_classification():
-    X, y = make_classification_data()
+def fig_svm_soft():
+    X, y = make_blobs(n_samples=[40, 40], centers=[[-0.9, -0.7], [0.9, 0.8]], cluster_std=0.85, random_state=3)
+    lim = (-3.2, 3.2)
+    xs = np.array(lim)
     with sketchy():
-        fig, axs = plt.subplots(1, 2, figsize=(10, 4.6))
-        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.08, top=0.9, wspace=0.12)
-        for ax, lam, title, col in [(axs[0], 1e-6, "degree 8, $\\lambda \\approx 0$", C["red"]),
-                                    (axs[1], 1.0, "degree 8, $\\lambda = 1$", C["green"])]:
-            _class_panel(ax, class_model(8, C_=1.0 / lam).fit(X, y), X, y, title, col)
-        save(fig, "regularised_classification")
+        fig, axs = plt.subplots(1, 2, figsize=(11, 4.9))
+        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.08, top=0.88, wspace=0.12)
+        for ax, Cv in zip(axs, [0.01, 100.0]):
+            svm = SVC(kernel="linear", C=Cv).fit(X, y)
+            w, b = svm.coef_[0], svm.intercept_[0]
+            class_points(ax, X, y, s=45)
+            for off, ls in [(0, "-"), (1, "--"), (-1, "--")]:
+                ax.plot(xs, -(w[0] * xs + b - off) / w[1], color="k", lw=2.6 if off == 0 else 1.8, ls=ls)
+            sv = svm.support_vectors_
+            ax.scatter(sv[:, 0], sv[:, 1], s=200, facecolor="none", edgecolor=C["navy"], linewidths=1.6, zorder=6)
+            ax.set_title(f"$C = {Cv:g}$: {'wide' if Cv < 1 else 'narrow'} margin, {len(sv)} support vectors",
+                         fontsize=15)
+            plain_axes(ax, lim, lim)
+            ax.set_aspect("equal")
+        save(fig, "svm_soft_margin")
+
+
+def fig_svm_kernel():
+    Xm, ym = make_moons(200, noise=0.2, random_state=0)
+    X_tr, X_te, y_tr, y_te = train_test_split(Xm, ym, test_size=0.3, random_state=0)
+    lim_x, lim_y = (-1.6, 2.6), (-1.2, 1.7)
+    with sketchy():
+        fig, axs = plt.subplots(1, 2, figsize=(11, 4.4))
+        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.08, top=0.88, wspace=0.12)
+        for ax, kern in zip(axs, ["linear", "rbf"]):
+            svm = SVC(kernel=kern, C=1.0).fit(X_tr, y_tr)
+            region_plot(ax, svm.predict, lim_x, lim_y, 2)
+            class_points(ax, X_tr, y_tr, s=40)
+            sv = svm.support_vectors_
+            ax.scatter(sv[:, 0], sv[:, 1], s=130, facecolor="none", edgecolor=C["navy"], linewidths=1.2, zorder=6)
+            name = "linear kernel" if kern == "linear" else "Gaussian (RBF) kernel"
+            ax.set_title(f"{name}: test accuracy {svm.score(X_te, y_te):.1%}", fontsize=15)
+            plain_axes(ax, lim_x, lim_y)
+        save(fig, "svm_kernel")
+
+
+def _lines(ax, w, b, xs, lw=2.6):
+    """Decision line w.x + b = 0 (solid) and the margins w.x + b = +-1 (dashed)."""
+    for off, ls in [(0, "-"), (1, "--"), (-1, "--")]:
+        ax.plot(xs, -(w[0] * xs + b - off) / w[1], color="k", lw=lw if off == 0 else 1.8, ls=ls)
+
+
+def fig_geometry():
+    """Hyperplane, normal vector w, and the distance of a point to the hyperplane."""
+    w = np.array([1.0, 2.0])
+    b = -4.0
+    x0 = np.array([3.4, 2.6])
+    nw = np.linalg.norm(w)
+    proj = x0 - (w @ x0 + b) / nw ** 2 * w                 # foot of the perpendicular
+    xs = np.array([-0.5, 5.0])
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(6.4, 5.0))
+        fig.subplots_adjust(left=0.06, right=0.97, bottom=0.06, top=0.97)
+        ax.plot(xs, -(w[0] * xs + b) / w[1], color="k", lw=2.6)
+        ax.text(4.2, -(w[0] * 4.2 + b) / w[1] - 0.45, "$\\mathbf{w}\\cdot\\mathbf{x} + b = 0$", fontsize=15)
+        p = np.array([1.2, -(w[0] * 1.2 + b) / w[1]])
+        ax.annotate("", xy=p + 0.55 * w, xytext=p, arrowprops=dict(arrowstyle="-|>", lw=2.4, color=C["blue"],
+                                                                 mutation_scale=18))
+        ax.text(*(p + 0.55 * w + np.array([0.05, 0.1])), "$\\mathbf{w}$", fontsize=17, color=C["blue"])
+        ax.plot([x0[0], proj[0]], [x0[1], proj[1]], color=C["red"], lw=2.2, ls="--")
+        ax.scatter(*x0, s=90, color=C["red"], zorder=5)
+        ax.text(x0[0] + 0.12, x0[1] + 0.08, "$\\mathbf{x}$", fontsize=17, color=C["red"])
+        mid = 0.5 * (x0 + proj)
+        ax.text(mid[0] + 0.15, mid[1] - 0.05,
+                "distance $= \\dfrac{|\\mathbf{w}\\cdot\\mathbf{x} + b|}{\\|\\mathbf{w}\\|}$", fontsize=15, color=C["red"])
+        ax.text(0.0, 3.45, "$\\mathbf{w}\\cdot\\mathbf{x} + b > 0$", fontsize=14, color=C["blue"])
+        ax.text(0.0, 0.2, "$\\mathbf{w}\\cdot\\mathbf{x} + b < 0$", fontsize=14, color=C["red"])
+        ax.set_xlim(-0.5, 5.5)
+        ax.set_ylim(-0.2, 4.0)
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        despine(ax)
+        save(fig, "geometry")
+
+
+def fig_lagrange_equality():
+    """min x1^2 + x2^2 subject to x1 + x2 = 1: the optimum is where a contour touches the line."""
+    g1, g2 = np.meshgrid(np.linspace(-0.6, 1.6, 300), np.linspace(-0.6, 1.6, 300))
+    F = g1 ** 2 + g2 ** 2
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(5.6, 5.0))
+        fig.subplots_adjust(left=0.12, right=0.97, bottom=0.11, top=0.97)
+        cs = ax.contour(g1, g2, F, levels=[0.05, 0.15, 0.3, 0.5, 0.8, 1.2], colors=C["grey"], linewidths=1.3)
+        ax.clabel(cs, fontsize=9, fmt="%.2g")
+        xs = np.array([-0.6, 1.6])
+        ax.plot(xs, 1 - xs, color=C["blue"], lw=2.8)
+        ax.text(1.05, -0.45, "$g(\\mathbf{x}) = x_1 + x_2 - 1 = 0$", fontsize=13, color=C["blue"], ha="center")
+        opt = np.array([0.5, 0.5])
+        ax.scatter(*opt, s=110, color=C["red"], zorder=6)
+        ax.annotate("", xy=opt + 0.35 * np.array([1, 1]), xytext=opt,
+                    arrowprops=dict(arrowstyle="-|>", lw=2.2, color=C["red"], mutation_scale=16))
+        ax.annotate("", xy=opt + 0.2 * np.array([1, 1]) + np.array([0.06, -0.06]), xytext=opt + np.array([0.06, -0.06]),
+                    arrowprops=dict(arrowstyle="-|>", lw=2.2, color=C["blue"], mutation_scale=16))
+        ax.text(0.93, 0.9, "$\\nabla f$", fontsize=15, color=C["red"])
+        ax.text(0.8, 0.5, "$\\nabla g$", fontsize=15, color=C["blue"])
+        ax.text(-0.5, 1.4, "contours of $f = x_1^2 + x_2^2$", fontsize=12, color=C["grey"])
+        ax.set_xlim(-0.6, 1.6)
+        ax.set_ylim(-0.6, 1.6)
+        ax.set_aspect("equal")
+        ax.set_xlabel("$x_1$")
+        ax.set_ylabel("$x_2$")
+        despine(ax)
+        save(fig, "lagrange_equality")
+
+
+def fig_lagrange_inequality():
+    """min (x - 2)^2 subject to x <= 3 (inactive) and x <= 1 (active)."""
+    xs = np.linspace(-0.5, 4.5, 300)
+    with sketchy():
+        fig, axs = plt.subplots(1, 2, figsize=(11, 3.9))
+        fig.subplots_adjust(left=0.05, right=0.99, bottom=0.16, top=0.86, wspace=0.12)
+        for ax, bound, title in [(axs[0], 3.0, "$x \\leq 3$: constraint inactive, $\\mu = 0$"),
+                                 (axs[1], 1.0, "$x \\leq 1$: constraint active, $\\mu = 2 > 0$")]:
+            ax.axvspan(-0.5, bound, color=C["green"], alpha=0.10)
+            ax.axvline(bound, color=C["green"], lw=2)
+            ax.plot(xs, (xs - 2) ** 2, color="k", lw=2.6)
+            xopt = min(2.0, bound)
+            ax.scatter([xopt], [(xopt - 2) ** 2], s=110, color=C["red"], zorder=6)
+            ax.text(bound - 0.1, 5.4, "feasible", ha="right", fontsize=13, color=C["green"])
+            ax.text(xopt, (xopt - 2) ** 2 + 0.55, f"$x^* = {xopt:g}$", ha="center", fontsize=14, color=C["red"])
+            ax.set_title(title, fontsize=15)
+            ax.set_xlim(-0.5, 4.5)
+            ax.set_ylim(-0.4, 6.2)
+            ax.set_xlabel("$x$")
+            ax.set_yticks([])
+            despine(ax)
+        axs[0].set_ylabel("$f(x) = (x - 2)^2$")
+        save(fig, "lagrange_inequality")
+
+
+WORKED_X = np.array([[2.0, 2.0], [3.0, 3.0], [0.0, 0.0]])
+WORKED_Y = np.array([1, 1, -1])
+
+
+def fig_worked_example():
+    svm = SVC(kernel="linear", C=1e6).fit(WORKED_X, WORKED_Y)
+    w, b = svm.coef_[0], svm.intercept_[0]
+    alpha = np.zeros(3)
+    alpha[svm.support_] = np.abs(svm.dual_coef_[0])
+    xs = np.array([-1.0, 4.0])
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(5.6, 5.0))
+        fig.subplots_adjust(left=0.1, right=0.97, bottom=0.1, top=0.97)
+        _lines(ax, w, b, xs)
+        cls = (WORKED_Y > 0).astype(int)
+        class_points(ax, WORKED_X, cls, s=120)
+        ax.scatter(*svm.support_vectors_.T, s=420, facecolor="none", edgecolor=C["navy"], linewidths=2.2, zorder=6)
+        names = ["$\\mathbf{x}^{(1)} = (2, 2)$", "$\\mathbf{x}^{(2)} = (3, 3)$", "$\\mathbf{x}^{(3)} = (0, 0)$"]
+        offs = [(0.25, -0.35), (0.25, -0.35), (0.25, -0.35)]
+        for k in range(3):
+            ax.text(WORKED_X[k, 0] + offs[k][0], WORKED_X[k, 1] + offs[k][1],
+                    f"{names[k]}\n$\\alpha_{k + 1} = {alpha[k]:g}$", fontsize=12, bbox=LABEL_BOX)
+        ax.set_xlim(-1.0, 4.0)
+        ax.set_ylim(-1.0, 4.0)
+        ax.set_aspect("equal")
+        ax.set_xlabel("$x_1$")
+        ax.set_ylabel("$x_2$")
+        despine(ax)
+        save(fig, "worked_example")
+    print(f"    worked example: w = {w}, b = {b:.3f}, alpha = {alpha}, margin = {2 / np.linalg.norm(w):.4f}")
+
+
+def fig_soft_alphas():
+    """Soft margin, C = 1: points coloured by their multiplier alpha_i."""
+    X, y = make_blobs(n_samples=[40, 40], centers=[[-0.9, -0.7], [0.9, 0.8]], cluster_std=0.85, random_state=3)
+    Cv = 1.0
+    svm = SVC(kernel="linear", C=Cv).fit(X, y)
+    w, b = svm.coef_[0], svm.intercept_[0]
+    alpha = np.zeros(len(y))
+    alpha[svm.support_] = np.abs(svm.dual_coef_[0])
+    zero = alpha < 1e-8
+    bound = alpha >= Cv - 1e-8
+    free = ~zero & ~bound
+    lim = (-3.2, 3.2)
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(6.6, 5.4))
+        fig.subplots_adjust(left=0.07, right=0.98, bottom=0.07, top=0.97)
+        _lines(ax, w, b, np.array(lim))
+        for mask, col, lab in [(zero, C["light"], f"$\\alpha_i = 0$: outside the margin ({zero.sum()})"),
+                               (free, C["blue"], f"$0 < \\alpha_i < C$: on the margin ({free.sum()})"),
+                               (bound, C["red"], f"$\\alpha_i = C$: inside or wrong side ({bound.sum()})")]:
+            ax.scatter(X[mask, 0], X[mask, 1], s=60 if col != C["light"] else 40, color=col, edgecolor="k",
+                       linewidths=0.6, zorder=5, label=lab)
+        ax.legend(loc="upper left", fontsize=12, frameon=True)
+        ax.set_xlim(*lim)
+        ax.set_ylim(*lim)
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        despine(ax)
+        save(fig, "soft_alphas")
+    yy = 2 * y - 1
+    f = X @ w + b
+    print(f"    soft margin C=1: alpha=0 {zero.sum()}, free {free.sum()}, at C {bound.sum()}, "
+          f"misclassified {(yy * f < 0).sum()}")
+
+
+def fig_hinge_vs_logistic():
+    t = np.linspace(-2.5, 3.0, 400)                       # t = y f(x)
+    with sketchy():
+        fig, ax = plt.subplots(figsize=(7.6, 4.6))
+        fig.subplots_adjust(left=0.11, right=0.97, bottom=0.15, top=0.96)
+        ax.plot(t, (t < 0).astype(float), color=C["grey"], lw=2.2, ls=":", label="0-1 loss (misclassified or not)")
+        ax.plot(t, np.maximum(0, 1 - t), color=C["red"], lw=3, label="hinge loss $\\max(0, 1 - t)$ (SVM)")
+        ax.plot(t, np.log1p(np.exp(-t)) / np.log(2), color=C["blue"], lw=3,
+                label="logistic loss $\\log_2(1 + e^{-t})$ (Lecture 2)")
+        ax.axvline(1, color=C["light"], lw=1.2)
+        ax.text(1.08, 1.45, "margin\n$t = 1$", fontsize=12, color=C["grey"])
+        ax.set_xlim(-2.5, 3.0)
+        ax.set_ylim(-0.1, 3.6)
+        ax.set_xlabel("$t = y\\,f(\\mathbf{x})$, with $y \\in \\{-1, +1\\}$")
+        ax.set_ylabel("loss")
+        ax.legend(loc="upper right", fontsize=12, frameon=False)
+        despine(ax)
+        save(fig, "hinge_vs_logistic")
+
+
+def fig_rbf_grid():
+    Xm, ym = make_moons(200, noise=0.2, random_state=0)
+    X_tr, X_te, y_tr, y_te = train_test_split(Xm, ym, test_size=0.3, random_state=0)
+    sc = StandardScaler().fit(X_tr)
+    Xs_tr, Xs_te = sc.transform(X_tr), sc.transform(X_te)
+    lim_x, lim_y = (-2.3, 2.5), (-2.4, 2.4)
+    with sketchy():
+        fig, axs = plt.subplots(2, 3, figsize=(12, 7.2))
+        fig.subplots_adjust(left=0.04, right=0.99, bottom=0.03, top=0.93, wspace=0.08, hspace=0.22)
+        for r, Cv in enumerate([0.1, 100]):
+            for c, g in enumerate([0.1, 1, 10]):
+                ax = axs[r, c]
+                svm = SVC(kernel="rbf", C=Cv, gamma=g).fit(Xs_tr, y_tr)
+                region_plot(ax, svm.predict, lim_x, lim_y, 2, n=250)
+                class_points(ax, Xs_tr, y_tr, s=22)
+                ax.set_title(f"$C = {Cv:g}$, $\\gamma = {g:g}$: test {svm.score(Xs_te, y_te):.0%}", fontsize=13)
+                plain_axes(ax, lim_x, lim_y, xlabel="", ylabel="")
+        save(fig, "rbf_grid")
 
 
 FIGURES = {
-    "data": fig_data,
-    "fit_regression": fig_fit_regression,
-    "bias_variance": fig_bias_variance,
-    "more_data": fig_more_data,
-    "regularised_fit": fig_regularised_fit,
-    "lambda_sweep": fig_lambda_sweep,
-    "validation": fig_validation_curves,
-    "fit_classification": fig_fit_classification,
-    "regularised_classification": fig_regularised_classification,
+    "svm_margin": fig_svm_margin,
+    "geometry": fig_geometry,
+    "lagrange_equality": fig_lagrange_equality,
+    "lagrange_inequality": fig_lagrange_inequality,
+    "worked_example": fig_worked_example,
+    "svm_soft": fig_svm_soft,
+    "soft_alphas": fig_soft_alphas,
+    "hinge_vs_logistic": fig_hinge_vs_logistic,
+    "svm_kernel": fig_svm_kernel,
+    "rbf_grid": fig_rbf_grid,
 }
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 ---
-title: "A Deep Neural Network from Scratch"
-subtitle: "Lecture 7: Neural networks, Part 7b"
+title: "Self-study Lab 5.2: A Deep Neural Network from Scratch"
+subtitle: "Lecture 5: Neural networks, Part 5b"
 ---
 
 ## Objectives
@@ -34,7 +34,7 @@ $$
 \qquad
 \mathbf W^{[l]} \in \mathbb R^{n^{[l]}\times n^{[l-1]}},\quad \mathbf b^{[l]} \in \mathbb R^{n^{[l]}} .
 $$
-We use ReLU (or sigmoid) in the hidden layers and **softmax** in the output layer, which turns the $K$ scores of each example into $K$ class probabilities (Lecture 3b). The architecture is given by the list of layer sizes $[n^{[0]}, n^{[1]}, \dots, n^{[L]}]$; for example, $[64, 128, 128, 10]$ is a network with $64$ inputs, two hidden layers of $128$ units and $10$ outputs.
+We use ReLU (or sigmoid) in the hidden layers and **softmax** in the output layer, which turns the $K$ scores of each example into $K$ class probabilities (Lecture 2b). The architecture is given by the list of layer sizes $[n^{[0]}, n^{[1]}, \dots, n^{[L]}]$; for example, $[64, 128, 128, 10]$ is a network with $64$ inputs, two hidden layers of $128$ units and $10$ outputs.
 
 The lecture's picture is a chain of building blocks: each layer has a forward function, which also stores what the backward pass will need (the **cache**), and a backward function. We write exactly these blocks.
 
@@ -113,7 +113,7 @@ print(f"output shape {probs.shape}, row sums {probs.sum(axis=1)}")
 
 ### Cost
 
-With the labels as one-hot rows $\mathbf Y$ (Lecture 3b), the cross-entropy is $J = -\frac1m\sum_i\sum_k Y_{ik}\log A^{[L]}_{ik}$. As before, we compute the logarithm of the softmax directly from $\mathbf Z^{[L]}$, which is numerically safe.
+With the labels as one-hot rows $\mathbf Y$ (Lecture 2b), the cross-entropy is $J = -\frac1m\sum_i\sum_k Y_{ik}\log A^{[L]}_{ik}$. As before, we compute the logarithm of the softmax directly from $\mathbf Z^{[L]}$, which is numerically safe.
 
 ```{python}
 def compute_cost(caches, Y):
@@ -247,7 +247,7 @@ Each image becomes a row of $64$ pixel values, scaled from $0, \dots, 16$ to $[0
 
 ### Mini-batch gradient descent
 
-Instead of using all training examples for every step, **mini-batch gradient descent** uses a random batch of $64$ examples per step (Lecture 2a). One pass through all batches is an **epoch**. This is the same training scheme that PyTorch uses in the next tutorial.
+Instead of using all training examples for every step, **mini-batch gradient descent** uses a random batch of $64$ examples per step (Lecture 1a). One pass through all batches is an **epoch**. This is the same training scheme that PyTorch uses in the next tutorial.
 
 ```{python}
 def train(X, Y, layer_dims, hidden='relu', method='he', alpha=0.1, epochs=30, batch_size=64, seed=0):

@@ -1,6 +1,6 @@
 ---
-title: "Neural Networks in PyTorch"
-subtitle: "Lecture 7: Neural networks, Parts 7a and 7b"
+title: "Self-study Lab 5.3: Neural Networks in PyTorch"
+subtitle: "Lecture 5: Neural networks, Parts 5a and 5b"
 ---
 
 ## Objectives
@@ -139,7 +139,7 @@ A batch of images has shape `(64, 1, 28, 28)`: batch, colour channel, height and
 
 ## A network from plain tensors
 
-To see what the layers of `torch.nn` do, we first write a network $784 \to 128 \to 10$ with plain tensor operations. The parameters are tensors with `requires_grad=True`, so autograd tracks them. The $10$ outputs are the scores of the digits $0$ to $9$, the **logits**; softmax turns them into probabilities (Lecture 3b).
+To see what the layers of `torch.nn` do, we first write a network $784 \to 128 \to 10$ with plain tensor operations. The parameters are tensors with `requires_grad=True`, so autograd tracks them. The $10$ outputs are the scores of the digits $0$ to $9$, the **logits**; softmax turns them into probabilities (Lecture 2b).
 
 ```{python}
 torch.manual_seed(0)
@@ -159,7 +159,7 @@ def net(images):
 
 ### The cross-entropy, three ways
 
-The cross-entropy of Lecture 3b can be computed from the softmax probabilities and one-hot labels, but PyTorch's `nn.CrossEntropyLoss` and `F.cross_entropy` take the **logits** directly and combine softmax and logarithm in one numerically stable step. All three give the same value:
+The cross-entropy of Lecture 2b can be computed from the softmax probabilities and one-hot labels, but PyTorch's `nn.CrossEntropyLoss` and `F.cross_entropy` take the **logits** directly and combine softmax and logarithm in one numerically stable step. All three give the same value:
 
 ```{python}
 logits = net(images)

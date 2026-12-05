@@ -1,6 +1,6 @@
 ---
 title: "Linear Regression"
-subtitle: "Part 2a: one feature, the cost function and gradient descent. Part 2b: many features, vectorisation, feature scaling and evaluation"
+subtitle: "Part 1a: one feature, the cost function and gradient descent. Part 1b: many features, vectorisation, feature scaling and evaluation"
 author:
   - name: Khiem Nguyen
     email: khiem.nguyen@glasgow.ac.uk
@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 2: Linear regression"
+    footer: "Machine Learning, Lecture 1: Linear regression"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -26,7 +26,7 @@ Linear regression is the first model of the course, and many of its ideas return
 
 :::: {.columns}
 ::: {.column width="47%"}
-**Part 2a: one feature**
+**Part 1a: one feature**
 
 - the model $f_{w,b}(x) = wx + b$ and the meaning of $w$ and $b$;
 - the **squared-error cost** $J(w,b)$, and why it is a good choice;
@@ -36,7 +36,7 @@ Linear regression is the first model of the course, and many of its ideas return
 ::: {.column width="6%"}
 :::
 ::: {.column width="47%"}
-**Part 2b: many features**
+**Part 1b: many features**
 
 - the model $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$ in vector form;
 - **vectorised** code, gradient descent for $n$ features, the **normal equation**;
@@ -45,7 +45,7 @@ Linear regression is the first model of the course, and many of its ideas return
 :::
 ::::
 
-# Part 2a: linear regression with one feature {.part-slide}
+# Part 1a: linear regression with one feature {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 The regression problem, the cost function, minimising the cost, gradient descent, the learning rate
@@ -75,7 +75,7 @@ Can we predict $y$ for a **new** patient from their BMI?
 
 - **Supervised learning**: the training data contain the "right answers" $y$.
 - **Regression**: the target $y$ is a *number*.
-- **Classification**: the target is a *category* (e.g. diabetic or not), see Lecture 3.
+- **Classification**: the target is a *category* (e.g. diabetic or not), see Lecture 2.
 
 ::: small
 Data: Efron, Hastie, Johnstone & Tibshirani (2004), *Annals of Statistics* 32(2); in Python `sklearn.datasets.load_diabetes`.
@@ -143,7 +143,7 @@ $$
 - $w$ and $b$ are the **parameters** of the model, also called **weight** and **bias**.
 - The subscript in $f_{w,b}$ reminds us that the line depends on the choice of $w$ and $b$.
 - One input feature: **univariate** linear regression, or linear regression with one variable.
-- Several features (part 2b): **multiple** linear regression.
+- Several features (part 1b): **multiple** linear regression.
 :::
 ::: {.column width="48%"}
 ![](figures/linear-regression-sketch/bmi_data_step2.png)
@@ -497,7 +497,7 @@ For the diabetes data this gives $w^* = 10.23$ and $b^* = -117.77$.
 
 However:
 
-- With many features we must solve a linear system (the **normal equation**, part 2b), which becomes expensive when there are many features.
+- With many features we must solve a linear system (the **normal equation**, part 1b), which becomes expensive when there are many features.
 - For almost every other model (logistic regression, neural networks), $\nabla J = \mathbf 0$ has **no closed-form solution** at all.
 
 . . .
@@ -778,7 +778,7 @@ $$
 
 Smaller batches give cheaper but noisier steps. They are essential for very large data sets and for training neural networks later in the course.
 
-## Summary of part 2a
+## Summary of part 1a
 
 - **Model**: $f_{w,b}(x) = wx + b$, with slope $w$ and intercept $b$.
 - **Cost**: $J(w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{w,b}(x^{(i)}) - y^{(i)}\big)^2$, a convex quadratic bowl.
@@ -789,9 +789,9 @@ Smaller batches give cheaper but noisier steps. They are essential for very larg
 
 . . .
 
-**Next, part 2b**: several features, vectorisation, the normal equation, and feature scaling. (On the raw diabetes data, gradient descent needs about $100\,000$ iterations to converge; feature scaling fixes this.)
+**Next, part 1b**: several features, vectorisation, the normal equation, and feature scaling. (On the raw diabetes data, gradient descent needs about $100\,000$ iterations to converge; feature scaling fixes this.)
 
-## Check your understanding: part 2a
+## Check your understanding: part 1a
 
 1. Why is $J(w,b) \ge 0$ for every $(w,b)$? When is $J(w,b) = 0$?
 2. During gradient descent, $J$ **increases** from one iteration to the next. What is the most likely cause, and what do you change?
@@ -805,7 +805,7 @@ Smaller batches give cheaper but noisier steps. They are essential for very larg
 4. The model predicts the constant $b$ for every input. $\partial J/\partial b = \frac1m\sum_i (b - y^{(i)}) = 0$ gives $b = \bar y$, the mean of the targets.
 :::
 
-# Part 2b: linear regression with many features {.part-slide}
+# Part 1b: linear regression with many features {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Multiple features, vectorisation, gradient descent for $n$ features, the normal equation, feature scaling, learning curves, feature engineering, evaluation, scikit-learn
@@ -813,14 +813,14 @@ Multiple features, vectorisation, gradient descent for $n$ features, the normal 
 
 ## Where we are
 
-In part 2a we built the whole machinery for **one** feature:
+In part 1a we built the whole machinery for **one** feature:
 
 - model $f_{w,b}(x) = wx + b$, cost $J(w,b) = \frac{1}{2m}\sum_i\big(f_{w,b}(x^{(i)}) - y^{(i)}\big)^2$;
 - gradient descent $w \leftarrow w - \alpha\,\partial J/\partial w$, $\ b \leftarrow b - \alpha\,\partial J/\partial b$, with a well-chosen learning rate.
 
 . . .
 
-Part 2b keeps all of these ideas and changes only what is needed for **many** features:
+Part 1b keeps all of these ideas and changes only what is needed for **many** features:
 
 - the model becomes $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$, written with vectors and matrices;
 - the code becomes **vectorised** (no loops over features or examples);
@@ -913,7 +913,7 @@ $$
 $$
 
 - One more unit of BMI, at the **same** blood pressure: about $8.5$ points more progression.
-- With BMI alone (part 2a) the slope was $10.23$. Patients with a high BMI also tend to have a high blood pressure, so part of that effect is now explained by $x_2$.
+- With BMI alone (part 1a) the slope was $10.23$. Patients with a high BMI also tend to have a high blood pressure, so part of that effect is now explained by $x_2$.
 - With $n$ features the model is a (hyper)plane in $n+1$ dimensions; we can no longer draw it, but the algebra is the same.
 :::
 ::::
@@ -1098,13 +1098,13 @@ $$
 
 . . .
 
-In words: **the error times the input, averaged over all examples**. For $b$ the "input" is always $1$. With $n = 1$ this is exactly the result of part 2a.
+In words: **the error times the input, averaged over all examples**. For $b$ the "input" is always $1$. With $n = 1$ this is exactly the result of part 1a.
 
 ## Gradient descent: one feature versus $n$ features
 
 :::: {.columns}
 ::: {.column width="45%"}
-**One feature** (part 2a)
+**One feature** (part 1a)
 
 $$
 \begin{aligned}
@@ -1186,7 +1186,7 @@ $$
 
 . . .
 
-**Why keep $b$ separate at all?** It has a different meaning (the baseline prediction), it is treated differently when we regularise in Lecture 4, and libraries report it separately: scikit-learn stores $\mathbf w$ in `coef_` and $b$ in `intercept_`.
+**Why keep $b$ separate at all?** It has a different meaning (the baseline prediction), it is treated differently when we regularise in Lecture 3, and libraries report it separately: scikit-learn stores $\mathbf w$ in `coef_` and $b$ in `intercept_`.
 
 # The normal equation
 
@@ -1369,7 +1369,7 @@ All ten diabetes features, each run with the largest learning rate that is safel
 - **raw features**: after $100{,}000$ iterations, $J$ is still $7\%$ above its minimum;
 - **z-score scaled features**: within $0.1\%$ of the minimum after about $400$ iterations.
 
-The fitted model is the same; only the units of the features change. (In part 2a, gradient descent with raw BMI alone needed about $100{,}000$ iterations.)
+The fitted model is the same; only the units of the features change. (In part 1a, gradient descent with raw BMI alone needed about $100{,}000$ iterations.)
 :::
 ::::
 
@@ -1585,7 +1585,7 @@ $$
 - The model is a curve in $x$, but it is **linear in the parameters** $\mathbf w, b$. So the cost function, gradient descent and the normal equation from this lecture apply unchanged.
 - **Feature scaling becomes essential**: if $1 \le x \le 10$, then $1 \le x^2 \le 100$ and $1 \le x^3 \le 1000$.
 - Other transformations work the same way, e.g. $\sqrt x$, $\log x$ or $x_1x_2$.
-- A higher degree is not always better: a very flexible model can fit the noise instead of the trend (**overfitting**, Lecture 4).
+- A higher degree is not always better: a very flexible model can fit the noise instead of the trend (**overfitting**, Lecture 3).
 
 # Evaluating a regression model
 
@@ -1602,7 +1602,7 @@ $$
 
 . . .
 
-How well does the model do on the test set? For regression we use the **mean squared error** and the **coefficient of determination** $R^2$ (next slides); for classification, the **accuracy** (Lecture 3).
+How well does the model do on the test set? For regression we use the **mean squared error** and the **coefficient of determination** $R^2$ (next slides); for classification, the **accuracy** (Lecture 2).
 :::
 ::::
 
@@ -1742,7 +1742,7 @@ model.predict(X_new)             # applies the same three steps to new data
 
 A **pipeline** chains the steps, so the polynomial features and the training statistics of the scaler are reused automatically when predicting.
 
-## Summary of part 2b
+## Summary of part 1b
 
 - **Model**: $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$; for the whole data set $\hat{\mathbf y} = \mathbf X\mathbf w + b$.
 - **Vectorisation**: write computations with vectors and matrices (`X @ w + b`); it is shorter and hundreds of times faster than loops.
@@ -1753,7 +1753,7 @@ A **pipeline** chains the steps, so the polynomial features and the training sta
 - **Feature engineering** and **polynomial features** make linear models more flexible.
 - **Evaluation**: MSE, RMSE and $R^2$.
 
-## Check your understanding: part 2b
+## Check your understanding: part 1b
 
 1. With $m = 1000$ examples and $n = 20$ features, what are the shapes of $\mathbf X$, $\mathbf w$ and $\mathbf X^{\top}(\mathbf X\mathbf w + b - \mathbf y)$?
 2. Why does gradient descent become slow when one feature is in the thousands and another lies between $0$ and $1$?
@@ -1771,9 +1771,9 @@ A **pipeline** chains the steps, so the polynomial features and the training sta
 
 # Wrapping up
 
-## Lecture 2 at a glance
+## Lecture 1 at a glance
 
-| | one feature (2a) | $n$ features (2b) |
+| | one feature (1a) | $n$ features (1b) |
 |:---|:---|:---|
 | model | $f_{w,b}(x) = wx + b$ | $f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b$, $\ \hat{\mathbf y} = \mathbf X\mathbf w + b$ |
 | cost | $J = \frac{1}{2m}\sum_i\big(f(x^{(i)}) - y^{(i)}\big)^2$ | the same, with $f(\mathbf x^{(i)})$ |

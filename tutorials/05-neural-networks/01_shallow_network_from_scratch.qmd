@@ -1,6 +1,6 @@
 ---
-title: "A Neural Network with One Hidden Layer, from Scratch"
-subtitle: "Lecture 7: Neural networks, Parts 7a to 7c"
+title: "Self-study Lab 5.1: A Neural Network with One Hidden Layer, from Scratch"
+subtitle: "Lecture 5: Neural networks, Parts 5a to 5c"
 ---
 
 ## Objectives
@@ -69,7 +69,7 @@ plt.show()
 
 ### A baseline: logistic regression
 
-Logistic regression (Lecture 3) has a straight decision boundary, so it cannot follow the petals:
+Logistic regression (Lecture 2) has a straight decision boundary, so it cannot follow the petals:
 
 ```{python}
 log_reg = LogisticRegression().fit(X, y)
@@ -153,7 +153,7 @@ For $4$ examples, every intermediate result has one row per example.
 
 ### The cost
 
-As for logistic regression (Lecture 3a), the cost is the binary cross-entropy
+As for logistic regression (Lecture 2a), the cost is the binary cross-entropy
 $$
 J = -\frac1m\sum_{i=1}^{m}\Big[y^{(i)}\log a^{[2](i)} + \big(1 - y^{(i)}\big)\log\big(1 - a^{[2](i)}\big)\Big].
 $$
@@ -208,7 +208,7 @@ Each gradient has the same shape as its parameter, so the update $\boldsymbol\th
 
 ### Check 1: the lecture's worked example
 
-In Part 7c of the lecture, a $2 \to 2 \to 1$ network with sigmoid activations was computed by hand for one example $\mathbf x = (1, 2)$ with label $y = 1$. We reproduce it:
+In Part 5c of the lecture, a $2 \to 2 \to 1$ network with sigmoid activations was computed by hand for one example $\mathbf x = (1, 2)$ with label $y = 1$. We reproduce it:
 
 ```{python}
 example = {'W1': np.array([[0.1, 0.2], [-0.3, 0.4]]), 'b1': np.array([0.0, 0.1]),

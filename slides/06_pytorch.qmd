@@ -28,7 +28,7 @@ By the end of this lecture you should be able to
 - create and manipulate **tensors**, and move them between NumPy, the CPU and a GPU;
 - use **automatic differentiation** (autograd) to compute gradients;
 - write the standard **training loop**: model, loss function, optimiser, mini-batches;
-- reproduce linear, logistic and softmax regression from Lectures 2 and 3 in PyTorch.
+- reproduce linear, logistic and softmax regression from Lectures 1 and 2 in PyTorch.
 
 These slides give a short overview. The detailed material is in the PyTorch lecture notes and the Jupyter notebooks on Moodle.
 
@@ -55,7 +55,7 @@ Which machine-learning framework will we use from now on?
 
 . . .
 
-- **scikit-learn** (Lectures 2 to 5) is excellent for classical machine learning, but it does not build or train neural networks on GPUs.
+- **scikit-learn** (Lectures 1 to 4) is excellent for classical machine learning, but it does not build or train neural networks on GPUs.
 - **TensorFlow** (Google, with the high-level Keras API) and **PyTorch** are the two main deep-learning frameworks. Both are mature and used in industry.
 - The ideas of this course, tensors, gradients and training loops, carry over directly from one framework to the other.
 :::
@@ -171,7 +171,7 @@ X = torch.tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])   # (3, 2): 3 examples, 2
 w = torch.tensor([0.5, -1.0])                            # (2,)
 b = 2.0
 
-X @ w + b          # tensor([ 0.5000, -0.5000, -1.5000]): predictions, as in Lecture 2b
+X @ w + b          # tensor([ 0.5000, -0.5000, -1.5000]): predictions, as in Lecture 1b
 X.sum()            # tensor(21.)
 X.sum(dim=0)       # tensor([ 9., 12.]): sum over the examples (rows)
 X.mean(dim=1)      # tensor([1.5000, 3.5000, 5.5000]): mean over the features
@@ -203,7 +203,7 @@ X = X.to(device)                 # copy the data to the GPU (if there is one)
 
 ## Why automatic differentiation?
 
-- In Lectures 2 to 5 we derived every gradient **by hand**: $\dfrac{\partial J}{\partial w_j} = \dfrac1m\sum_i\big(f(\mathbf x^{(i)}) - y^{(i)}\big)x_j^{(i)}$.
+- In Lectures 1 to 4 we derived every gradient **by hand**: $\dfrac{\partial J}{\partial w_j} = \dfrac1m\sum_i\big(f(\mathbf x^{(i)}) - y^{(i)}\big)x_j^{(i)}$.
 - A deep network has millions of parameters and many layers. Deriving and coding its gradients by hand is error-prone and impractical.
 
 . . .
@@ -273,7 +273,7 @@ So reset the gradients before every new backward pass: `w.grad.zero_()`, or `opt
 
 ## Gradient descent with autograd
 
-The toy data of Lecture 2, the same starting point $(w, b) = (-1.5, 6)$ and the same $\alpha = 0.3$:
+The toy data of Lecture 1, the same starting point $(w, b) = (-1.5, 6)$ and the same $\alpha = 0.3$:
 
 ```python
 x = torch.tensor([1.0, 2.0, 3.0])
@@ -283,7 +283,7 @@ b = torch.tensor(6.0, requires_grad=True)
 alpha = 0.3
 
 for t in range(150):
-    J = ((w * x + b - y) ** 2).mean() / 2   # cost function of Lecture 2
+    J = ((w * x + b - y) ** 2).mean() / 2   # cost function of Lecture 1
     J.backward()                             # dJ/dw and dJ/db, no derivation needed
     with torch.no_grad():                    # the update itself must not be recorded
         w -= alpha * w.grad
@@ -291,7 +291,7 @@ for t in range(150):
     w.grad.zero_()                           # reset for the next iteration
     b.grad.zero_()
 
-w.item(), b.item()                           # (0.989, 0.024): exactly the result of Lecture 2
+w.item(), b.item()                           # (0.989, 0.024): exactly the result of Lecture 1
 ```
 
 `torch.no_grad()` switches recording off; use it for parameter updates and when evaluating a trained model.
@@ -373,13 +373,13 @@ for epoch in range(30):
 ![](figures/pytorch-sketch/minibatch_curves.png)
 
 - Smaller batches mean more (but noisier) steps per epoch: after one epoch, the MSE is $18\,557$ with full batches but $4268$ with batches of 32.
-- With a fixed learning rate, small batches keep bouncing near the minimum (Lecture 2).
+- With a fixed learning rate, small batches keep bouncing near the minimum (Lecture 1).
 :::
 ::::
 
 ## Classification: logits and `CrossEntropyLoss`
 
-Softmax regression (Lecture 3b) on the iris data:
+Softmax regression (Lecture 2b) on the iris data:
 
 ```python
 model = nn.Linear(2, 3)                 # 3 scores ("logits"), one per class
@@ -392,12 +392,12 @@ for epoch in range(500):
 
 with torch.no_grad():
     probs = torch.softmax(model(X_test), dim=1)          # probabilities per class
-    accuracy = (probs.argmax(dim=1) == y_test).float().mean()   # 0.978, as in Lecture 3b
+    accuracy = (probs.argmax(dim=1) == y_test).float().mean()   # 0.978, as in Lecture 2b
 ```
 
 - The model outputs raw scores; do **not** apply softmax before `nn.CrossEntropyLoss`, which does it in a numerically stable way.
 - The targets are class **indices**, not one-hot vectors.
-- For two classes, use one output and `nn.BCEWithLogitsLoss()`, which includes the sigmoid of Lecture 3a.
+- For two classes, use one output and `nn.BCEWithLogitsLoss()`, which includes the sigmoid of Lecture 2a.
 
 # Wrapping up
 
@@ -408,7 +408,7 @@ with torch.no_grad():
 - **Autograd**: the forward pass builds a computational graph; `loss.backward()` applies the chain rule and fills `.grad`. Gradients accumulate, so reset them every iteration.
 - **Training loop**: forward pass, loss, `zero_grad()`, `backward()`, `step()`; repeat for every epoch and mini-batch.
 - **Building blocks**: `nn.Linear`, `nn.MSELoss`, `nn.CrossEntropyLoss`, `torch.optim.SGD`, `DataLoader`.
-- Linear, logistic and softmax regression of Lectures 2 and 3 are all a few lines of PyTorch; neural networks (Lecture 7) use exactly the same loop.
+- Linear, logistic and softmax regression of Lectures 1 and 2 are all a few lines of PyTorch; neural networks (Lecture 5) use exactly the same loop.
 
 ## Check your understanding
 

@@ -1,6 +1,6 @@
 ---
 title: "Recurrent Neural Networks"
-subtitle: "Part 9a: sequence data, the RNN and backpropagation through time. Part 9b: language models and sequence generation. Part 9c: vanishing gradients, GRU, LSTM, bidirectional and deep RNNs"
+subtitle: "Part 8a: sequence data, the RNN and backpropagation through time. Part 8b: language models and sequence generation. Part 8c: vanishing gradients, GRU, LSTM, bidirectional and deep RNNs"
 author:
   - name: Khiem Nguyen
     email: khiem.nguyen@glasgow.ac.uk
@@ -9,7 +9,7 @@ date: 2026-03-01
 date-format: "MMMM YYYY"
 format:
   revealjs:
-    footer: "Machine Learning, Lecture 9: Recurrent neural networks"
+    footer: "Machine Learning, Lecture 8: Recurrent neural networks"
     include-after-body: styles/contact.html
   beamer:
     institute: |
@@ -26,7 +26,7 @@ Speech, text, music, DNA and sensor signals come as **sequences**, whose length 
 
 :::: {.columns}
 ::: {.column width="31%"}
-**Part 9a: the RNN**
+**Part 8a: the RNN**
 
 - sequence data, notation, **one-hot** words;
 - the **recurrent neural network** and its forward pass;
@@ -35,7 +35,7 @@ Speech, text, music, DNA and sensor signals come as **sequences**, whose length 
 ::: {.column width="3%"}
 :::
 ::: {.column width="31%"}
-**Part 9b: language models**
+**Part 8b: language models**
 
 - the probability of a sentence and the **chain rule of probability**;
 - training with teacher forcing, **sampling**, temperature;
@@ -44,7 +44,7 @@ Speech, text, music, DNA and sensor signals come as **sequences**, whose length 
 ::: {.column width="3%"}
 :::
 ::: {.column width="31%"}
-**Part 9c: GRU, LSTM and beyond**
+**Part 8c: GRU, LSTM and beyond**
 
 - **vanishing and exploding** gradients, gradient clipping;
 - **GRU** and **LSTM** cells, in PyTorch;
@@ -52,7 +52,7 @@ Speech, text, music, DNA and sensor signals come as **sequences**, whose length 
 :::
 ::::
 
-# Part 9a: the recurrent neural network {.part-slide}
+# Part 8a: the recurrent neural network {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Sequence data, the recurrent neural network, backpropagation through time, types of RNNs
@@ -149,7 +149,7 @@ When the network reaches "Teddy" (word 3), both sentences look the same. Whether
 
 . . .
 
-**Solution**: a **bidirectional** RNN, which also reads the sentence from right to left (part 9c).
+**Solution**: a **bidirectional** RNN, which also reads the sentence from right to left (part 8c).
 
 ## A compact notation
 
@@ -166,7 +166,7 @@ $$
 \qquad
 \hat{\mathbf y}^{\langle t\rangle} = g\big(\mathbf W_y\,\mathbf a^{\langle t\rangle} + \mathbf b_y\big),
 $$
-with $\mathbf W_y = \mathbf W_{ya}$. One matrix per formula: this notation is used for the GRU and LSTM in part 9c.
+with $\mathbf W_y = \mathbf W_{ya}$. One matrix per formula: this notation is used for the GRU and LSTM in part 8c.
 
 ## Inside one RNN cell
 
@@ -184,7 +184,7 @@ Diagrams like this one are common in books and online. Read them together with t
 
 ## The loss of a sequence
 
-For named-entity recognition, each output is a probability $\hat y^{\langle t\rangle}$ (sigmoid), and each time step has a binary cross-entropy loss (Lecture 3a):
+For named-entity recognition, each output is a probability $\hat y^{\langle t\rangle}$ (sigmoid), and each time step has a binary cross-entropy loss (Lecture 2a):
 $$
 L^{\langle t\rangle}\big(\hat y^{\langle t\rangle}, y^{\langle t\rangle}\big) = -y^{\langle t\rangle}\log\hat y^{\langle t\rangle} - \big(1 - y^{\langle t\rangle}\big)\log\big(1 - \hat y^{\langle t\rangle}\big).
 $$
@@ -200,10 +200,10 @@ $$
 
 ![](figures/rnn-sketch/bptt.png){width="48%" fig-align="center"}
 
-- Forward: left to right. Backpropagation (Lecture 7b): right to left, backwards **through time**.
+- Forward: left to right. Backpropagation (Lecture 5b): right to left, backwards **through time**.
 - $\mathbf a^{\langle t\rangle}$ affects the loss directly (through $\hat{\mathbf y}^{\langle t\rangle}$) and through all later activations; $\partial L/\partial\mathbf a^{\langle t\rangle}$ collects both.
-- The **same** $\mathbf W_{aa}$ is used at every step, so its gradient is a sum over the time steps: $\ \nabla_{\mathbf W_{aa}}L = \sum_t \boldsymbol\delta^{\langle t\rangle}\big(\mathbf a^{\langle t-1\rangle}\big)^{\top}$, with $\boldsymbol\delta^{\langle t\rangle} = \nabla_{\mathbf z^{\langle t\rangle}}L$ and $\mathbf z^{\langle t\rangle}$ the argument of $g_1$ (as in the appendix to Lecture 7).
-- Long sequences mean long chains of products, so gradients can vanish or explode (part 9c).
+- The **same** $\mathbf W_{aa}$ is used at every step, so its gradient is a sum over the time steps: $\ \nabla_{\mathbf W_{aa}}L = \sum_t \boldsymbol\delta^{\langle t\rangle}\big(\mathbf a^{\langle t-1\rangle}\big)^{\top}$, with $\boldsymbol\delta^{\langle t\rangle} = \nabla_{\mathbf z^{\langle t\rangle}}L$ and $\mathbf z^{\langle t\rangle}$ the argument of $g_1$ (as in the appendix to Lecture 5).
+- Long sequences mean long chains of products, so gradients can vanish or explode (part 8c).
 
 ## RNNs in PyTorch
 
@@ -220,7 +220,7 @@ h_n.shape   # (1, 2, 3): the last a<T>
 # {'weight_ih_l0': (3, 4), 'weight_hh_l0': (3, 3), 'bias_ih_l0': (3,), 'bias_hh_l0': (3,)}
 ```
 
-PyTorch writes $\mathbf h_t$ for our $\mathbf a^{\langle t\rangle}$, uses rows (as in Lecture 7a) and two bias vectors:
+PyTorch writes $\mathbf h_t$ for our $\mathbf a^{\langle t\rangle}$, uses rows (as in Lecture 5a) and two bias vectors:
 $$
 \mathbf h_t = \tanh\big(\mathbf x_t\mathbf W_{ih}^{\top} + \mathbf b_{ih} + \mathbf h_{t-1}\mathbf W_{hh}^{\top} + \mathbf b_{hh}\big),
 \qquad \mathbf W_{ih} = \mathbf W_{ax},\ \ \mathbf W_{hh} = \mathbf W_{aa},\ \ \mathbf b_{ih} + \mathbf b_{hh} = \mathbf b_a .
@@ -259,7 +259,7 @@ The circles at the bottom are inputs, those at the top outputs. Dashed arrows: a
 Recommended reading: A. Karpathy (2015), *The unreasonable effectiveness of recurrent neural networks* (blog post, written during his PhD at Stanford): <https://karpathy.github.io/2015/05/21/rnn-effectiveness/>
 :::
 
-## Summary of part 9a
+## Summary of part 8a
 
 - **Sequence data**: inputs and/or outputs are sequences of varying length; notation $\mathbf x^{\langle t\rangle}$, $y^{\langle t\rangle}$, $T_x$, $T_y$. Words are one-hot vectors over a vocabulary.
 - An **RNN** reads one element at a time and passes an activation forward:
@@ -268,9 +268,9 @@ Recommended reading: A. Karpathy (2015), *The unreasonable effectiveness of recu
 - **PyTorch**: `nn.RNN` (input `(N, T, n_x)` with `batch_first=True`), plus an `nn.Linear` output layer.
 - **Architectures**: one-to-many, many-to-one, many-to-many, encoder-decoder.
 
-**Next, part 9b**: language models and generating text.
+**Next, part 8b**: language models and generating text.
 
-## Check your understanding: part 9a
+## Check your understanding: part 8a
 
 1. With $n_x = 5000$ and $n_a = 128$, what are the shapes of $\mathbf W_{aa}$ and $\mathbf W_{ax}$? How many parameters does the recurrent part have, including $\mathbf b_a$?
 2. Why does the number of parameters of an RNN not depend on the length of the sequences?
@@ -286,7 +286,7 @@ Recommended reading: A. Karpathy (2015), *The unreasonable effectiveness of recu
 5. The activations $\mathbf a^{\langle t\rangle}$ of all 15 time steps for all 32 sequences: shape $(32, 15, 20)$.
 :::
 
-# Part 9b: language models and sequence generation {.part-slide}
+# Part 8b: language models and sequence generation {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Language models, generating sequences, character-level language models
@@ -294,7 +294,7 @@ Language models, generating sequences, character-level language models
 
 ## Where we are
 
-In part 9a we built the **recurrent neural network**:
+In part 8a we built the **recurrent neural network**:
 
 - it reads $\mathbf x^{\langle 1\rangle}, \mathbf x^{\langle 2\rangle}, \dots$ in order and passes an activation forward, $\mathbf a^{\langle t\rangle} = g\big(\mathbf W_{aa}\mathbf a^{\langle t-1\rangle} + \mathbf W_{ax}\mathbf x^{\langle t\rangle} + \mathbf b_a\big)$;
 - the same weights are used at every time step;
@@ -302,7 +302,7 @@ In part 9a we built the **recurrent neural network**:
 
 . . .
 
-Part 9b uses this machine for one of its most important tasks:
+Part 8b uses this machine for one of its most important tasks:
 
 - a **language model** assigns a probability to every sentence, one word at a time;
 - trained on text, an RNN can **generate** new text by sampling;
@@ -327,7 +327,7 @@ A **language model** assigns a probability to every sequence of words,
 $$
 P\big(y^{\langle 1\rangle}, y^{\langle 2\rangle}, \dots, y^{\langle T_y\rangle}\big).
 $$
-It is used in speech recognition, machine translation, spelling correction, autocomplete, and to **generate** text. Today's large language models are language models in exactly this sense, only much larger and built from transformers instead of RNNs (outlook in part 9c).
+It is used in speech recognition, machine translation, spelling correction, autocomplete, and to **generate** text. Today's large language models are language models in exactly this sense, only much larger and built from transformers instead of RNNs (outlook in part 8c).
 
 ## The chain rule of probability
 
@@ -345,7 +345,7 @@ $$
 P(\text{cats average 15}) = P(\text{cats})\;P(\text{average} \mid \text{cats})\;P(\text{15} \mid \text{cats average}).
 $$
 
-Each factor is a **classification** problem: given the words so far, which word comes next? With a vocabulary of 10,000 words, this is a softmax over 10,000 classes (Lecture 3b). An RNN can predict all factors, one per time step.
+Each factor is a **classification** problem: given the words so far, which word comes next? With a vocabulary of 10,000 words, this is a softmax over 10,000 classes (Lecture 2b). An RNN can predict all factors, one per time step.
 
 ## Preparing the training data
 
@@ -369,7 +369,7 @@ Each factor is a **classification** problem: given the words so far, which word 
 
 ## The loss
 
-At step $t$ the target is the true word $y^{\langle t\rangle}$, so the loss is the cross-entropy of the softmax output (Lecture 3b):
+At step $t$ the target is the true word $y^{\langle t\rangle}$, so the loss is the cross-entropy of the softmax output (Lecture 2b):
 $$
 L^{\langle t\rangle} = -\sum_{i} y_i^{\langle t\rangle}\log\hat y_i^{\langle t\rangle} = -\log \hat y^{\langle t\rangle}_{\,y^{\langle t\rangle}},
 \qquad
@@ -383,7 +383,7 @@ Since $\hat y^{\langle t\rangle}_{\,y^{\langle t\rangle}} = P\big(y^{\langle t\r
 $$
 P\big(y^{\langle 1\rangle}, \dots, y^{\langle T\rangle}\big) = \prod_{t=1}^{T}\hat y^{\langle t\rangle}_{\,y^{\langle t\rangle}} = e^{-L}.
 $$
-Minimising the loss is the same as maximising the probability of the training sentences (maximum likelihood, as in Lecture 3a).
+Minimising the loss is the same as maximising the probability of the training sentences (maximum likelihood, as in Lecture 2a).
 
 # Generating sequences
 
@@ -437,7 +437,7 @@ Modern systems often use **subword** tokens, a compromise between the two.
 
 - **Data**: 292 dinosaur genus names, e.g. *Tyrannosaurus*, *Triceratops*, *Velociraptor*. 234 for training, 58 for validation.
 - **Vocabulary**: 27 symbols: a–z and "end of name" (the newline character, the $\langle\text{EOS}\rangle$ of names).
-- **Model**: `nn.RNN(27, 64)` with one-hot inputs, then `nn.Linear(64, 27)`; cross-entropy loss; Adam with full batches; gradient clipping (part 9c).
+- **Model**: `nn.RNN(27, 64)` with one-hot inputs, then `nn.Linear(64, 27)`; cross-entropy loss; Adam with full batches; gradient clipping (part 8c).
 
 . . .
 
@@ -450,7 +450,7 @@ Modern systems often use **subword** tokens, a compromise between the two.
 ::: {.column width="42%"}
 - After 86 iterations the validation loss is lowest: 1.79 per character (random guessing: $\log 27 = 3.30$).
 - Afterwards the training loss keeps falling, but the validation loss rises.
-- The model starts to **memorise** the training names: overfitting (Lecture 4).
+- The model starts to **memorise** the training names: overfitting (Lecture 3).
 - Keep the parameters with the lowest validation loss: **early stopping**.
 :::
 ::::
@@ -497,7 +497,7 @@ loss_fn = nn.CrossEntropyLoss()                # ignores the targets -100
 loss = loss_fn(logits.reshape(-1, 27), Y.reshape(-1))
 ```
 
-The complete code (data encoding, training with validation, sampling) is in `scripts/make_figures_lecture09.py`, function `fig_dinosaurs`.
+The complete code (data encoding, training with validation, sampling) is in `scripts/make_figures_lecture08.py`, function `fig_dinosaurs`.
 
 ## More character-level tasks
 
@@ -505,7 +505,7 @@ The complete code (data encoding, training with validation, sampling) is in `scr
 - **One-to-many / generation**: invent names of dinosaurs, places or characters; generate text in the style of Shakespeare (Karpathy, 2015).
 - **Regression** on character sequences, e.g. predicting a numeric property from a chemical formula or a DNA sequence.
 
-## Summary of part 9b
+## Summary of part 8b
 
 - A **language model** gives the probability of a sequence: $P(y^{\langle 1\rangle}, \dots, y^{\langle T\rangle}) = \prod_t P(y^{\langle t\rangle} \mid y^{\langle 1\rangle}, \dots, y^{\langle t-1\rangle})$.
 - An **RNN language model** predicts each factor with a softmax; during training the input at step $t$ is the true previous token (teacher forcing).
@@ -514,9 +514,9 @@ The complete code (data encoding, training with validation, sampling) is in `scr
 - **Character-level** models need no $\langle\text{UNK}\rangle$ but must handle longer sequences.
 - Watch the validation loss: an overfitted generator copies its training data.
 
-**Next, part 9c**: why plain RNNs forget, and how GRUs and LSTMs remember.
+**Next, part 8c**: why plain RNNs forget, and how GRUs and LSTMs remember.
 
-## Check your understanding: part 9b
+## Check your understanding: part 8b
 
 1. Write $P(\text{the cat sat})$ with the chain rule.
 2. During training, what is the input at step 3 when the target sentence is "cats average 15 hours"?
@@ -532,7 +532,7 @@ The complete code (data encoding, training with validation, sampling) is in `scr
 5. It has memorised the training names: they have very high probability under the overfitted model, so sampling reproduces them.
 :::
 
-# Part 9c: GRU, LSTM, bidirectional and deep RNNs {.part-slide}
+# Part 8c: GRU, LSTM, bidirectional and deep RNNs {.part-slide}
 
 ::: {.content-visible when-format="revealjs"}
 Long-range dependencies, the GRU, the LSTM, RNNs in PyTorch, bidirectional and deep RNNs, outlook
@@ -540,7 +540,7 @@ Long-range dependencies, the GRU, the LSTM, RNNs in PyTorch, bidirectional and d
 
 ## Where we are
 
-In parts 9a and 9b, plain RNNs read sequences, modelled language and generated names.
+In parts 8a and 8b, plain RNNs read sequences, modelled language and generated names.
 
 . . .
 
@@ -549,7 +549,7 @@ Two weaknesses remain:
 - a plain RNN struggles to **remember** information over many time steps: backpropagation through time multiplies many Jacobians, and the gradients **vanish** or **explode**;
 - it reads only **left to right**, so a prediction cannot use the words that come later.
 
-Part 9c fixes both: **gated** cells (GRU, LSTM) for long memories, **bidirectional** RNNs for context from both sides, and **deep** RNNs for more capacity.
+Part 8c fixes both: **gated** cells (GRU, LSTM) for long memories, **bidirectional** RNNs for context from both sides, and **deep** RNNs for more capacity.
 
 # Long-range dependencies
 
@@ -563,7 +563,7 @@ Part 9c fixes both: **gated** cells (GRU, LSTM) for long memories, **bidirection
 - To choose "was" or "were", the network must carry "singular or plural" across many words.
 - In principle the activation $\mathbf a^{\langle t\rangle}$ can store this. In practice, a plain RNN finds it very hard to **learn** such long-range dependencies.
 
-The reason is the same as for very deep networks (Lecture 7b): **vanishing gradients**. An RNN unrolled over $T$ steps is a network that is $T$ layers deep.
+The reason is the same as for very deep networks (Lecture 5b): **vanishing gradients**. An RNN unrolled over $T$ steps is a network that is $T$ layers deep.
 
 ## Why gradients vanish or explode
 
@@ -611,7 +611,7 @@ optimizer.step()
 
 ## The idea: a memory cell with a gate
 
-Recall the plain RNN unit, in the compact notation of part 9a:
+Recall the plain RNN unit, in the compact notation of part 8a:
 $$
 \mathbf a^{\langle t\rangle} = \tanh\big(\mathbf W_a\big[\mathbf a^{\langle t-1\rangle}, \mathbf x^{\langle t\rangle}\big] + \mathbf b_a\big),
 \qquad
@@ -753,7 +753,7 @@ $$
 
 ## Bidirectional RNNs: remarks
 
-- One RNN reads left to right, a second (with its own weights) right to left; each prediction uses **both**, i.e. the whole sentence. This solves "Teddy Roosevelt" versus "Teddy bears" (part 9a).
+- One RNN reads left to right, a second (with its own weights) right to left; each prediction uses **both**, i.e. the whole sentence. This solves "Teddy Roosevelt" versus "Teddy bears" (part 8a).
 - The cells can be plain RNN, GRU or LSTM units; bidirectional LSTMs are a common choice for text.
 - Drawback: the **whole** sequence is needed before any prediction, so it does not suit real-time tasks such as live speech recognition.
 - PyTorch: `nn.LSTM(n_x, n_a, bidirectional=True)`; the output has $2n_a$ features per time step (both directions concatenated).
@@ -797,7 +797,7 @@ with $\mathbf a^{[0]\langle t\rangle} = \mathbf x^{\langle t\rangle}$.
 
 - **Sequence-to-sequence models**: an encoder RNN and a decoder RNN for translation and summarisation, with **beam search** for decoding and the **BLEU score** for evaluation.
 - **Attention**: let the decoder look back at all encoder activations, instead of squeezing the sentence into one vector.
-- **Transformers** (Vaswani et al., 2017, "Attention is all you need"): attention without recurrence. They process all positions in parallel and are the basis of today's large language models, which are language models in exactly the sense of part 9b.
+- **Transformers** (Vaswani et al., 2017, "Attention is all you need"): attention without recurrence. They process all positions in parallel and are the basis of today's large language models, which are language models in exactly the sense of part 8b.
 
 **Further reading**
 
@@ -811,7 +811,7 @@ with $\mathbf a^{[0]\langle t\rangle} = \mathbf x^{\langle t\rangle}$.
 - Every source uses its own notation ($\mathbf a$ or $\mathbf h$, $\Gamma_u$ or $i_t$ or $z_t$): translate it into one you understand, and check with a small example, as we did with the PyTorch cells.
 - If you would like to go further, for example in an MSc project using machine learning, you are welcome to discuss your ideas with me.
 
-## Summary of part 9c
+## Summary of part 8c
 
 - Plain RNNs struggle with **long-range dependencies**: backpropagation through time multiplies many Jacobians, so gradients **vanish** or **explode**. Clipping fixes exploding gradients.
 - **GRU**: a memory cell with update (and reset) gates, $\mathbf c^{\langle t\rangle} = \Gamma_u \odot \tilde{\mathbf c}^{\langle t\rangle} + (1 - \Gamma_u) \odot \mathbf c^{\langle t-1\rangle}$.
@@ -820,7 +820,7 @@ with $\mathbf a^{[0]\langle t\rangle} = \mathbf x^{\langle t\rangle}$.
 - **Bidirectional** RNNs use past and future context; **deep** RNNs stack recurrent layers.
 - In PyTorch: `nn.GRU`, `nn.LSTM` (layers), `nn.GRUCell`, `nn.LSTMCell` (one step); watch the notation, especially $z_t = 1 - \Gamma_u$.
 
-## Check your understanding: part 9c
+## Check your understanding: part 8c
 
 1. Why does an RNN behave like a very deep network during backpropagation?
 2. In the simplified GRU, what are $\mathbf c^{\langle t\rangle}$ for $\Gamma_u = \mathbf 0$ and for $\Gamma_u = \mathbf 1$?
@@ -838,7 +838,7 @@ with $\mathbf a^{[0]\langle t\rangle} = \mathbf x^{\langle t\rangle}$.
 
 # Wrapping up
 
-## Lecture 9 at a glance
+## Lecture 8 at a glance
 
 | topic | key formula or idea |
 |:---|:---|

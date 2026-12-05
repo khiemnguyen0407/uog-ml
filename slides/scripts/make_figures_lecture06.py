@@ -139,7 +139,7 @@ def blank_axes(ax, xlim, ylim):
 
 
 def load_scaled_diabetes():
-    """The ten diabetes features of Lecture 2b, standardised, as float32 tensors."""
+    """The ten diabetes features of Lecture 1b, standardised, as float32 tensors."""
     import torch
     from sklearn.datasets import load_diabetes
     from sklearn.preprocessing import StandardScaler

@@ -14,9 +14,9 @@ git ls-files slides | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     ├── 02_logistic_regression.qmd
     ├── 03_overfitting_regularization.qmd
     ├── 04_support_vector_machines.qmd
-    ├── 05_pytorch.qmd
-    ├── 06_appendix_matrix_calculus.qmd
-    ├── 06_neural_networks.qmd
+    ├── 05_appendix_matrix_calculus.qmd
+    ├── 05_neural_networks.qmd
+    ├── 06_pytorch.qmd
     ├── 07_convolutional_neural_networks.qmd
     ├── 08_recurrent_neural_networks.qmd
     ├── beamercolorthemeCaltechBeaver.sty
@@ -30,6 +30,7 @@ git ls-files slides | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     ├── scripts
     │   ├── fonts
     │   │   └── xkcd-script.ttf
+    │   ├── make_figures_lecture00.py
     │   ├── make_figures_lecture01.py
     │   ├── make_figures_lecture02.py
     │   ├── make_figures_lecture03.py
@@ -37,8 +38,7 @@ git ls-files slides | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │   ├── make_figures_lecture05.py
     │   ├── make_figures_lecture06.py
     │   ├── make_figures_lecture07.py
-    │   ├── make_figures_lecture08.py
-    │   └── make_figures_lecture09.py
+    │   └── make_figures_lecture08.py
     ├── styles
     │   ├── beamer-header.tex
     │   ├── contact.html
@@ -60,12 +60,12 @@ git ls-files slides | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
         ├── 03_overfitting_regularization.pdf
         ├── 04_support_vector_machines.html
         ├── 04_support_vector_machines.pdf
-        ├── 05_pytorch.html
-        ├── 05_pytorch.pdf
-        ├── 06_appendix_matrix_calculus.html
-        ├── 06_appendix_matrix_calculus.pdf
-        ├── 06_neural_networks.html
-        ├── 06_neural_networks.pdf
+        ├── 05_appendix_matrix_calculus.html
+        ├── 05_appendix_matrix_calculus.pdf
+        ├── 05_neural_networks.html
+        ├── 05_neural_networks.pdf
+        ├── 06_pytorch.html
+        ├── 06_pytorch.pdf
         ├── 07_convolutional_neural_networks.html
         ├── 07_convolutional_neural_networks.pdf
         ├── 08_recurrent_neural_networks.html

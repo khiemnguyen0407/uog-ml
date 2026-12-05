@@ -1,6 +1,6 @@
 ---
-title: "Self-study Lab 9: Gradient Descent and scikit-learn for Logistic Regression"
-subtitle: "Lecture 3, Part 3a: Binary classification"
+title: "Self-study Lab 2.3: Gradient Descent and scikit-learn for Logistic Regression"
+subtitle: "Lecture 2, Part 2a: Binary classification"
 ---
 
 ## Objectives
@@ -26,11 +26,11 @@ from sklearn.preprocessing import StandardScaler
 np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
 
 def sigmoid(z):
-    """Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 7)."""
+    """Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 2.1)."""
     return 1.0 / (1.0 + np.exp(-z))
 
 def compute_cost(X, y, w, b):
-    """Logistic cost J(w, b), computed stably from z = X @ w + b (Lab 8)."""
+    """Logistic cost J(w, b), computed stably from z = X @ w + b (Lab 2.2)."""
     z = X @ w + b
     return np.mean(y * np.logaddexp(0, -z) + (1 - y) * np.logaddexp(0, z))
 ```
@@ -67,7 +67,7 @@ The key fact from the lecture is
 $$
 g'(z) = g(z)\big(1 - g(z)\big).
 $$
-As in Labs 2 and 3, we check it against a central finite difference:
+As in Labs 1.2 and 1.3, we check it against a central finite difference:
 
 ```{python}
 z = np.linspace(-6, 6, 13)
@@ -89,7 +89,7 @@ $$
 \qquad
 \frac{\partial J}{\partial b} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big).
 $$
-These are the same formulas as for linear regression (Lab 3): **error times input**, averaged over the examples. What differs is the model inside them, $f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)$ instead of $\mathbf w\cdot\mathbf x + b$.
+These are the same formulas as for linear regression (Lab 1.3): **error times input**, averaged over the examples. What differs is the model inside them, $f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)$ instead of $\mathbf w\cdot\mathbf x + b$.
 
 ```{python}
 def compute_gradient(X, y, w, b):
@@ -111,7 +111,7 @@ print(f"finite differences: dJ/dw = {fd_w}, dJ/db = {fd_b:.6f}")
 
 ## Gradient descent
 
-Gradient descent updates all parameters simultaneously, $w_j \leftarrow w_j - \alpha\,\partial J/\partial w_j$ and $b \leftarrow b - \alpha\,\partial J/\partial b$. Compared with linear regression (Lab 3), only one line changes: the predictions are `sigmoid(X @ w + b)` instead of `X @ w + b`. This is the lecture's function, extended to record the cost:
+Gradient descent updates all parameters simultaneously, $w_j \leftarrow w_j - \alpha\,\partial J/\partial w_j$ and $b \leftarrow b - \alpha\,\partial J/\partial b$. Compared with linear regression (Lab 1.3), only one line changes: the predictions are `sigmoid(X @ w + b)` instead of `X @ w + b`. This is the lecture's function, extended to record the cost:
 
 ```{python}
 def gradient_descent(X, y, alpha=0.5, n_iters=1000):
@@ -160,7 +160,7 @@ print(f"training accuracy: {np.mean(y_pred == y_train):.3f}")
 
 ## Perfectly separable data
 
-The tumour data of Lab 7 are **perfectly separable**: one point separates all benign tumours from all malignant ones. Let us run gradient descent on them for longer and longer:
+The tumour data of Lab 2.1 are **perfectly separable**: one point separates all benign tumours from all malignant ones. Let us run gradient descent on them for longer and longer:
 
 ```{python}
 x_tumour = np.array([0.6, 1.0, 1.4, 1.8, 2.2, 3.0, 3.4, 3.8, 4.2]).reshape(-1, 1)
@@ -184,7 +184,7 @@ for C in [1e10, 1.0]:
 ```
 
 - Without regularisation ($C = 10^{10}$), the solver simply stops at some large $(w, b)$ once the gradient is tiny.
-- With the default regularisation ($C = 1$), the weights stay small and the solution is unique (Lecture 4).
+- With the default regularisation ($C = 1$), the weights stay small and the solution is unique (Lecture 3).
 
 All the boundaries lie near $2.6$ cm, but the parameters differ widely. On separable data, compare decision boundaries or predictions, not parameters.
 
@@ -207,7 +207,7 @@ print(f"baseline (always benign): {np.mean(y_te == 0):.3f}")
 ```
 
 - `train_test_split(..., stratify=y)` keeps the same fraction of malignant tumours in the training and test sets. The test set is used only for evaluation.
-- The **pipeline** learns the scaling statistics on the training data and applies the same scaling to new data (Lab 4).
+- The **pipeline** learns the scaling statistics on the training data and applies the same scaling to new data (Lab 1.4).
 - `predict` uses the threshold $0.5$; `predict_proba` returns one column per class; `score` returns the **accuracy**, the fraction of correct predictions.
 - Always compare with a **baseline**: predicting "benign" for every tumour is already right $62.9\%$ of the time. Our model reaches $92.3\%$; with all 30 features, $98.6\%$ (Challenge 4).
 
@@ -232,14 +232,14 @@ A lower threshold misses fewer malignant tumours at the cost of more false alarm
 
 ::: {.callout-note title="Regularisation and the shape of `coef_`"}
 - `LogisticRegression` is **regularised** by default ($C = 1$). A very large $C$, such as `C=1e10`, switches regularisation off. The lecture's `C=np.inf` does the same, but scikit-learn 1.8 then prints a misleading warning. Older code uses `penalty=None`, which is deprecated since version 1.8.
-- For two classes, `coef_` has shape `(1, n)` and `intercept_` has shape `(1,)`. Lab 10 covers more than two classes.
+- For two classes, `coef_` has shape `(1, n)` and `intercept_` has shape `(1,)`. Lab 2.4 covers more than two classes.
 :::
 
 ## Challenges
 
 1. Change the update to `w = w + alpha * X.T @ err / m` (and the same for `b`) and plot the learning curve. What do you see?
 2. Train on the two-class data with $\alpha = 0.05$ and $\alpha = 5$, and plot both learning curves. What changes?
-3. Use `gradient_descent` on the ten-example data of Lab 8. Do you reach the minimum $(w, b) \approx (1.35, -3.72)$?
+3. Use `gradient_descent` on the ten-example data of Lab 2.2. Do you reach the minimum $(w, b) \approx (1.35, -3.72)$?
 4. Repeat the scikit-learn workflow with all 30 features (`cancer.data`). What is the test accuracy?
 5. Find the largest threshold $\tau$ for which no malignant tumour in the test set is missed. How many false alarms does it cause?
 
@@ -250,4 +250,4 @@ A lower threshold misses fewer malignant tumours at the cost of more false alarm
 - On overlapping classes, gradient descent and unregularised scikit-learn agree. On perfectly separable data, $J$ has no minimum: the parameters grow without bound while the boundary settles. Regularisation (scikit-learn's default) makes the solution unique.
 - scikit-learn: `make_pipeline(StandardScaler(), LogisticRegression())`, then `fit`, `predict`, `predict_proba` and `score`. Compare with a baseline and choose the threshold for the application.
 
-**Next (Lab 10):** more than two classes.
+**Next (Lab 2.4):** more than two classes.
