@@ -2365,7 +2365,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Introduction to Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2419,7 +2419,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="14e37b2f" class="cell" data-execution_count="1">
+<div id="c72f492c" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> load_diabetes</span>
@@ -2437,7 +2437,7 @@ x_1 \leftarrow (1 - 100\,\alpha)\,x_1,
 \qquad
 x_2 \leftarrow (1 - \alpha)\,x_2 .
 \]</span> Each coordinate behaves like the one-dimensional example <span class="math inline">\(f(x) = (x-1)^2\)</span> of the lecture, with curvature <span class="math inline">\(\kappa_1 = \partial^2 f/\partial x_1^2 = 100\)</span> and <span class="math inline">\(\kappa_2 = \partial^2 f/\partial x_2^2 = 1\)</span>. Gradient descent converges only if <span class="math inline">\(|1 - \kappa_j\alpha| &lt; 1\)</span> for <strong>both</strong> coordinates, i.e. <span class="math inline">\(\alpha &lt; 2/\kappa_1 = 0.02\)</span>. The steep direction sets the limit for <span class="math inline">\(\alpha\)</span>.</p>
-<div id="b6bc90b0" class="cell" data-execution_count="2">
+<div id="c035f0d1" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> grad_f(x):</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient of f(x1, x2) = 50 x1^2 + 0.5 x2^2.&quot;&quot;&quot;</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([<span class="dv">100</span> <span class="op">*</span> x[<span class="dv">0</span>], x[<span class="dv">1</span>]])</span>
@@ -2455,7 +2455,7 @@ x_2 \leftarrow (1 - \alpha)\,x_2 .
 <section id="a-learning-rate-that-suits-x_2-diverges-in-x_1" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="a-learning-rate-that-suits-x_2-diverges-in-x_1"><span class="header-section-number">3.1</span> A learning rate that suits <span class="math inline">\(x_2\)</span> diverges in <span class="math inline">\(x_1\)</span></h3>
 <p>For the flat direction <span class="math inline">\(x_2\)</span> alone, <span class="math inline">\(\alpha = 0.5\)</span> would be a good choice: <span class="math inline">\(x_2\)</span> halves at every step. But in the <span class="math inline">\(x_1\)</span>-direction every step multiplies <span class="math inline">\(x_1\)</span> by <span class="math inline">\(1 - 100 \cdot 0.5 = -49\)</span>:</p>
-<div id="a736b41e" class="cell" data-execution_count="3">
+<div id="dafa6cbf" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(gd_path(grad_f, x0, alpha<span class="op">=</span><span class="fl">0.5</span>, n_iters<span class="op">=</span><span class="dv">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[[     0.5        5.   ]
@@ -2468,7 +2468,7 @@ x_2 \leftarrow (1 - \alpha)\,x_2 .
 <section id="a-learning-rate-that-suits-x_1-crawls-in-x_2" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="a-learning-rate-that-suits-x_1-crawls-in-x_2"><span class="header-section-number">3.2</span> A learning rate that suits <span class="math inline">\(x_1\)</span> crawls in <span class="math inline">\(x_2\)</span></h3>
 <p>We therefore have to choose <span class="math inline">\(\alpha &lt; 0.02\)</span>; we take <span class="math inline">\(\alpha = 0.019\)</span>. Now <span class="math inline">\(x_1\)</span> is multiplied by <span class="math inline">\(1 - 1.9 = -0.9\)</span> at each step (it oscillates, but shrinks), while <span class="math inline">\(x_2\)</span> is multiplied by <span class="math inline">\(0.981\)</span> only.</p>
-<div id="5ff05a71" class="cell" data-execution_count="4">
+<div id="cf54e627" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>path <span class="op">=</span> gd_path(grad_f, x0, alpha<span class="op">=</span><span class="fl">0.019</span>, n_iters<span class="op">=</span><span class="dv">100</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;after 100 iterations: x1 = </span><span class="sc">{</span>path[<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>]<span class="sc">:.1e}</span><span class="ss">, x2 = </span><span class="sc">{</span>path[<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>]<span class="sc">:.3f}</span><span class="ss">&quot;</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2507,7 +2507,7 @@ x_2 \leftarrow (1 - \alpha)\,x_2 .
 <p>Now measure <span class="math inline">\(x_1\)</span> in different units: let <span class="math inline">\(u_1 = 10\,x_1\)</span>, i.e. <span class="math inline">\(x_1 = u_1/10\)</span>. Then <span class="math display">\[
 f = 50\,\Big(\frac{u_1}{10}\Big)^2 + \tfrac12\,x_2^2 = \tfrac12\,u_1^2 + \tfrac12\,x_2^2 .
 \]</span> Both curvatures are now <span class="math inline">\(1\)</span>: the contours are <strong>circles</strong>, the gradient points straight at the minimum, and any <span class="math inline">\(\alpha &lt; 2\)</span> converges at the same rate in both directions. With <span class="math inline">\(\alpha = 1\)</span>, gradient descent even reaches the minimum in a single step.</p>
-<div id="41a0babd" class="cell" data-execution_count="5">
+<div id="43f05b06" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> grad_f_scaled(u):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient of f = 0.5 u1^2 + 0.5 x2^2 in the rescaled variables (u1, x2).&quot;&quot;&quot;</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([u[<span class="dv">0</span>], u[<span class="dv">1</span>]])</span>
@@ -2543,7 +2543,7 @@ f_{\mathbf w,b}(\mathbf x) = w_1x_1 + w_2x_2 + b .
 \]</span> The cost <span class="math inline">\(J(w_1, w_2, b)\)</span> depends on three parameters. To draw it in 2D, we keep <span class="math inline">\(b\)</span> at its best value for every <span class="math inline">\((w_1, w_2)\)</span>: from <span class="math inline">\(\partial J/\partial b = 0\)</span> we get <span class="math inline">\(b = \bar y - w_1\mu_1 - w_2\mu_2\)</span>, and inserting this gives <span class="math display">\[
 f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)} = w_1\big(x_1^{(i)} - \mu_1\big) + w_2\big(x_2^{(i)} - \mu_2\big) - \big(y^{(i)} - \bar y\big).
 \]</span> So we work with <strong>centred</strong> features and target and only the two weights. For the scaled version we additionally divide each feature by its standard deviation <span class="math inline">\(\sigma_j\)</span> (z-score normalisation).</p>
-<div id="8205644c" class="cell" data-execution_count="6">
+<div id="d4e4b50c" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>diabetes <span class="op">=</span> load_diabetes(scaled<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> diabetes.feature_names</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> diabetes.data[:, [names.index(<span class="st">&#39;s1&#39;</span>), names.index(<span class="st">&#39;bmi&#39;</span>)]]</span>
@@ -2563,7 +2563,7 @@ f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)} = w_1\big(x_1^{(i)} - \mu_1\big) + w_
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> gd_path(<span class="kw">lambda</span> w: Z.T <span class="op">@</span> (Z <span class="op">@</span> w <span class="op">-</span> y_c) <span class="op">/</span> <span class="bu">len</span>(y_c), np.zeros(<span class="dv">2</span>), alpha, n_iters)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We run <span class="math inline">\(25\)</span> steps of gradient descent in both cases: with <span class="math inline">\(\alpha = 0.0015\)</span> for the raw features, just below their stability limit of about <span class="math inline">\(0.0017\)</span>, and with <span class="math inline">\(\alpha = 0.8\)</span> for the scaled features, whose limit is about <span class="math inline">\(1.6\)</span>.</p>
-<div id="ea204b78" class="cell" data-execution_count="7">
+<div id="b94e9218" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>setups <span class="op">=</span> [(<span class="st">&quot;raw features&quot;</span>, X_raw, <span class="fl">0.0015</span>, (<span class="op">-</span><span class="dv">10</span>, <span class="dv">10</span>), (<span class="op">-</span><span class="dv">5</span>, <span class="dv">15</span>)),</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>          (<span class="st">&quot;z-score scaled features&quot;</span>, X_scaled, <span class="fl">0.8</span>, (<span class="op">-</span><span class="dv">20</span>, <span class="dv">30</span>), (<span class="op">-</span><span class="dv">5</span>, <span class="dv">55</span>))]</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>

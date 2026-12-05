@@ -2367,7 +2367,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Introduction to Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2422,7 +2422,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="434bdb39" class="cell" data-execution_count="1">
+<div id="24760510" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LogisticRegression</span>
@@ -2433,7 +2433,7 @@ window.Quarto = {
 <section id="the-data-a-flower" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="the-data-a-flower"><span class="header-section-number">3</span> The data: a flower</h2>
 <p>We generate <span class="math inline">\(400\)</span> points in the plane that form a “flower” with two classes, <span class="math inline">\(y = 0\)</span> and <span class="math inline">\(y = 1\)</span>. Each class makes up alternate petals, so no straight line can separate them.</p>
-<div id="b9b36d67" class="cell" data-execution_count="2">
+<div id="b37f9c72" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> load_flower(m<span class="op">=</span><span class="dv">400</span>, seed<span class="op">=</span><span class="dv">42</span>):</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Two-class &#39;flower&#39; data: X of shape (m, 2), labels y of shape (m,).&quot;&quot;&quot;</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
@@ -2486,7 +2486,7 @@ window.Quarto = {
 <section id="a-baseline-logistic-regression" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="a-baseline-logistic-regression"><span class="header-section-number">3.1</span> A baseline: logistic regression</h3>
 <p>Logistic regression (Lecture 3) has a straight decision boundary, so it cannot follow the petals:</p>
-<div id="fcb5bed3" class="cell" data-execution_count="3">
+<div id="3f5d2264" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>log_reg <span class="op">=</span> LogisticRegression().fit(X, y)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;logistic regression, training accuracy: </span><span class="sc">{</span>log_reg<span class="sc">.</span>score(X, y)<span class="sc">:.3f}</span><span class="ss">&quot;</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2518,7 +2518,7 @@ window.Quarto = {
 <section id="activation-functions" class="level3" data-number="4.1">
 <h3 data-number="4.1" class="anchored" data-anchor-id="activation-functions"><span class="header-section-number">4.1</span> Activation functions</h3>
 <p>We store each activation function together with its derivative, because backpropagation needs both:</p>
-<div id="b003203a" class="cell" data-execution_count="4">
+<div id="fc8bc5cc" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sigmoid(z):</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> np.exp(<span class="op">-</span>z))</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2534,7 +2534,7 @@ window.Quarto = {
 <section id="initialisation" class="level3" data-number="4.2">
 <h3 data-number="4.2" class="anchored" data-anchor-id="initialisation"><span class="header-section-number">4.2</span> Initialisation</h3>
 <p>The weights start with small <strong>random</strong> values and the biases with zeros. If all weights of the hidden layer started equal, every hidden unit would compute the same output and receive the same gradient, and the units would stay identical forever (Challenge 1). Dividing by <span class="math inline">\(\sqrt{n^{[l-1]}}\)</span> keeps the values of <span class="math inline">\(\mathbf Z^{[l]}\)</span> of moderate size, whatever the number of inputs.</p>
-<div id="ad1890a4" class="cell" data-execution_count="5">
+<div id="cbe381e8" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> initialize_parameters(n0, n1, seed<span class="op">=</span><span class="dv">0</span>):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Random weights and zero biases for a network n0 -&gt; n1 -&gt; 1.&quot;&quot;&quot;</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
@@ -2558,7 +2558,7 @@ number of parameters: 21</code></pre>
 <section id="forward-propagation" class="level3" data-number="4.3">
 <h3 data-number="4.3" class="anchored" data-anchor-id="forward-propagation"><span class="header-section-number">4.3</span> Forward propagation</h3>
 <p>The function returns the predictions and a <strong>cache</strong> with the intermediate results, which backpropagation reuses.</p>
-<div id="185eb35b" class="cell" data-execution_count="6">
+<div id="ecca2882" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forward(X, params, activation<span class="op">=</span><span class="st">&#39;tanh&#39;</span>):</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Forward propagation for a batch X of shape (m, n0). Returns A2 (m, 1) and a cache.&quot;&quot;&quot;</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    g, _ <span class="op">=</span> ACTIVATIONS[activation]</span>
@@ -2585,7 +2585,7 @@ A2: shape (4, 1)</code></pre>
 <p>As for logistic regression (Lecture 3a), the cost is the binary cross-entropy <span class="math display">\[
 J = -\frac1m\sum_{i=1}^{m}\Big[y^{(i)}\log a^{[2](i)} + \big(1 - y^{(i)}\big)\log\big(1 - a^{[2](i)}\big)\Big].
 \]</span> We compute it from <span class="math inline">\(\mathbf Z^{[2]}\)</span> with <code>np.logaddexp</code>, which avoids <span class="math inline">\(\log(0)\)</span>, as in the logistic-regression tutorials.</p>
-<div id="1be23d61" class="cell" data-execution_count="7">
+<div id="0ceb43e1" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_cost(Z2, Y):</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Binary cross-entropy from the output scores Z2 and labels Y, both of shape (m, 1).&quot;&quot;&quot;</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.mean(Y <span class="op">*</span> np.logaddexp(<span class="dv">0</span>, <span class="op">-</span>Z2) <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> Y) <span class="op">*</span> np.logaddexp(<span class="dv">0</span>, Z2))</span>
@@ -2625,7 +2625,7 @@ d\mathbf Z^{[1]} &amp;= d\mathbf A^{[1]} \odot g&#39;\big(\mathbf Z^{[1]}\big),\
 \frac{\partial J}{\partial \mathbf b^{[1]}} &amp;= \frac1m\sum_{i}\big(\text{row } i \text{ of } d\mathbf Z^{[1]}\big).
 \end{aligned}
 \]</span> The first line is logistic regression, with the hidden activations <span class="math inline">\(\mathbf A^{[1]}\)</span> as inputs. The second line passes the error back through <span class="math inline">\(\mathbf W^{[2]}\)</span> and through the activation function. The third line is again “error times input”, now for the hidden layer.</p>
-<div id="67fc7a25" class="cell" data-execution_count="8">
+<div id="c8d5e4f1" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> backward(X, Y, params, cache, activation<span class="op">=</span><span class="st">&#39;tanh&#39;</span>):</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradients of the cost with respect to all parameters, as a dictionary.&quot;&quot;&quot;</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    _, g_prime <span class="op">=</span> ACTIVATIONS[activation]</span>
@@ -2643,7 +2643,7 @@ d\mathbf Z^{[1]} &amp;= d\mathbf A^{[1]} \odot g&#39;\big(\mathbf Z^{[1]}\big),\
 <section id="check-1-the-lectures-worked-example" class="level3" data-number="5.1">
 <h3 data-number="5.1" class="anchored" data-anchor-id="check-1-the-lectures-worked-example"><span class="header-section-number">5.1</span> Check 1: the lecture’s worked example</h3>
 <p>In Part 7c of the lecture, a <span class="math inline">\(2 \to 2 \to 1\)</span> network with sigmoid activations was computed by hand for one example <span class="math inline">\(\mathbf x = (1, 2)\)</span> with label <span class="math inline">\(y = 1\)</span>. We reproduce it:</p>
-<div id="e27d23d4" class="cell" data-execution_count="9">
+<div id="40f2ef48" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>example <span class="op">=</span> {<span class="st">&#39;W1&#39;</span>: np.array([[<span class="fl">0.1</span>, <span class="fl">0.2</span>], [<span class="op">-</span><span class="fl">0.3</span>, <span class="fl">0.4</span>]]), <span class="st">&#39;b1&#39;</span>: np.array([<span class="fl">0.0</span>, <span class="fl">0.1</span>]),</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>           <span class="st">&#39;W2&#39;</span>: np.array([[<span class="fl">0.5</span>, <span class="op">-</span><span class="fl">0.6</span>]]),             <span class="st">&#39;b2&#39;</span>: np.array([<span class="fl">0.2</span>])}</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>x_ex, y_ex <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="fl">2.0</span>]]), np.array([[<span class="fl">1.0</span>]])</span>
@@ -2674,7 +2674,7 @@ dJ/db2 =
 <section id="check-2-finite-differences" class="level3" data-number="5.2">
 <h3 data-number="5.2" class="anchored" data-anchor-id="check-2-finite-differences"><span class="header-section-number">5.2</span> Check 2: finite differences</h3>
 <p>As in the linear-regression tutorials, we compare every gradient entry with a central finite difference, here for random parameters and data:</p>
-<div id="1c2c2b0a" class="cell" data-execution_count="10">
+<div id="04db3172" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> numerical_gradients(X, Y, params, activation, eps<span class="op">=</span><span class="fl">1e-6</span>):</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Central-difference approximation of all gradients, entry by entry.&quot;&quot;&quot;</span></span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    grads <span class="op">=</span> {}</span>
@@ -2710,7 +2710,7 @@ b2: largest difference 9.4e-12</code></pre>
 <section id="training-with-gradient-descent" class="level2" data-number="6">
 <h2 data-number="6" class="anchored" data-anchor-id="training-with-gradient-descent"><span class="header-section-number">6</span> Training with gradient descent</h2>
 <p>Training repeats four steps: forward pass, cost, backward pass, and the update <span class="math inline">\(\boldsymbol\theta \leftarrow \boldsymbol\theta - \alpha\,\partial J/\partial\boldsymbol\theta\)</span> for every parameter.</p>
-<div id="01b1afff" class="cell" data-execution_count="11">
+<div id="68c6918b" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train(X, Y, n_hidden, activation<span class="op">=</span><span class="st">&#39;tanh&#39;</span>, alpha<span class="op">=</span><span class="fl">1.2</span>, n_iters<span class="op">=</span><span class="dv">5000</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Batch gradient descent for a network n0 -&gt; n_hidden -&gt; 1.&quot;&quot;&quot;</span></span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    params <span class="op">=</span> initialize_parameters(X.shape[<span class="dv">1</span>], n_hidden, seed)</span>
@@ -2753,7 +2753,7 @@ b2: largest difference 9.4e-12</code></pre>
 <section id="why-must-the-hidden-activation-be-nonlinear" class="level2" data-number="7">
 <h2 data-number="7" class="anchored" data-anchor-id="why-must-the-hidden-activation-be-nonlinear"><span class="header-section-number">7</span> Why must the hidden activation be nonlinear?</h2>
 <p>We train the same network with three different hidden activations. With the identity, <span class="math inline">\(g(z) = z\)</span>, the two layers collapse into a single linear map, <span class="math inline">\(\mathbf a^{[2]} = \sigma\big(\mathbf W&#39;\mathbf x + \mathbf b&#39;\big)\)</span>, so the network is logistic regression again.</p>
-<div id="81cea8c5" class="cell" data-execution_count="12">
+<div id="9bceaa05" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(<span class="dv">13</span>, <span class="fl">4.5</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> a, (activation, n_hidden, alpha) <span class="kw">in</span> <span class="bu">zip</span>(ax, [(<span class="st">&#39;identity&#39;</span>, <span class="dv">5</span>, <span class="fl">0.1</span>), (<span class="st">&#39;relu&#39;</span>, <span class="dv">20</span>, <span class="fl">0.5</span>), (<span class="st">&#39;tanh&#39;</span>, <span class="dv">5</span>, <span class="fl">1.2</span>)]):</span>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    p, _ <span class="op">=</span> train(X, Y, n_hidden, activation, alpha)</span>

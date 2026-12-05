@@ -2366,7 +2366,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Introduction to Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2422,7 +2422,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="d7c7afc4" class="cell" data-execution_count="1">
+<div id="c05d288d" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
@@ -2444,7 +2444,7 @@ window.Quarto = {
 <section id="forward-propagation" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="forward-propagation"><span class="header-section-number">3.1</span> Forward propagation</h3>
 <p><code>nn.Linear(n_in, n_out)</code> stores a weight matrix of shape <code>(n_out, n_in)</code>, exactly like <span class="math inline">\(\mathbf W^{[l]} \in \mathbb R^{n^{[l]}\times n^{[l-1]}}\)</span> in the lecture, and computes <code>X @ W.T + b</code> for a batch <code>X</code> with one example per row. <code>nn.Sequential</code> applies its layers in order, which is forward propagation. We build the lecture’s <span class="math inline">\(3 \to 4 \to 1\)</span> network and compare it with the formulas:</p>
-<div id="404d2897" class="cell" data-execution_count="2">
+<div id="fa6634e3" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">0</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> nn.Sequential(</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    nn.Linear(<span class="dv">3</span>, <span class="dv">4</span>),   <span class="co"># W1: (4, 3), b1: (4,)</span></span>
@@ -2472,7 +2472,7 @@ number of parameters: 21</code></pre>
 <section id="backpropagation-is-what-autograd-does" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="backpropagation-is-what-autograd-does"><span class="header-section-number">3.2</span> Backpropagation is what autograd does</h3>
 <p>In the first tutorial we wrote backpropagation by hand. PyTorch’s <strong>autograd</strong> records every operation of the forward pass and, when we call <code>loss.backward()</code>, applies the chain rule backwards through them. On the same network and the same data, the two must agree. Here is the lecture’s NumPy backpropagation for a sigmoid hidden layer and a sigmoid output:</p>
-<div id="f53d54a9" class="cell" data-execution_count="3">
+<div id="ccf47bc6" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> backprop_numpy(X, y, W1, b1, W2, b2):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradients of the binary cross-entropy for a 2-layer sigmoid network (NumPy, rows = examples).&quot;&quot;&quot;</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    sigmoid <span class="op">=</span> <span class="kw">lambda</span> z: <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>z))</span>
@@ -2506,7 +2506,7 @@ number of parameters: 21</code></pre>
 <section id="activation-functions" class="level3" data-number="3.3">
 <h3 data-number="3.3" class="anchored" data-anchor-id="activation-functions"><span class="header-section-number">3.3</span> Activation functions</h3>
 <p>PyTorch provides each activation function both as a layer (e.g. <code>nn.ReLU()</code>, for use in <code>nn.Sequential</code>) and as a function (e.g. <code>torch.relu</code> or <code>F.relu</code>):</p>
-<div id="f2848f4e" class="cell" data-execution_count="4">
+<div id="90be037f" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> torch.linspace(<span class="op">-</span><span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">200</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>layers <span class="op">=</span> [nn.Sigmoid(), nn.Tanh(), nn.ReLU(), nn.LeakyReLU(negative_slope<span class="op">=</span><span class="fl">0.1</span>)]</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">4</span>, figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="fl">2.6</span>), sharey<span class="op">=</span><span class="va">True</span>, constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
@@ -2532,7 +2532,7 @@ number of parameters: 21</code></pre>
 <section id="the-mnist-digits" class="level2" data-number="4">
 <h2 data-number="4" class="anchored" data-anchor-id="the-mnist-digits"><span class="header-section-number">4</span> The MNIST digits</h2>
 <p>MNIST contains <span class="math inline">\(70\,000\)</span> greyscale images of handwritten digits, <span class="math inline">\(28 \times 28\)</span> pixels each: <span class="math inline">\(60\,000\)</span> for training and <span class="math inline">\(10\,000\)</span> for testing. <code>torchvision</code> downloads them once into the folder <code>data</code>. The transform <code>ToTensor()</code> turns each image into a tensor of shape <code>(1, 28, 28)</code> with values in <span class="math inline">\([0, 1]\)</span>.</p>
-<div id="11613c1f" class="cell" data-execution_count="5">
+<div id="4cb6f66f" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>train_data <span class="op">=</span> datasets.MNIST(<span class="st">&quot;data&quot;</span>, train<span class="op">=</span><span class="va">True</span>, download<span class="op">=</span><span class="va">True</span>, transform<span class="op">=</span>ToTensor())</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>test_data <span class="op">=</span> datasets.MNIST(<span class="st">&quot;data&quot;</span>, train<span class="op">=</span><span class="va">False</span>, download<span class="op">=</span><span class="va">True</span>, transform<span class="op">=</span>ToTensor())</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>image, label <span class="op">=</span> train_data[<span class="dv">0</span>]                     <span class="co"># one example: (image, label)</span></span>
@@ -2546,373 +2546,8 @@ number of parameters: 21</code></pre>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    a.set_title(<span class="ss">f&#39;</span><span class="sc">{</span>label<span class="sc">}</span><span class="ss">&#39;</span>)</span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    a.axis(<span class="st">&#39;off&#39;</span>)</span>
 <span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>
-0.3%
-0.7%
-1.0%
-1.3%
-1.7%
-2.0%
-2.3%
-2.6%
-3.0%
-3.3%
-3.6%
-4.0%
-4.3%
-4.6%
-5.0%
-5.3%
-5.6%
-6.0%
-6.3%
-6.6%
-6.9%
-7.3%
-7.6%
-7.9%
-8.3%
-8.6%
-8.9%
-9.3%
-9.6%
-9.9%
-10.2%
-10.6%
-10.9%
-11.2%
-11.6%
-11.9%
-12.2%
-12.6%
-12.9%
-13.2%
-13.6%
-13.9%
-14.2%
-14.5%
-14.9%
-15.2%
-15.5%
-15.9%
-16.2%
-16.5%
-16.9%
-17.2%
-17.5%
-17.9%
-18.2%
-18.5%
-18.8%
-19.2%
-19.5%
-19.8%
-20.2%
-20.5%
-20.8%
-21.2%
-21.5%
-21.8%
-22.1%
-22.5%
-22.8%
-23.1%
-23.5%
-23.8%
-24.1%
-24.5%
-24.8%
-25.1%
-25.5%
-25.8%
-26.1%
-26.4%
-26.8%
-27.1%
-27.4%
-27.8%
-28.1%
-28.4%
-28.8%
-29.1%
-29.4%
-29.8%
-30.1%
-30.4%
-30.7%
-31.1%
-31.4%
-31.7%
-32.1%
-32.4%
-32.7%
-33.1%
-33.4%
-33.7%
-34.0%
-34.4%
-34.7%
-35.0%
-35.4%
-35.7%
-36.0%
-36.4%
-36.7%
-37.0%
-37.4%
-37.7%
-38.0%
-38.3%
-38.7%
-39.0%
-39.3%
-39.7%
-40.0%
-40.3%
-40.7%
-41.0%
-41.3%
-41.7%
-42.0%
-42.3%
-42.6%
-43.0%
-43.3%
-43.6%
-44.0%
-44.3%
-44.6%
-45.0%
-45.3%
-45.6%
-45.9%
-46.3%
-46.6%
-46.9%
-47.3%
-47.6%
-47.9%
-48.3%
-48.6%
-48.9%
-49.3%
-49.6%
-49.9%
-50.2%
-50.6%
-50.9%
-51.2%
-51.6%
-51.9%
-52.2%
-52.6%
-52.9%
-53.2%
-53.6%
-53.9%
-54.2%
-54.5%
-54.9%
-55.2%
-55.5%
-55.9%
-56.2%
-56.5%
-56.9%
-57.2%
-57.5%
-57.9%
-58.2%
-58.5%
-58.8%
-59.2%
-59.5%
-59.8%
-60.2%
-60.5%
-60.8%
-61.2%
-61.5%
-61.8%
-62.1%
-62.5%
-62.8%
-63.1%
-63.5%
-63.8%
-64.1%
-64.5%
-64.8%
-65.1%
-65.5%
-65.8%
-66.1%
-66.4%
-66.8%
-67.1%
-67.4%
-67.8%
-68.1%
-68.4%
-68.8%
-69.1%
-69.4%
-69.8%
-70.1%
-70.4%
-70.7%
-71.1%
-71.4%
-71.7%
-72.1%
-72.4%
-72.7%
-73.1%
-73.4%
-73.7%
-74.0%
-74.4%
-74.7%
-75.0%
-75.4%
-75.7%
-76.0%
-76.4%
-76.7%
-77.0%
-77.4%
-77.7%
-78.0%
-78.3%
-78.7%
-79.0%
-79.3%
-79.7%
-80.0%
-80.3%
-80.7%
-81.0%
-81.3%
-81.7%
-82.0%
-82.3%
-82.6%
-83.0%
-83.3%
-83.6%
-84.0%
-84.3%
-84.6%
-85.0%
-85.3%
-85.6%
-85.9%
-86.3%
-86.6%
-86.9%
-87.3%
-87.6%
-87.9%
-88.3%
-88.6%
-88.9%
-89.3%
-89.6%
-89.9%
-90.2%
-90.6%
-90.9%
-91.2%
-91.6%
-91.9%
-92.2%
-92.6%
-92.9%
-93.2%
-93.6%
-93.9%
-94.2%
-94.5%
-94.9%
-95.2%
-95.5%
-95.9%
-96.2%
-96.5%
-96.9%
-97.2%
-97.5%
-97.9%
-98.2%
-98.5%
-98.8%
-99.2%
-99.5%
-99.8%
-100.0%
-
-100.0%
-
-2.0%
-4.0%
-6.0%
-7.9%
-9.9%
-11.9%
-13.9%
-15.9%
-17.9%
-19.9%
-21.9%
-23.8%
-25.8%
-27.8%
-29.8%
-31.8%
-33.8%
-35.8%
-37.8%
-39.7%
-41.7%
-43.7%
-45.7%
-47.7%
-49.7%
-51.7%
-53.7%
-55.6%
-57.6%
-59.6%
-61.6%
-63.6%
-65.6%
-67.6%
-69.6%
-71.5%
-73.5%
-75.5%
-77.5%
-79.5%
-81.5%
-83.5%
-85.5%
-87.4%
-89.4%
-91.4%
-93.4%
-95.4%
-97.4%
-99.4%
-100.0%
-
-100.0%</code></pre>
-</div>
 <div class="cell-output cell-output-stdout">
 <pre><code>60000 training and 10000 test images; one image has shape (1, 28, 28) and label 5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code></code></pre>
 </div>
 <div class="cell-output cell-output-display">
 <div>
@@ -2923,12 +2558,12 @@ number of parameters: 21</code></pre>
 </div>
 </div>
 <p>A <code>DataLoader</code> serves the data in shuffled mini-batches, here of <span class="math inline">\(64\)</span> images:</p>
-<div id="559864ce" class="cell" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>train_loader <span class="op">=</span> DataLoader(train_data, batch_size<span class="op">=</span><span class="dv">64</span>, shuffle<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>test_loader <span class="op">=</span> DataLoader(test_data, batch_size<span class="op">=</span><span class="dv">64</span>)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>images, labels <span class="op">=</span> <span class="bu">next</span>(<span class="bu">iter</span>(train_loader))        <span class="co"># the first batch</span></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;images: </span><span class="sc">{</span><span class="bu">tuple</span>(images.shape)<span class="sc">}</span><span class="ss">, labels: </span><span class="sc">{</span><span class="bu">tuple</span>(labels.shape)<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="db75956c" class="cell" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>train_loader <span class="op">=</span> DataLoader(train_data, batch_size<span class="op">=</span><span class="dv">64</span>, shuffle<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>test_loader <span class="op">=</span> DataLoader(test_data, batch_size<span class="op">=</span><span class="dv">64</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>images, labels <span class="op">=</span> <span class="bu">next</span>(<span class="bu">iter</span>(train_loader))        <span class="co"># the first batch</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;images: </span><span class="sc">{</span><span class="bu">tuple</span>(images.shape)<span class="sc">}</span><span class="ss">, labels: </span><span class="sc">{</span><span class="bu">tuple</span>(labels.shape)<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>images: (64, 1, 28, 28), labels: (64,)</code></pre>
 </div>
@@ -2938,32 +2573,32 @@ number of parameters: 21</code></pre>
 <section id="a-network-from-plain-tensors" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="a-network-from-plain-tensors"><span class="header-section-number">5</span> A network from plain tensors</h2>
 <p>To see what the layers of <code>torch.nn</code> do, we first write a network <span class="math inline">\(784 \to 128 \to 10\)</span> with plain tensor operations. The parameters are tensors with <code>requires_grad=True</code>, so autograd tracks them. The <span class="math inline">\(10\)</span> outputs are the scores of the digits <span class="math inline">\(0\)</span> to <span class="math inline">\(9\)</span>, the <strong>logits</strong>; softmax turns them into probabilities (Lecture 3b).</p>
-<div id="eff2ee41" class="cell" data-execution_count="7">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">0</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>n_in, n_hidden, n_out <span class="op">=</span> <span class="dv">784</span>, <span class="dv">128</span>, <span class="dv">10</span></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>W1 <span class="op">=</span> (torch.randn(n_hidden, n_in) <span class="op">*</span> np.sqrt(<span class="dv">2</span> <span class="op">/</span> n_in)).requires_grad_()   <span class="co"># He initialisation</span></span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>b1 <span class="op">=</span> torch.zeros(n_hidden, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>W2 <span class="op">=</span> (torch.randn(n_out, n_hidden) <span class="op">*</span> np.sqrt(<span class="dv">1</span> <span class="op">/</span> n_hidden)).requires_grad_()</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>b2 <span class="op">=</span> torch.zeros(n_out, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>parameters <span class="op">=</span> [W1, b1, W2, b2]</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> net(images):</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Forward pass: flatten, then 784 -&gt; 128 (ReLU) -&gt; 10 logits.&quot;&quot;&quot;</span></span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> images.reshape(<span class="op">-</span><span class="dv">1</span>, n_in)                 <span class="co"># (m, 784)</span></span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    A1 <span class="op">=</span> torch.relu(X <span class="op">@</span> W1.T <span class="op">+</span> b1)               <span class="co"># (m, 128)</span></span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A1 <span class="op">@</span> W2.T <span class="op">+</span> b2                        <span class="co"># (m, 10) logits</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="af882abe" class="cell" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">0</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>n_in, n_hidden, n_out <span class="op">=</span> <span class="dv">784</span>, <span class="dv">128</span>, <span class="dv">10</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>W1 <span class="op">=</span> (torch.randn(n_hidden, n_in) <span class="op">*</span> np.sqrt(<span class="dv">2</span> <span class="op">/</span> n_in)).requires_grad_()   <span class="co"># He initialisation</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>b1 <span class="op">=</span> torch.zeros(n_hidden, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>W2 <span class="op">=</span> (torch.randn(n_out, n_hidden) <span class="op">*</span> np.sqrt(<span class="dv">1</span> <span class="op">/</span> n_hidden)).requires_grad_()</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>b2 <span class="op">=</span> torch.zeros(n_out, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>parameters <span class="op">=</span> [W1, b1, W2, b2]</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> net(images):</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Forward pass: flatten, then 784 -&gt; 128 (ReLU) -&gt; 10 logits.&quot;&quot;&quot;</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> images.reshape(<span class="op">-</span><span class="dv">1</span>, n_in)                 <span class="co"># (m, 784)</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    A1 <span class="op">=</span> torch.relu(X <span class="op">@</span> W1.T <span class="op">+</span> b1)               <span class="co"># (m, 128)</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A1 <span class="op">@</span> W2.T <span class="op">+</span> b2                        <span class="co"># (m, 10) logits</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <section id="the-cross-entropy-three-ways" class="level3" data-number="5.1">
 <h3 data-number="5.1" class="anchored" data-anchor-id="the-cross-entropy-three-ways"><span class="header-section-number">5.1</span> The cross-entropy, three ways</h3>
 <p>The cross-entropy of Lecture 3b can be computed from the softmax probabilities and one-hot labels, but PyTorch’s <code>nn.CrossEntropyLoss</code> and <code>F.cross_entropy</code> take the <strong>logits</strong> directly and combine softmax and logarithm in one numerically stable step. All three give the same value:</p>
-<div id="0a3be491" class="cell" data-execution_count="8">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>logits <span class="op">=</span> net(images)</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>probs <span class="op">=</span> torch.softmax(logits, dim<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>Y <span class="op">=</span> F.one_hot(labels, num_classes<span class="op">=</span><span class="dv">10</span>)            <span class="co"># (64, 10)</span></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>loss_by_hand <span class="op">=</span> <span class="op">-</span>torch.mean(torch.<span class="bu">sum</span>(Y <span class="op">*</span> torch.log(probs), dim<span class="op">=</span><span class="dv">1</span>))</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;by hand:             </span><span class="sc">{</span>loss_by_hand<span class="sc">.</span>item()<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;nn.CrossEntropyLoss: </span><span class="sc">{</span>nn<span class="sc">.</span>CrossEntropyLoss()(logits, labels)<span class="sc">.</span>item()<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;F.cross_entropy:     </span><span class="sc">{</span>F<span class="sc">.</span>cross_entropy(logits, labels)<span class="sc">.</span>item()<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="ae977a8d" class="cell" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>logits <span class="op">=</span> net(images)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>probs <span class="op">=</span> torch.softmax(logits, dim<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>Y <span class="op">=</span> F.one_hot(labels, num_classes<span class="op">=</span><span class="dv">10</span>)            <span class="co"># (64, 10)</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>loss_by_hand <span class="op">=</span> <span class="op">-</span>torch.mean(torch.<span class="bu">sum</span>(Y <span class="op">*</span> torch.log(probs), dim<span class="op">=</span><span class="dv">1</span>))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;by hand:             </span><span class="sc">{</span>loss_by_hand<span class="sc">.</span>item()<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;nn.CrossEntropyLoss: </span><span class="sc">{</span>nn<span class="sc">.</span>CrossEntropyLoss()(logits, labels)<span class="sc">.</span>item()<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;F.cross_entropy:     </span><span class="sc">{</span>F<span class="sc">.</span>cross_entropy(logits, labels)<span class="sc">.</span>item()<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>by hand:             2.382397
 nn.CrossEntropyLoss: 2.382397
@@ -2975,13 +2610,13 @@ F.cross_entropy:     2.382397</code></pre>
 <section id="gradients-accumulate" class="level3" data-number="5.2">
 <h3 data-number="5.2" class="anchored" data-anchor-id="gradients-accumulate"><span class="header-section-number">5.2</span> Gradients accumulate</h3>
 <p><code>loss.backward()</code> <strong>adds</strong> the new gradient to the <code>.grad</code> attribute of every parameter. If we forget to reset it, the gradients of successive batches pile up:</p>
-<div id="d0fcfe64" class="cell" data-execution_count="9">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> call <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">4</span>):</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    loss <span class="op">=</span> F.cross_entropy(net(images), labels)   <span class="co"># new forward pass on the same batch</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    loss.backward()</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;after backward call </span><span class="sc">{</span>call<span class="sc">}</span><span class="ss">: |dJ/db2| = </span><span class="sc">{</span>b2<span class="sc">.</span>grad<span class="sc">.</span>norm()<span class="sc">.</span>item()<span class="sc">:.4f}</span><span class="ss">&quot;</span>)</span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> p <span class="kw">in</span> parameters:</span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    p.grad <span class="op">=</span> <span class="va">None</span>                                 <span class="co"># reset, as optimizer.zero_grad() does</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="795add6d" class="cell" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> call <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">4</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    loss <span class="op">=</span> F.cross_entropy(net(images), labels)   <span class="co"># new forward pass on the same batch</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    loss.backward()</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;after backward call </span><span class="sc">{</span>call<span class="sc">}</span><span class="ss">: |dJ/db2| = </span><span class="sc">{</span>b2<span class="sc">.</span>grad<span class="sc">.</span>norm()<span class="sc">.</span>item()<span class="sc">:.4f}</span><span class="ss">&quot;</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> p <span class="kw">in</span> parameters:</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    p.grad <span class="op">=</span> <span class="va">None</span>                                 <span class="co"># reset, as optimizer.zero_grad() does</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>after backward call 1: |dJ/db2| = 0.1414
 after backward call 2: |dJ/db2| = 0.2828
@@ -2993,23 +2628,23 @@ after backward call 3: |dJ/db2| = 0.4241</code></pre>
 <section id="training" class="level3" data-number="5.3">
 <h3 data-number="5.3" class="anchored" data-anchor-id="training"><span class="header-section-number">5.3</span> Training</h3>
 <p>The training loop repeats, for every mini-batch: forward pass and loss, reset the gradients, backward pass, and an update step. <code>torch.optim.SGD</code> performs the gradient-descent update <span class="math inline">\(\boldsymbol\theta \leftarrow \boldsymbol\theta - \alpha\,\partial J/\partial\boldsymbol\theta\)</span> for all parameters it was given.</p>
-<div id="7879cb69" class="cell" data-execution_count="10">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> accuracy(model_fn, loader):</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Fraction of correctly classified examples.&quot;&quot;&quot;</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    correct <span class="op">=</span> <span class="dv">0</span></span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():                          <span class="co"># no gradients needed for evaluation</span></span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> images, labels <span class="kw">in</span> loader:</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>            correct <span class="op">+=</span> (model_fn(images).argmax(dim<span class="op">=</span><span class="dv">1</span>) <span class="op">==</span> labels).<span class="bu">sum</span>().item()</span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> correct <span class="op">/</span> <span class="bu">len</span>(loader.dataset)</span>
-<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.SGD(parameters, lr<span class="op">=</span><span class="fl">0.1</span>)</span>
-<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> epoch <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
-<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> images, labels <span class="kw">in</span> train_loader:</span>
-<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> F.cross_entropy(net(images), labels)   <span class="co"># forward pass and loss</span></span>
-<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        optimizer.zero_grad()                         <span class="co"># reset the gradients</span></span>
-<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>        loss.backward()                               <span class="co"># backpropagation</span></span>
-<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>        optimizer.step()                              <span class="co"># gradient-descent update</span></span>
-<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;epoch </span><span class="sc">{</span>epoch <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">: test accuracy </span><span class="sc">{</span>accuracy(net, test_loader)<span class="sc">:.1%}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="b76af3e4" class="cell" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> accuracy(model_fn, loader):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Fraction of correctly classified examples.&quot;&quot;&quot;</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    correct <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():                          <span class="co"># no gradients needed for evaluation</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> images, labels <span class="kw">in</span> loader:</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>            correct <span class="op">+=</span> (model_fn(images).argmax(dim<span class="op">=</span><span class="dv">1</span>) <span class="op">==</span> labels).<span class="bu">sum</span>().item()</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> correct <span class="op">/</span> <span class="bu">len</span>(loader.dataset)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.SGD(parameters, lr<span class="op">=</span><span class="fl">0.1</span>)</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> epoch <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> images, labels <span class="kw">in</span> train_loader:</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> F.cross_entropy(net(images), labels)   <span class="co"># forward pass and loss</span></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        optimizer.zero_grad()                         <span class="co"># reset the gradients</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        loss.backward()                               <span class="co"># backpropagation</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>        optimizer.step()                              <span class="co"># gradient-descent update</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;epoch </span><span class="sc">{</span>epoch <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">: test accuracy </span><span class="sc">{</span>accuracy(net, test_loader)<span class="sc">:.1%}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>epoch 1: test accuracy 93.2%
 epoch 2: test accuracy 94.8%
@@ -3022,25 +2657,25 @@ epoch 3: test accuracy 95.9%</code></pre>
 <section id="the-lectures-network-as-an-nn.module" class="level2" data-number="6">
 <h2 data-number="6" class="anchored" data-anchor-id="the-lectures-network-as-an-nn.module"><span class="header-section-number">6</span> The lecture’s network as an <code>nn.Module</code></h2>
 <p>In practice we define a model as a class that inherits from <code>nn.Module</code>: the layers are created in <code>__init__</code>, and the computation is written in <code>forward</code>. PyTorch then finds all parameters automatically. This is the lecture’s network <span class="math inline">\(784 \to 512 \to 512 \to 10\)</span>:</p>
-<div id="ffb71815" class="cell" data-execution_count="11">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> NeuralNetwork(nn.Module):</span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>()</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.flatten <span class="op">=</span> nn.Flatten()                  <span class="co"># (batch, 1, 28, 28) -&gt; (batch, 784)</span></span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.linear_relu_stack <span class="op">=</span> nn.Sequential(</span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>            nn.Linear(<span class="dv">28</span> <span class="op">*</span> <span class="dv">28</span>, <span class="dv">512</span>), nn.ReLU(),</span>
-<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>            nn.Linear(<span class="dv">512</span>, <span class="dv">512</span>), nn.ReLU(),</span>
-<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>            nn.Linear(<span class="dv">512</span>, <span class="dv">10</span>),                      <span class="co"># 10 logits, one per digit</span></span>
-<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> forward(<span class="va">self</span>, x):</span>
-<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> <span class="va">self</span>.flatten(x)</span>
-<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.linear_relu_stack(x)</span>
-<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">0</span>)</span>
-<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> NeuralNetwork().to(device)</span>
-<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(model)</span>
-<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;number of parameters: </span><span class="sc">{</span><span class="bu">sum</span>(p.numel() <span class="cf">for</span> p <span class="kw">in</span> model.parameters())<span class="sc">:,}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="1b212e7e" class="cell" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> NeuralNetwork(nn.Module):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>()</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.flatten <span class="op">=</span> nn.Flatten()                  <span class="co"># (batch, 1, 28, 28) -&gt; (batch, 784)</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.linear_relu_stack <span class="op">=</span> nn.Sequential(</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>            nn.Linear(<span class="dv">28</span> <span class="op">*</span> <span class="dv">28</span>, <span class="dv">512</span>), nn.ReLU(),</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>            nn.Linear(<span class="dv">512</span>, <span class="dv">512</span>), nn.ReLU(),</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>            nn.Linear(<span class="dv">512</span>, <span class="dv">10</span>),                      <span class="co"># 10 logits, one per digit</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> forward(<span class="va">self</span>, x):</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> <span class="va">self</span>.flatten(x)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.linear_relu_stack(x)</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">0</span>)</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> NeuralNetwork().to(device)</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(model)</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;number of parameters: </span><span class="sc">{</span><span class="bu">sum</span>(p.numel() <span class="cf">for</span> p <span class="kw">in</span> model.parameters())<span class="sc">:,}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>NeuralNetwork(
   (flatten): Flatten(start_dim=1, end_dim=-1)
@@ -3059,34 +2694,34 @@ number of parameters: 669,706</code></pre>
 <section id="training-and-test-loops" class="level3" data-number="6.1">
 <h3 data-number="6.1" class="anchored" data-anchor-id="training-and-test-loops"><span class="header-section-number">6.1</span> Training and test loops</h3>
 <p>We put one epoch of training and the evaluation on the test set into two functions, as in the lecture. The batches are moved to the same device as the model, which matters when a GPU is available.</p>
-<div id="b233d9b0" class="cell" data-execution_count="12">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train_loop(loader, model, loss_fn, optimizer):</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    model.train()</span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> X, y <span class="kw">in</span> loader:</span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>        X, y <span class="op">=</span> X.to(device), y.to(device)</span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> loss_fn(model(X), y)          <span class="co"># forward pass and loss</span></span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>        optimizer.zero_grad()</span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        loss.backward()                      <span class="co"># backpropagation</span></span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>        optimizer.step()                     <span class="co"># gradient-descent update</span></span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_loop(loader, model, loss_fn):</span>
-<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    model.<span class="bu">eval</span>()</span>
-<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    correct, total_loss <span class="op">=</span> <span class="dv">0</span>, <span class="fl">0.0</span></span>
-<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():                    <span class="co"># no gradients needed for evaluation</span></span>
-<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> X, y <span class="kw">in</span> loader:</span>
-<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>            X, y <span class="op">=</span> X.to(device), y.to(device)</span>
-<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>            logits <span class="op">=</span> model(X)</span>
-<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>            total_loss <span class="op">+=</span> loss_fn(logits, y).item() <span class="op">*</span> <span class="bu">len</span>(y)</span>
-<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>            correct <span class="op">+=</span> (logits.argmax(dim<span class="op">=</span><span class="dv">1</span>) <span class="op">==</span> y).<span class="bu">sum</span>().item()</span>
-<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(loader.dataset)</span>
-<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> total_loss <span class="op">/</span> n, correct <span class="op">/</span> n       <span class="co"># average loss, accuracy</span></span>
-<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>loss_fn <span class="op">=</span> nn.CrossEntropyLoss()              <span class="co"># softmax + cross-entropy, from logits</span></span>
-<span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.SGD(model.parameters(), lr<span class="op">=</span><span class="fl">0.1</span>)</span>
-<span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> epoch <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
-<span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a>    train_loop(train_loader, model, loss_fn, optimizer)</span>
-<span id="cb24-26"><a href="#cb24-26" aria-hidden="true" tabindex="-1"></a>    test_loss, test_acc <span class="op">=</span> test_loop(test_loader, model, loss_fn)</span>
-<span id="cb24-27"><a href="#cb24-27" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;epoch </span><span class="sc">{</span>epoch <span class="op">+</span> <span class="dv">1</span><span class="sc">:2d}</span><span class="ss">: test loss </span><span class="sc">{</span>test_loss<span class="sc">:.3f}</span><span class="ss">, accuracy </span><span class="sc">{</span>test_acc<span class="sc">:.1%}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="689cd9cc" class="cell" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train_loop(loader, model, loss_fn, optimizer):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    model.train()</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> X, y <span class="kw">in</span> loader:</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        X, y <span class="op">=</span> X.to(device), y.to(device)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> loss_fn(model(X), y)          <span class="co"># forward pass and loss</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        optimizer.zero_grad()</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        loss.backward()                      <span class="co"># backpropagation</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        optimizer.step()                     <span class="co"># gradient-descent update</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_loop(loader, model, loss_fn):</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    model.<span class="bu">eval</span>()</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    correct, total_loss <span class="op">=</span> <span class="dv">0</span>, <span class="fl">0.0</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():                    <span class="co"># no gradients needed for evaluation</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> X, y <span class="kw">in</span> loader:</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>            X, y <span class="op">=</span> X.to(device), y.to(device)</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>            logits <span class="op">=</span> model(X)</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>            total_loss <span class="op">+=</span> loss_fn(logits, y).item() <span class="op">*</span> <span class="bu">len</span>(y)</span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>            correct <span class="op">+=</span> (logits.argmax(dim<span class="op">=</span><span class="dv">1</span>) <span class="op">==</span> y).<span class="bu">sum</span>().item()</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(loader.dataset)</span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> total_loss <span class="op">/</span> n, correct <span class="op">/</span> n       <span class="co"># average loss, accuracy</span></span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>loss_fn <span class="op">=</span> nn.CrossEntropyLoss()              <span class="co"># softmax + cross-entropy, from logits</span></span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.SGD(model.parameters(), lr<span class="op">=</span><span class="fl">0.1</span>)</span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> epoch <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>    train_loop(train_loader, model, loss_fn, optimizer)</span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a>    test_loss, test_acc <span class="op">=</span> test_loop(test_loader, model, loss_fn)</span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;epoch </span><span class="sc">{</span>epoch <span class="op">+</span> <span class="dv">1</span><span class="sc">:2d}</span><span class="ss">: test loss </span><span class="sc">{</span>test_loss<span class="sc">:.3f}</span><span class="ss">, accuracy </span><span class="sc">{</span>test_acc<span class="sc">:.1%}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>epoch  1: test loss 0.214, accuracy 93.5%
 epoch  2: test loss 0.132, accuracy 96.2%
@@ -3106,20 +2741,20 @@ epoch 10: test loss 0.061, accuracy 98.0%</code></pre>
 <section id="mistakes" class="level3" data-number="6.2">
 <h3 data-number="6.2" class="anchored" data-anchor-id="mistakes"><span class="header-section-number">6.2</span> Mistakes</h3>
 <p>Which test images does the network get wrong? We predict the whole test set and show some of the misclassified digits:</p>
-<div id="9ac28c85" class="cell" data-execution_count="13">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>model.<span class="bu">eval</span>()</span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> torch.no_grad():</span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    preds <span class="op">=</span> torch.cat([model(X.to(device)).argmax(dim<span class="op">=</span><span class="dv">1</span>).cpu() <span class="cf">for</span> X, _ <span class="kw">in</span> test_loader])</span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>targets <span class="op">=</span> test_data.targets</span>
-<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>wrong <span class="op">=</span> torch.nonzero(preds <span class="op">!=</span> targets).flatten()</span>
-<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span><span class="bu">len</span>(wrong)<span class="sc">}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(targets)<span class="sc">}</span><span class="ss"> test images are misclassified&quot;</span>)</span>
-<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">10</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">3.2</span>))</span>
-<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> a, i <span class="kw">in</span> <span class="bu">zip</span>(ax.flat, wrong[:<span class="dv">20</span>]):</span>
-<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    a.imshow(test_data[i][<span class="dv">0</span>][<span class="dv">0</span>], cmap<span class="op">=</span><span class="st">&#39;gray_r&#39;</span>)</span>
-<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    a.set_title(<span class="ss">f&#39;true </span><span class="sc">{</span>targets[i]<span class="sc">.</span>item()<span class="sc">}</span><span class="ch">\n</span><span class="ss">pred </span><span class="sc">{</span>preds[i]<span class="sc">.</span>item()<span class="sc">}</span><span class="ss">&#39;</span>, fontsize<span class="op">=</span><span class="dv">8</span>)</span>
-<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    a.axis(<span class="st">&#39;off&#39;</span>)</span>
-<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="1bda4dd6" class="cell" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>model.<span class="bu">eval</span>()</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> torch.no_grad():</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    preds <span class="op">=</span> torch.cat([model(X.to(device)).argmax(dim<span class="op">=</span><span class="dv">1</span>).cpu() <span class="cf">for</span> X, _ <span class="kw">in</span> test_loader])</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>targets <span class="op">=</span> test_data.targets</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>wrong <span class="op">=</span> torch.nonzero(preds <span class="op">!=</span> targets).flatten()</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span><span class="bu">len</span>(wrong)<span class="sc">}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(targets)<span class="sc">}</span><span class="ss"> test images are misclassified&quot;</span>)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">10</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">3.2</span>))</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> a, i <span class="kw">in</span> <span class="bu">zip</span>(ax.flat, wrong[:<span class="dv">20</span>]):</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    a.imshow(test_data[i][<span class="dv">0</span>][<span class="dv">0</span>], cmap<span class="op">=</span><span class="st">&#39;gray_r&#39;</span>)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    a.set_title(<span class="ss">f&#39;true </span><span class="sc">{</span>targets[i]<span class="sc">.</span>item()<span class="sc">}</span><span class="ch">\n</span><span class="ss">pred </span><span class="sc">{</span>preds[i]<span class="sc">.</span>item()<span class="sc">}</span><span class="ss">&#39;</span>, fontsize<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    a.axis(<span class="st">&#39;off&#39;</span>)</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>198 of 10000 test images are misclassified</code></pre>
 </div>

@@ -2367,7 +2367,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Introduction to Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2428,7 +2428,7 @@ window.Quarto = {
 <li><strong>scikit-learn</strong>, to load the data and as a reference solution;</li>
 <li>the standard modules <strong>time</strong> and <strong>timeit</strong>, to measure running times.</li>
 </ul>
-<div id="cce0f1ca" class="cell" data-execution_count="1">
+<div id="229d89e4" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> timeit</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
@@ -2440,7 +2440,7 @@ window.Quarto = {
 <section id="problem-statement" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="problem-statement"><span class="header-section-number">3</span> Problem statement</h2>
 <p>As in the lecture, we use the diabetes data set, now with <strong>four</strong> features per patient: age, sex, body mass index (BMI) and average blood pressure (BP). The target <span class="math inline">\(y\)</span> is again the disease progression after one year. The feature <code>sex</code> is coded as <code>1</code> or <code>2</code>.</p>
-<div id="d390cb4d" class="cell" data-execution_count="2">
+<div id="c312c1fb" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>diabetes <span class="op">=</span> load_diabetes(scaled<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>X_train <span class="op">=</span> diabetes.data[:, :<span class="dv">4</span>]             <span class="co"># the first four columns: age, sex, bmi, bp</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>y_train <span class="op">=</span> diabetes.target</span>
@@ -2474,7 +2474,7 @@ x_1^{(m)} &amp; x_2^{(m)} &amp; \cdots &amp; x_n^{(m)}
 <li><span class="math inline">\(x_j^{(i)}\)</span> is the value of feature <span class="math inline">\(j\)</span> in example <span class="math inline">\(i\)</span>: superscript = row (example), subscript = column (feature).</li>
 </ul>
 <p>Since Python counts from <span class="math inline">\(0\)</span>, <span class="math inline">\(x_j^{(i)}\)</span> is <code>X_train[i-1, j-1]</code>, the row <span class="math inline">\(\mathbf x^{(i)}\)</span> is <code>X_train[i-1]</code> and the column of feature <span class="math inline">\(j\)</span> is <code>X_train[:, j-1]</code>.</p>
-<div id="6c0479a1" class="cell" data-execution_count="3">
+<div id="89be1f1b" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>m, n <span class="op">=</span> X_train.shape</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;m = </span><span class="sc">{</span>m<span class="sc">}</span><span class="ss"> examples, n = </span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> features&quot;</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x^(2)   = </span><span class="sc">{</span>X_train[<span class="dv">1</span>]<span class="sc">}</span><span class="ss">&quot;</span>)      <span class="co"># all features of patient 2</span></span>
@@ -2498,7 +2498,7 @@ x_3^(2) = 21.6</code></pre>
 </div>
 <div id="callout-1" class="callout-1-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<div id="2241b979" class="cell" data-execution_count="4">
+<div id="56ef8835" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(X_train[<span class="dv">2</span>, <span class="dv">3</span>], X_train[<span class="dv">0</span>, <span class="dv">2</span>], X_train[<span class="dv">3</span>, <span class="dv">1</span>])   <span class="co"># 93, 32.1, 1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>93.0 32.1 1.0</code></pre>
@@ -2515,14 +2515,14 @@ x_3^(2) = 21.6</code></pre>
 f_{\mathbf w,b}(\mathbf x) = w_1x_1 + w_2x_2 + \dots + w_nx_n + b = \sum_{j=1}^{n} w_jx_j + b = \mathbf w\cdot\mathbf x + b ,
 \]</span> with one weight <span class="math inline">\(w_j\)</span> per feature, collected in the vector <span class="math inline">\(\mathbf w = (w_1, \dots, w_n)\)</span>, and a single bias <span class="math inline">\(b\)</span>. In NumPy, <span class="math inline">\(\mathbf w\)</span> is a 1D array of length <span class="math inline">\(n\)</span>, and <span class="math inline">\(w_1\)</span> is <code>w[0]</code>.</p>
 <p>To try out the prediction, we use parameters that are close to the best ones (we compute those at the end of this lab).</p>
-<div id="4a25bee6" class="cell" data-execution_count="5">
+<div id="93d5855a" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> np.array([<span class="fl">0.1</span>, <span class="op">-</span><span class="fl">10.0</span>, <span class="fl">8.5</span>, <span class="fl">1.4</span>])</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> <span class="op">-</span><span class="fl">200.0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <section id="one-example-with-a-loop" class="level3" data-number="4.1">
 <h3 data-number="4.1" class="anchored" data-anchor-id="one-example-with-a-loop"><span class="header-section-number">4.1</span> One example, with a loop</h3>
 <p>The first version follows the sum <span class="math inline">\(\sum_j w_jx_j + b\)</span> term by term.</p>
-<div id="031e08b2" class="cell" data-execution_count="6">
+<div id="16f15a84" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict_loop(x, w, b):</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Prediction w . x + b for ONE example x (1D array of n features), with a loop.&quot;&quot;&quot;</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> <span class="fl">0.0</span></span>
@@ -2539,7 +2539,7 @@ f_{\mathbf w,b}(\mathbf x) = w_1x_1 + w_2x_2 + \dots + w_nx_n + b = \sum_{j=1}^{
 <section id="one-example-vectorised" class="level3" data-number="4.2">
 <h3 data-number="4.2" class="anchored" data-anchor-id="one-example-vectorised"><span class="header-section-number">4.2</span> One example, vectorised</h3>
 <p>The sum <span class="math inline">\(\sum_j w_jx_j\)</span> is the <strong>dot product</strong> <span class="math inline">\(\mathbf w\cdot\mathbf x\)</span>, which NumPy computes with <code>np.dot(x, w)</code> or, equivalently, <code>x @ w</code>.</p>
-<div id="14bdbc7d" class="cell" data-execution_count="7">
+<div id="fca04b5f" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(x, w, b):</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Vectorised prediction w . x + b.&quot;&quot;&quot;</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.dot(x, w) <span class="op">+</span> b</span>
@@ -2559,7 +2559,7 @@ f_{\mathbf w,b}(\mathbf x) = w_1x_1 + w_2x_2 + \dots + w_nx_n + b = \sum_{j=1}^{
 \qquad
 \hat{\mathbf y} = \mathbf X\mathbf w + b ,
 \]</span> where <span class="math inline">\(b\)</span> is added to every entry. So all <span class="math inline">\(m\)</span> predictions take one line of code.</p>
-<div id="8caf8c31" class="cell" data-execution_count="8">
+<div id="54ef4eff" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>y_hat <span class="op">=</span> predict(X_train, w, b)     <span class="co"># shape (m,)</span></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;y_hat.shape = </span><span class="sc">{</span>y_hat<span class="sc">.</span>shape<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;first predictions: </span><span class="sc">{</span>y_hat[:<span class="dv">4</span>]<span class="sc">.</span><span class="bu">round</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2581,7 +2581,7 @@ first targets:     [151.  75. 141. 206.]</code></pre>
 </div>
 <div class="callout-body-container callout-body">
 <p>If <code>w</code> is stored as a column, with shape <code>(n, 1)</code> instead of <code>(n,)</code>, then <code>X @ w</code> has shape <code>(m, 1)</code>. Subtracting <code>y</code> of shape <code>(m,)</code> then silently produces an <code>(m, m)</code> matrix through NumPy broadcasting, and every result computed from it is wrong. Check shapes when results look strange:</p>
-<div id="e3b2bfdc" class="cell" data-execution_count="9">
+<div id="0267bb62" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>w_column <span class="op">=</span> w.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>)                     <span class="co"># shape (4, 1)</span></span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>((X_train <span class="op">@</span> w <span class="op">-</span> y_train).shape)            <span class="co"># (442,)     correct</span></span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>((X_train <span class="op">@</span> w_column <span class="op">-</span> y_train).shape)     <span class="co"># (442, 442) wrong!</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2596,7 +2596,7 @@ first targets:     [151.  75. 141. 206.]</code></pre>
 <section id="how-much-faster-is-vectorised-code" class="level3" data-number="4.4">
 <h3 data-number="4.4" class="anchored" data-anchor-id="how-much-faster-is-vectorised-code"><span class="header-section-number">4.4</span> How much faster is vectorised code?</h3>
 <p>The lecture compared an explicit loop with <code>np.dot</code> for two vectors with one million entries. Run the cell a few times: the exact numbers depend on your computer.</p>
-<div id="de73b85f" class="cell" data-execution_count="10">
+<div id="4aa5593b" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> rng.random(<span class="dv">1_000_000</span>)</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>c <span class="op">=</span> rng.random(<span class="dv">1_000_000</span>)</span>
@@ -2614,7 +2614,7 @@ first targets:     [151.  75. 141. 206.]</code></pre>
 <span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;loop: </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> t_loop<span class="sc">:.1f}</span><span class="ss"> ms, vectorised: </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> t_vec<span class="sc">:.2f}</span><span class="ss"> ms, &quot;</span></span>
 <span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f&quot;speed-up: </span><span class="sc">{</span>t_loop <span class="op">/</span> t_vec<span class="sc">:.0f}</span><span class="ss">x, same result: </span><span class="sc">{</span>np<span class="sc">.</span>isclose(s, s_vec)<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>loop: 127.3 ms, vectorised: 1.29 ms, speed-up: 98x, same result: True</code></pre>
+<pre><code>loop: 134.7 ms, vectorised: 1.78 ms, speed-up: 76x, same result: True</code></pre>
 </div>
 </div>
 </section>
@@ -2624,7 +2624,7 @@ first targets:     [151.  75. 141. 206.]</code></pre>
 <p>The squared-error cost has the same form as in Lab 2, with <span class="math inline">\(\mathbf w\cdot\mathbf x^{(i)}\)</span> in place of <span class="math inline">\(wx^{(i)}\)</span>: <span class="math display">\[
 J(\mathbf w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)^2 .
 \]</span> With the error vector <span class="math inline">\(\mathbf e = \mathbf X\mathbf w + b - \mathbf y\)</span>, it is half the mean of the squared errors.</p>
-<div id="3eea3357" class="cell" data-execution_count="11">
+<div id="fb90fec8" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_cost(X, y, w, b):</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Squared-error cost J(w,b) for linear regression with n features.</span></span>
@@ -2657,7 +2657,7 @@ J(\mathbf w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)})
 <section id="version-1-two-nested-loops" class="level3" data-number="6.1">
 <h3 data-number="6.1" class="anchored" data-anchor-id="version-1-two-nested-loops"><span class="header-section-number">6.1</span> Version 1: two nested loops</h3>
 <p>An outer loop over the examples computes the error <span class="math inline">\(e^{(i)}\)</span> of example <span class="math inline">\(i\)</span>; an inner loop over the features adds <span class="math inline">\(e^{(i)}x_j^{(i)}\)</span> to the <span class="math inline">\(j\)</span>-th partial derivative.</p>
-<div id="12953056" class="cell" data-execution_count="12">
+<div id="20ccfb52" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_gradient_two_loops(X, y, w, b):</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient of J(w,b) with loops over examples and features.&quot;&quot;&quot;</span></span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    m, n <span class="op">=</span> X.shape</span>
@@ -2674,7 +2674,7 @@ J(\mathbf w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)})
 <section id="version-2-one-loop" class="level3" data-number="6.2">
 <h3 data-number="6.2" class="anchored" data-anchor-id="version-2-one-loop"><span class="header-section-number">6.2</span> Version 2: one loop</h3>
 <p>The index <code>j</code> appears in the same position on both sides of <code>dJ_dw[j] = dJ_dw[j] + err * X[i, j]</code>. This is the sign that the inner loop can be replaced by one vector operation: the whole loop over <code>j</code> is equivalent to <code>dJ_dw = dJ_dw + err * X[i]</code>.</p>
-<div id="b2102f01" class="cell" data-execution_count="13">
+<div id="337d2973" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_gradient_one_loop(X, y, w, b):</span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient of J(w,b) with a loop over the examples only.&quot;&quot;&quot;</span></span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    m, n <span class="op">=</span> X.shape</span>
@@ -2696,7 +2696,7 @@ J(\mathbf w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)})
 \qquad
 \mathbf e = \mathbf X\mathbf w + b - \mathbf y .
 \]</span></p>
-<div id="bb9b1df3" class="cell" data-execution_count="14">
+<div id="d2ddef6a" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_gradient(X, y, w, b):</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Vectorised gradient of the squared-error cost J(w,b).</span></span>
@@ -2717,7 +2717,7 @@ J(\mathbf w,b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)})
 <p>As in Lab 2, we compare with central finite differences, now changing one weight <span class="math inline">\(w_j\)</span> at a time: <span class="math display">\[
 \frac{\partial J}{\partial w_j} \approx \frac{J(\mathbf w + \varepsilon\,\mathbf e_j, b) - J(\mathbf w - \varepsilon\,\mathbf e_j, b)}{2\varepsilon},
 \]</span> where <span class="math inline">\(\mathbf e_j\)</span> is the <span class="math inline">\(j\)</span>-th unit vector (a <span class="math inline">\(1\)</span> in position <span class="math inline">\(j\)</span>, zeros elsewhere).</p>
-<div id="481e6766" class="cell" data-execution_count="15">
+<div id="72e5679e" class="cell" data-execution_count="15">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> numerical_gradient(X, y, w, b, eps<span class="op">=</span><span class="fl">1e-6</span>):</span>
 <span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Central-difference approximation of the gradient of compute_cost.&quot;&quot;&quot;</span></span>
 <span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    dJ_dw <span class="op">=</span> np.zeros_like(w)</span>
@@ -2741,15 +2741,15 @@ compute_gradient           : dJ/dw = [-263.23871   -7.78536 -139.7396  -506.3972
 </div>
 </div>
 <p>All three implementations agree with the finite differences. Now compare their speed:</p>
-<div id="ac30b354" class="cell" data-execution_count="16">
+<div id="9621cbe7" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>n_calls <span class="op">=</span> <span class="dv">100</span></span>
 <span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grad <span class="kw">in</span> [compute_gradient_two_loops, compute_gradient_one_loop, compute_gradient]:</span>
 <span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> timeit.timeit(<span class="kw">lambda</span>: grad(X_train, y_train, w, b), number<span class="op">=</span>n_calls) <span class="op">/</span> n_calls</span>
 <span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>grad<span class="sc">.</span><span class="va">__name__</span><span class="sc">:27s}</span><span class="ss">: </span><span class="sc">{</span><span class="fl">1e6</span> <span class="op">*</span> t<span class="sc">:8.1f}</span><span class="ss"> microseconds per call&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>compute_gradient_two_loops :    413.9 microseconds per call
-compute_gradient_one_loop  :    472.5 microseconds per call
-compute_gradient           :      5.1 microseconds per call</code></pre>
+<pre><code>compute_gradient_two_loops :    542.0 microseconds per call
+compute_gradient_one_loop  :    463.1 microseconds per call
+compute_gradient           :      5.4 microseconds per call</code></pre>
 </div>
 </div>
 <p>Versions 1 and 2 are similarly fast here, because the inner loop has only <span class="math inline">\(n = 4\)</span> steps. Removing the loop over the <span class="math inline">\(m = 442\)</span> examples makes the vectorised version about 100 times faster. From now on we use <code>compute_gradient</code>.</p>
@@ -2762,7 +2762,7 @@ compute_gradient           :      5.1 microseconds per call</code></pre>
 \qquad
 b \leftarrow b - \alpha\,\frac{\partial J}{\partial b}(\mathbf w, b).
 \]</span> With NumPy, <code>w = w - alpha * dJ_dw</code> updates all <span class="math inline">\(n\)</span> weights in one line. The function below is the one from the lecture; it starts from <span class="math inline">\(\mathbf w = \mathbf 0\)</span>, <span class="math inline">\(b = 0\)</span> and records the cost after every iteration.</p>
-<div id="b19d8416" class="cell" data-execution_count="17">
+<div id="aac89aee" class="cell" data-execution_count="17">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gradient_descent(X, y, alpha<span class="op">=</span><span class="fl">0.1</span>, n_iters<span class="op">=</span><span class="dv">1000</span>):</span>
 <span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Batch gradient descent for f(x) = w . x + b, starting from w = 0, b = 0.</span></span>
@@ -2792,7 +2792,7 @@ b \leftarrow b - \alpha\,\frac{\partial J}{\partial b}(\mathbf w, b).
 <section id="a-reference-solution" class="level3" data-number="7.1">
 <h3 data-number="7.1" class="anchored" data-anchor-id="a-reference-solution"><span class="header-section-number">7.1</span> A reference solution</h3>
 <p>To judge the result of gradient descent, we compute the exact minimiser of <span class="math inline">\(J\)</span> with scikit-learn (Lab 5 explains how it is found).</p>
-<div id="47c7686f" class="cell" data-execution_count="18">
+<div id="e3a258cd" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> LinearRegression()</span>
 <span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>model.fit(X_train, y_train)</span>
 <span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>w_ref, b_ref <span class="op">=</span> model.coef_, model.intercept_</span>
@@ -2807,7 +2807,7 @@ b \leftarrow b - \alpha\,\frac{\partial J}{\partial b}(\mathbf w, b).
 <section id="running-gradient-descent-on-the-raw-features" class="level3" data-number="7.2">
 <h3 data-number="7.2" class="anchored" data-anchor-id="running-gradient-descent-on-the-raw-features"><span class="header-section-number">7.2</span> Running gradient descent on the raw features</h3>
 <p>The features have very different sizes: <code>sex</code> is 1 or 2, while BP is around 100. As we saw in Lab 2, large input values force a small learning rate. Here <span class="math inline">\(\alpha\)</span> must be below about <span class="math inline">\(1.6\times 10^{-4}\)</span>, otherwise gradient descent diverges (try <span class="math inline">\(\alpha = 2\times 10^{-4}\)</span>!). We use <span class="math inline">\(\alpha = 1.5\times 10^{-4}\)</span> and <span class="math inline">\(100\,000\)</span> iterations.</p>
-<div id="df8ca77d" class="cell" data-execution_count="19">
+<div id="7f0ca938" class="cell" data-execution_count="19">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>w_gd, b_gd, J_hist <span class="op">=</span> gradient_descent(X_train, y_train, alpha<span class="op">=</span><span class="fl">1.5e-4</span>, n_iters<span class="op">=</span><span class="dv">100_000</span>)</span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>plt.semilogy(J_hist <span class="op">-</span> J_min, <span class="st">&#39;k-&#39;</span>)</span>

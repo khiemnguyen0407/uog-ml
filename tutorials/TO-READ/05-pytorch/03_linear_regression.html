@@ -2378,7 +2378,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Advanced Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2508,12 +2508,12 @@ y = \sum_{j=1}^{n} w_j^{\text{ref}} x_j + b^{\text{ref}}.
 \mathbf{w}^{\text{ref}} = (-5, -4, \ldots, 4, 5), \qquad b^{\text{ref}} = \frac{5}{2},
 \]</span></p>
 <p>i.e. <span class="math inline">\(w_j^{\text{ref}} = j - 6\)</span> for <span class="math inline">\(j = 1, \ldots, 11\)</span>. The features are drawn uniformly from <span class="math inline">\([0, 1)\)</span>.</p>
-<div id="bfc9a4fd" class="cell" data-execution_count="1">
+<div id="e1eaba47" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="0e2038ca" class="cell" data-execution_count="2">
+<div id="7229e338" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># seed the global random number generator for reproducibility</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">42</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2540,7 +2540,7 @@ b_ref.shape  = torch.Size([1])</code></pre>
 f(\mathbf{X}; \mathbf{w}, b) = \mathbf{X} \mathbf{w} + b,
 \]</span></p>
 <p>where <span class="math inline">\(\mathbf{X}\mathbf{w}\)</span> is a matrix-vector product and the scalar <span class="math inline">\(b\)</span> is broadcast to every entry. This can be slightly confusing, because <code>w</code> is a one-dimensional tensor rather than a column vector. PyTorch handles it the way we would expect: it takes the dot product of every row of <span class="math inline">\(\mathbf{X}\)</span> with <span class="math inline">\(\mathbf{w}\)</span>, and the result is again a one-dimensional tensor. This is equivalent to multiplying <span class="math inline">\(\mathbf{X}\)</span> by <span class="math inline">\(\mathbf{w}\)</span> written as a column vector and then flattening the resulting column into a one-dimensional tensor.</p>
-<div id="a991266e" class="cell" data-execution_count="3">
+<div id="198d37ff" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A small illustration of the point above</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> torch.ones(size<span class="op">=</span>(<span class="dv">4</span>, <span class="dv">3</span>))</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> torch.ones(<span class="dv">3</span>)</span>
@@ -2564,7 +2564,7 @@ tensor([[3.],
 <p>Before running gradient descent, let us compute the loss function (forward pass) and its gradient (backward pass), namely <span class="math inline">\(\partial L / \partial w_j\)</span> and <span class="math inline">\(\partial L / \partial b\)</span>, for a single step.</p>
 <p>People sometimes use the term <em>forward pass</em> only for computing the model output from the input data. In this course, we include the evaluation of the loss in the forward pass, because the backward pass computes the derivatives of the <strong>loss</strong> with respect to the model parameters, not the derivatives of the model output. In any case, <code>backward()</code> is very flexible and can be called on any scalar you need.</p>
 <p>We do this somewhat tedious step to convince ourselves that the formula from the lectures is correct.</p>
-<div id="68301de2" class="cell" data-execution_count="4">
+<div id="44caa0ca" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Initialise all parameters with 1 so that the result is easy to check by hand.</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> torch.ones(n_features, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> torch.ones(<span class="dv">1</span>, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
@@ -2596,7 +2596,7 @@ b.grad = tensor([3.9409])</code></pre>
 \end{aligned}
 \]</span></p>
 <p>or, in matrix form, <span class="math inline">\(\partial L / \partial \mathbf{w} = \frac{1}{m} \mathbf{X}^{\top} (\hat{\mathbf{y}} - \mathbf{y})\)</span>. Let us verify that autograd agrees. We use <code>detach()</code> because this check should not become part of the computational graph.</p>
-<div id="c06cb767" class="cell" data-execution_count="5">
+<div id="a5aacf58" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>residual <span class="op">=</span> (y_pred <span class="op">-</span> y_data).detach()</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># the same as X_data.T @ residual / n_samples</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>dL_dw <span class="op">=</span> residual <span class="op">@</span> X_data <span class="op">/</span> n_samples</span>
@@ -2771,7 +2771,7 @@ Figure 4: The standard PyTorch training loop. The same five steps are used for 
 </figcaption>
 </figure>
 </div>
-<div id="229e35e3" class="cell" data-execution_count="9">
+<div id="e6fba713" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch.nn <span class="im">as</span> nn</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
@@ -2779,7 +2779,7 @@ Figure 4: The standard PyTorch training loop. The same five steps are used for 
 <h2 data-number="3.2" class="anchored" data-anchor-id="building-a-model-by-subclassing-nn.module"><span class="header-section-number">3.2</span> Building a model by subclassing <code>nn.Module</code></h2>
 <p><code>torch.nn.Module</code> is the base class for all models and layers in PyTorch. One of its most important behaviours is that it <strong>registers parameters</strong>. Learnable weights are stored as instances of <code>torch.nn.Parameter</code>, a subclass of <code>torch.Tensor</code> with <code>requires_grad=True</code>. When a <code>Parameter</code>, or a module that contains parameters such as <code>nn.Linear</code>, is assigned as an attribute of a <code>Module</code>, it is automatically added to that module’s list of parameters, which we can access with the method <code>parameters()</code>.</p>
 <p>A model has two parts: the constructor <code>__init__()</code>, which creates the layers and other components, and the method <code>forward()</code>, which describes the computation. We pass the number of features to the constructor, so that the same class can be reused later.</p>
-<div id="493b6d59" class="cell" data-execution_count="10">
+<div id="b80af5b0" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> LinearRegression(nn.Module):</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, n_features):</span>
@@ -2792,7 +2792,7 @@ Figure 4: The standard PyTorch training loop. The same five steps are used for 
 <span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> x.flatten()      <span class="co"># shape (m,), like y_data</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We create the model by calling the class, and we make predictions by calling the model object itself, as in <code>model(X)</code>. Internally, this calls <code>forward()</code>; always use <code>model(X)</code> rather than <code>model.forward(X)</code>, because the former also runs some bookkeeping that PyTorch needs. Printing the model shows its structure.</p>
-<div id="85f628ee" class="cell" data-execution_count="11">
+<div id="68f9c73a" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">42</span>)</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> LinearRegression(n_features)</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Model:</span><span class="ch">\n</span><span class="sc">{</span>model<span class="sc">}</span><span class="ch">\n</span><span class="ss">&quot;</span>)</span>
@@ -2820,12 +2820,12 @@ tensor([0.0564], requires_grad=True)</code></pre>
 </div>
 <p>Note the shape of the weight: <code>nn.Linear(in_features, out_features)</code> stores its weight as a matrix of shape <code>(out_features, in_features)</code>, here <span class="math inline">\((1, 11)\)</span>, and computes <span class="math inline">\(\mathbf{X}\mathbf{W}^{\top} + \mathbf{b}\)</span>. PyTorch has also initialised the weights and the bias with small random numbers.</p>
 <p>Because we used <code>nn.Linear</code>, our model automatically knows all its learnable parameters. The method <code>parameters()</code> returns them as a <em>generator</em>, an iterable object that produces its elements one at a time. To see the parameters, we iterate over it, for example in a list comprehension. The method <code>named_parameters()</code> also returns their names.</p>
-<div id="32ca42c3" class="cell" data-execution_count="12">
+<div id="4740b6f6" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;model.parameters() = </span><span class="sc">{</span>model<span class="sc">.</span>parameters()<span class="sc">}</span><span class="ch">\n</span><span class="ss">&quot;</span>)</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, p <span class="kw">in</span> model.named_parameters():</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: shape </span><span class="sc">{</span><span class="bu">tuple</span>(p.shape)<span class="sc">}</span><span class="ss">, requires_grad = </span><span class="sc">{</span>p<span class="sc">.</span>requires_grad<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>model.parameters() = &lt;generator object Module.parameters at 0x7ceadc3e4e50&gt;
+<pre><code>model.parameters() = &lt;generator object Module.parameters at 0x7e18a160d300&gt;
 
 fc.weight: shape (1, 11), requires_grad = True
 fc.bias: shape (1,), requires_grad = True</code></pre>
@@ -2840,7 +2840,7 @@ fc.bias: shape (1,), requires_grad = True</code></pre>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.Adam([var1, var2], lr<span class="op">=</span><span class="fl">0.0001</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>There is a lot more to say about <code>torch.optim</code>; interested readers can consult the <a href="https://pytorch.org/docs/stable/optim.html">documentation</a>.</p>
 <p>For our linear regression model, we use the <em>Adam</em> optimiser and the mean squared error loss <code>nn.MSELoss()</code>.</p>
-<div id="66e84c76" class="cell" data-execution_count="13">
+<div id="7f038886" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.Adam(model.parameters(), lr<span class="op">=</span><span class="fl">0.25</span>)</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>criterion <span class="op">=</span> nn.MSELoss()</span>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;optimizer = </span><span class="sc">{</span>optimizer<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2864,7 +2864,7 @@ criterion = MSELoss()</code></pre>
 </div>
 </div>
 <p>The loss object <code>criterion</code> is called like a function, <code>criterion(prediction, target)</code>. By convention, the prediction comes first and the target second. As mentioned earlier, <code>nn.MSELoss</code> computes the <em>mean</em> of the squared errors, without the factor <span class="math inline">\(\frac{1}{2}\)</span>:</p>
-<div id="84e3ca24" class="cell" data-execution_count="14">
+<div id="613a1a8e" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> torch.arange(<span class="fl">10.</span>)               <span class="co"># predictions (note the dot: floating-point values)</span></span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> torch.linspace(<span class="dv">0</span>, <span class="dv">5</span>, <span class="dv">10</span>)        <span class="co"># targets</span></span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>mse <span class="op">=</span> (a <span class="op">-</span> b).<span class="bu">pow</span>(<span class="dv">2</span>).<span class="bu">sum</span>() <span class="op">/</span> a.shape[<span class="dv">0</span>]</span>
@@ -2902,7 +2902,7 @@ mse == mse_nn: True</code></pre>
 <p><code>optimizer.zero_grad()</code> can be called at the beginning of each iteration (as here) or right after <code>optimizer.step()</code>. What matters is that the gradients are reset <em>between</em> two calls to <code>backward()</code>. Calling it first is a safe habit, because it also discards any gradients left over from computations done before the loop.</p>
 </div>
 </div>
-<div id="9d8af1fc" class="cell" data-execution_count="15">
+<div id="8b961390" class="cell" data-execution_count="15">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>epochs <span class="op">=</span> <span class="dv">1000</span></span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>loss_history <span class="op">=</span> []</span>
 <span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> epoch <span class="kw">in</span> <span class="bu">range</span>(epochs):</span>
@@ -2996,7 +2996,7 @@ Figure 6: Data generated from f(x) = exp(sin(x)).
 </div>
 </div>
 </div>
-<div id="4f3618fc" class="cell" data-execution_count="18">
+<div id="9e2d68b0" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>degree <span class="op">=</span> <span class="dv">10</span>                                                 <span class="co"># user-defined degree</span></span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="co"># polynomial features x, x^2, ..., x^10</span></span>
 <span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> torch.stack([x<span class="op">**</span>j <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, degree <span class="op">+</span> <span class="dv">1</span>)], dim<span class="op">=</span><span class="dv">1</span>)</span>
@@ -3018,7 +3018,7 @@ X_scaled.shape = torch.Size([200, 10])</code></pre>
 </div>
 </div>
 <p>Since polynomial regression <em>is</em> linear regression on polynomial features, we can simply reuse our <code>LinearRegression</code> class with <code>degree</code> input features. We train it with Adam on the scaled features.</p>
-<div id="54d8f73c" class="cell" data-execution_count="19">
+<div id="eb7c3408" class="cell" data-execution_count="19">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>torch.manual_seed(<span class="dv">42</span>)</span>
 <span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>poly_model <span class="op">=</span> LinearRegression(n_features<span class="op">=</span>degree)</span>
 <span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.Adam(poly_model.parameters(), lr<span class="op">=</span><span class="fl">0.01</span>)</span>
@@ -3096,7 +3096,7 @@ Figure 7: Polynomial regression of degree 10 trained with PyTorch (Adam on stan
 <h1 data-number="5"><span class="header-section-number">5</span> A custom nonlinear model</h1>
 <p>We often want a model that represents a specific mathematical function, rather than a standard layer. This example revisits one of the tasks in Exercise Assignment 1. Let us recall the task.</p>
 <p>You are given a dataset generated by the Python function below, and the hidden function that generated the data is revealed. Our task is to build a regression model that mimics the hidden function and is governed by a set of learnable parameters. We need to define an appropriate loss function and use a gradient-based method to find the learnable parameters. This time, we solve the task with PyTorch.</p>
-<div id="a382f8fe" class="cell" data-execution_count="21">
+<div id="43c9bd2e" class="cell" data-execution_count="21">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="co"># This is the function given in the exercise.</span></span>
 <span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>x_range <span class="op">=</span> <span class="dv">3</span></span>
 <span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -3137,7 +3137,7 @@ f(x; a, b, c, r) = a \exp\big(-b (x - r)^2\big) + c
 <p>then <code>self.a</code> would be an ordinary attribute of the object, not a learnable parameter of the model: the optimiser would never see it. By writing</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="va">self</span>.a <span class="op">=</span> nn.Parameter(torch.rand(()))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>we tell the model that <code>self.a</code> must be treated as a learnable parameter. To illustrate this point, the class below also defines an attribute <code>self.junk</code> without <code>nn.Parameter</code>, and we check which tensors appear in <code>parameters()</code>.</p>
-<div id="77cf48f0" class="cell" data-execution_count="22">
+<div id="76e273aa" class="cell" data-execution_count="22">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> CustomModel(nn.Module):</span>
 <span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
@@ -3166,7 +3166,7 @@ cmodel.junk = 0.3904   (exists, but is not a learnable parameter)</code></pre>
 </div>
 </div>
 <p>We use the mean squared error loss and train the model with Adam. A learning rate that is too large makes Adam oscillate around the minimum (try <code>lr=0.25</code>), so we use a moderate value.</p>
-<div id="bced042c" class="cell" data-execution_count="23">
+<div id="0421df3c" class="cell" data-execution_count="23">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>criterion <span class="op">=</span> nn.MSELoss()</span>
 <span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>optimizer <span class="op">=</span> torch.optim.Adam(cmodel.parameters(), lr<span class="op">=</span><span class="fl">0.1</span>)</span>
 <span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a></span>

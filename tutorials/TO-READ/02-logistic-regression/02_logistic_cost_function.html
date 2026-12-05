@@ -2366,7 +2366,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Introduction to Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2422,7 +2422,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="9af6eb06" class="cell" data-execution_count="1">
+<div id="57bc08d1" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LogisticRegression</span>
@@ -2437,7 +2437,7 @@ window.Quarto = {
 <section id="the-training-set" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="the-training-set"><span class="header-section-number">3</span> The training set</h2>
 <p>We use a small data set from the lecture: ten tumours with one feature <span class="math inline">\(x\)</span> and labels <span class="math inline">\(y \in \{0, 1\}\)</span>. Unlike the tumour data of Lab 7, the two classes overlap: no single point separates them.</p>
-<div id="c5977d02" class="cell" data-execution_count="2">
+<div id="ba4d1e35" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>x_train <span class="op">=</span> np.array([<span class="fl">0.5</span>, <span class="fl">1.0</span>, <span class="fl">1.5</span>, <span class="fl">2.0</span>, <span class="fl">2.5</span>, <span class="fl">3.0</span>, <span class="fl">3.5</span>, <span class="fl">4.0</span>, <span class="fl">4.5</span>, <span class="fl">5.0</span>])</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>y_train <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>])</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2463,7 +2463,7 @@ window.Quarto = {
 <section id="why-not-the-squared-error" class="level2" data-number="4">
 <h2 data-number="4" class="anchored" data-anchor-id="why-not-the-squared-error"><span class="header-section-number">4</span> Why not the squared error?</h2>
 <p>In Lecture 2 we used the average of the per-example <strong>losses</strong> <span class="math inline">\(L = \frac12\big(f_{w,b}(x^{(i)}) - y^{(i)}\big)^2\)</span>. For a linear model, this cost is a convex bowl. With the sigmoid inside <span class="math inline">\(f_{w,b}\)</span>, it is not. We evaluate it on a grid of <span class="math inline">\((w, b)\)</span> values:</p>
-<div id="1f4e5b28" class="cell" data-execution_count="3">
+<div id="88e04d35" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>W, B <span class="op">=</span> np.meshgrid(np.linspace(<span class="op">-</span><span class="dv">4</span>, <span class="dv">6</span>, <span class="dv">141</span>), np.linspace(<span class="op">-</span><span class="dv">20</span>, <span class="dv">10</span>, <span class="dv">141</span>))</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>Z <span class="op">=</span> W[..., <span class="va">None</span>] <span class="op">*</span> x_train <span class="op">+</span> B[..., <span class="va">None</span>]    <span class="co"># shape (141, 141, 10): z for every (w, b) and every example</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>J_sq <span class="op">=</span> np.mean(<span class="fl">0.5</span> <span class="op">*</span> (sigmoid(Z) <span class="op">-</span> y_train) <span class="op">**</span> <span class="dv">2</span>, axis<span class="op">=-</span><span class="dv">1</span>)</span>
@@ -2492,7 +2492,7 @@ window.Quarto = {
 <p>For one example with prediction <span class="math inline">\(f = f_{\mathbf w,b}(\mathbf x)\)</span> and label <span class="math inline">\(y\)</span>, the <strong>logistic loss</strong> is <span class="math display">\[
 L(f, y) = \begin{cases} -\log(f) &amp; \text{if } y = 1,\\ -\log(1 - f) &amp; \text{if } y = 0.\end{cases}
 \]</span></p>
-<div id="815e16cd" class="cell" data-execution_count="4">
+<div id="ba157a02" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> np.linspace(<span class="fl">0.005</span>, <span class="fl">0.995</span>, <span class="dv">300</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.8</span>), sharey<span class="op">=</span><span class="va">True</span>, constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].plot(f, <span class="op">-</span>np.log(f), <span class="st">&#39;b-&#39;</span>, lw<span class="op">=</span><span class="dv">2</span>)</span>
@@ -2518,7 +2518,7 @@ L(f, y) = -y\log(f) - (1 - y)\log(1 - f).
 \]</span> For <span class="math inline">\(y = 1\)</span> the second term vanishes and <span class="math inline">\(L = -\log(f)\)</span>; for <span class="math inline">\(y = 0\)</span> the first term vanishes and <span class="math inline">\(L = -\log(1 - f)\)</span>. The cost is the average loss over the training set: <span class="math display">\[
 J(\mathbf w, b) = -\frac{1}{m}\sum_{i=1}^{m}\Big[y^{(i)}\log f_{\mathbf w,b}(\mathbf x^{(i)}) + \big(1 - y^{(i)}\big)\log\big(1 - f_{\mathbf w,b}(\mathbf x^{(i)})\big)\Big].
 \]</span> Note the minus sign in front of the sum. Other names for this cost are <strong>log loss</strong> and <strong>binary cross-entropy</strong>.</p>
-<div id="d4b141b3" class="cell" data-execution_count="5">
+<div id="3277d562" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> logistic_loss(f, y):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Logistic loss of predictions f (probabilities) for labels y (0 or 1), element by element.&quot;&quot;&quot;</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">-</span>y <span class="op">*</span> np.log(f) <span class="op">-</span> (<span class="dv">1</span> <span class="op">-</span> y) <span class="op">*</span> np.log(<span class="dv">1</span> <span class="op">-</span> f)</span>
@@ -2543,7 +2543,7 @@ J(0, 0) = 0.6931, log(2) = 0.6931</code></pre>
 <section id="the-logistic-cost-is-convex" class="level3" data-number="5.2">
 <h3 data-number="5.2" class="anchored" data-anchor-id="the-logistic-cost-is-convex"><span class="header-section-number">5.2</span> The logistic cost is convex</h3>
 <p>We now plot the logistic cost on the same grid. (The function <code>loss_from_z</code> computes the same loss in a numerically safer way; it is explained at the end of this lab.)</p>
-<div id="626ea004" class="cell" data-execution_count="6">
+<div id="2c2ddaba" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> loss_from_z(z, y):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Logistic loss computed from z = w . x + b, without forming log(f) or log(1 - f).&quot;&quot;&quot;</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y <span class="op">*</span> np.logaddexp(<span class="dv">0</span>, <span class="op">-</span>z) <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> y) <span class="op">*</span> np.logaddexp(<span class="dv">0</span>, z)</span>
@@ -2593,7 +2593,7 @@ J(0, 0) = 0.6931, log(2) = 0.6931</code></pre>
 <p>The model states <span class="math inline">\(P(y = 1 \mid \mathbf x) = f\)</span> and <span class="math inline">\(P(y = 0 \mid \mathbf x) = 1 - f\)</span>, or in one formula <span class="math inline">\(P(y \mid \mathbf x) = f^{\,y}(1 - f)^{1 - y}\)</span>. If the training examples are independent, the probability that the model assigns to all observed labels, the <strong>likelihood</strong>, is the product <span class="math inline">\(\prod_{i=1}^{m} P\big(y^{(i)} \mid \mathbf x^{(i)}\big)\)</span>. Good parameters make it large. Taking <span class="math inline">\(-\frac1m\log\)</span> turns the product into a sum and maximising into minimising: <span class="math display">\[
 -\frac1m\log\prod_{i=1}^{m} P\big(y^{(i)} \mid \mathbf x^{(i)}\big) = -\frac1m\sum_{i=1}^{m}\Big[y^{(i)}\log f^{(i)} + \big(1 - y^{(i)}\big)\log\big(1 - f^{(i)}\big)\Big] = J(\mathbf w, b).
 \]</span> So minimising <span class="math inline">\(J\)</span> is <strong>maximum likelihood estimation</strong>, and each loss is <span class="math inline">\(-\log(\text{probability of the true label})\)</span>. A numerical check at the minimum:</p>
-<div id="df7c76f7" class="cell" data-execution_count="7">
+<div id="cca6cc89" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>f_best <span class="op">=</span> sigmoid(w_best <span class="op">*</span> x_train <span class="op">+</span> b_best)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>likelihood <span class="op">=</span> np.prod(f_best <span class="op">**</span> y_train <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> f_best) <span class="op">**</span> (<span class="dv">1</span> <span class="op">-</span> y_train))</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;likelihood = </span><span class="sc">{</span>likelihood<span class="sc">:.6f}</span><span class="ss">, exp(-m J) = </span><span class="sc">{</span>np<span class="sc">.</span>exp(<span class="op">-</span><span class="bu">len</span>(y_train) <span class="op">*</span> compute_cost(x_train, y_train, w_best, b_best))<span class="sc">:.6f}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2609,7 +2609,7 @@ J(0, 0) = 0.6931, log(2) = 0.6931</code></pre>
 <section id="computing-the-cost-safely" class="level2" data-number="6">
 <h2 data-number="6" class="anchored" data-anchor-id="computing-the-cost-safely"><span class="header-section-number">6</span> Computing the cost safely</h2>
 <p>In exact arithmetic <span class="math inline">\(0 &lt; f &lt; 1\)</span>. In floating point, however, <span class="math inline">\(g(z)\)</span> is rounded to exactly <span class="math inline">\(1.0\)</span> once <span class="math inline">\(z\)</span> exceeds about <span class="math inline">\(37\)</span>, and then <span class="math inline">\(\log(1 - f) = \log(0) = -\infty\)</span>:</p>
-<div id="dbc87692" class="cell" data-execution_count="8">
+<div id="5de2cc40" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>z_big <span class="op">=</span> np.array([<span class="fl">40.0</span>, <span class="fl">40.0</span>])</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>y_big <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">1</span>])</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;sigmoid(40.0) == 1.0: </span><span class="sc">{</span>sigmoid(<span class="fl">40.0</span>) <span class="op">==</span> <span class="fl">1.0</span><span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2619,9 +2619,9 @@ J(0, 0) = 0.6931, log(2) = 0.6931</code></pre>
 losses: [inf nan]</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/tmp/ipykernel_22404/2898237542.py:3: RuntimeWarning: divide by zero encountered in log
+<pre><code>/tmp/ipykernel_184453/2898237542.py:3: RuntimeWarning: divide by zero encountered in log
   return -y * np.log(f) - (1 - y) * np.log(1 - f)
-/tmp/ipykernel_22404/2898237542.py:3: RuntimeWarning: invalid value encountered in multiply
+/tmp/ipykernel_184453/2898237542.py:3: RuntimeWarning: invalid value encountered in multiply
   return -y * np.log(f) - (1 - y) * np.log(1 - f)</code></pre>
 </div>
 </div>
@@ -2629,7 +2629,7 @@ losses: [inf nan]</code></pre>
 <p>The cure is to compute the loss directly from <span class="math inline">\(z\)</span>. Since <span class="math inline">\(-\log g(z) = \log(1 + e^{-z})\)</span> and <span class="math inline">\(-\log\big(1 - g(z)\big) = \log(1 + e^{z})\)</span>, <span class="math display">\[
 L = y\log\big(1 + e^{-z}\big) + (1 - y)\log\big(1 + e^{z}\big),
 \]</span> and <code>np.logaddexp(0, t)</code> computes <span class="math inline">\(\log(e^0 + e^{t}) = \log(1 + e^{t})\)</span> without overflow. This is the function <code>loss_from_z</code> used above for the cost surface.</p>
-<div id="372ce086" class="cell" data-execution_count="9">
+<div id="45bb69be" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>L_big <span class="op">=</span> loss_from_z(z_big, y_big)</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;stable losses: </span><span class="sc">{</span>L_big[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss"> and </span><span class="sc">{</span>L_big[<span class="dv">1</span>]<span class="sc">:.1e}</span><span class="ss">&quot;</span>)</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;same cost as before at (w, b) = (1, -3): &quot;</span></span>

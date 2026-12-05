@@ -2371,7 +2371,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Advanced Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2456,7 +2456,7 @@ L(\boldsymbol{\theta}) = \ell\big(\mathbf{M}(\mathbf{x}; \boldsymbol{\theta}), \
 \]</span></p>
 <p>The first factor is usually easy to compute. The second factor is where things become complicated, because a deep neural network is a long composition of functions. Expanding it with the chain rule produces products of local derivatives of every weight multiplication, every activation function and every other operation in the model, and the number of possible paths through the computation grows very quickly with the depth of the network.</p>
 <p>This is where autograd comes in. During the forward pass, it records every operation in a <strong>computational graph</strong>: every tensor computed in your model remembers its input tensors and the function used to create it. Every PyTorch operation also knows how to compute its own local derivative. During the backward pass, autograd walks through the graph from the loss back to the parameters and multiplies the local derivatives together, reusing intermediate results instead of enumerating paths. This procedure, called <em>reverse-mode automatic differentiation</em>, gives the derivatives with respect to <em>all</em> parameters at a cost comparable to a single forward pass.</p>
-<div id="787b5946" class="cell" data-execution_count="1">
+<div id="ae38120e" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># SymPy is only used to obtain reference results. If it is missing, install it with</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># pip install sympy</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sympy <span class="im">as</span> sp</span>
@@ -2492,7 +2492,7 @@ Figure 1: The function y = sin(x) on the tensor x.
 </div>
 </div>
 <p>Why <code>detach()</code>? Matplotlib converts its input to NumPy arrays, but a tensor that requires gradients cannot be converted directly, because NumPy knows nothing about the computational graph. <code>detach()</code> returns a tensor with the same values that is cut off from the graph (we discuss it in detail at the end of the notebook). Without it, we get the following error:</p>
-<div id="8632cb32" class="cell" data-execution_count="3">
+<div id="7d5545d2" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    x.numpy()       <span class="co"># this is what plt.plot(x, y) tries to do internally</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">RuntimeError</span> <span class="im">as</span> err:</span>
@@ -2502,7 +2502,7 @@ Figure 1: The function y = sin(x) on the tensor x.
 </div>
 </div>
 <p>Let us have a closer look at the tensor <code>y</code>. When we print it, we see an indicator that it is tracking its computation history:</p>
-<div id="bf987cd2" class="cell" data-execution_count="4">
+<div id="294ddb21" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(y)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>tensor([ 0.0000e+00,  1.2788e-01,  2.5365e-01,  3.7527e-01,  4.9072e-01,
@@ -2519,7 +2519,7 @@ Figure 1: The function y = sin(x) on the tensor x.
 </div>
 </div>
 <p>The attribute <code>grad_fn=&lt;SinBackward0&gt;</code> tells us that, during the backward pass, autograd will have to differentiate the sine function to propagate gradients back to the inputs of this tensor. To understand this better, let us perform a few more computations.</p>
-<div id="cfcfd75e" class="cell" data-execution_count="5">
+<div id="0fb594d6" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> y</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(f)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> f <span class="op">+</span> <span class="dv">1</span></span>
@@ -2546,7 +2546,7 @@ tensor([ 1.0000,  1.2558,  1.5073,  1.7505,  1.9814,  2.1962,  2.3914,  2.5637,
 </div>
 </div>
 <p>Finally, we compute a single-element output by summing the entries of <code>g</code>. When you call <code>.backward()</code> on a tensor without arguments, the tensor must contain a single element, which is exactly the situation of a loss function.</p>
-<div id="43a8251a" class="cell" data-execution_count="6">
+<div id="b8b0bfe2" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>out <span class="op">=</span> g.<span class="bu">sum</span>()</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(out)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -2565,7 +2565,7 @@ Figure 2: Computational graph of out = sum(2 sin(x) + 1). The forward pass (top
 </figure>
 </div>
 <p>Each <code>grad_fn</code> lets you walk the computation all the way back to its inputs through its <code>next_functions</code> property. <code>next_functions</code> is a tuple of pairs, so we index into it with <code>[0][0]</code> to move one step back.</p>
-<div id="4eda2428" class="cell" data-execution_count="7">
+<div id="336b6011" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;g.grad_fn: </span><span class="sc">{</span>g<span class="sc">.</span>grad_fn<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;g.grad_fn.next_functions: </span><span class="sc">{</span>g<span class="sc">.</span>grad_fn<span class="sc">.</span>next_functions<span class="sc">}</span><span class="ch">\n</span><span class="ss">&quot;</span>)</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2582,16 +2582,16 @@ Figure 2: Computational graph of out = sum(2 sin(x) + 1). The forward pass (top
 <span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;y.grad_fn: </span><span class="sc">{</span>y<span class="sc">.</span>grad_fn<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x.grad_fn: </span><span class="sc">{</span>x<span class="sc">.</span>grad_fn<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>g.grad_fn: &lt;AddBackward0 object at 0x754dff8df640&gt;
-g.grad_fn.next_functions: ((&lt;MulBackward0 object at 0x754dc5f82d70&gt;, 0), (None, 0))
+<pre><code>g.grad_fn: &lt;AddBackward0 object at 0x799a2b7cb340&gt;
+g.grad_fn.next_functions: ((&lt;MulBackward0 object at 0x799b24291db0&gt;, 0), (None, 0))
 
-&lt;AddBackward0 object at 0x754dff8df640&gt;
-&lt;MulBackward0 object at 0x754dc5f82d70&gt;
-&lt;SinBackward0 object at 0x754aee9e4910&gt;
-((&lt;AccumulateGrad object at 0x754aee9d5090&gt;, 0),)
+&lt;AddBackward0 object at 0x799a2b7cb340&gt;
+&lt;MulBackward0 object at 0x799b24291db0&gt;
+&lt;SinBackward0 object at 0x799a2be93520&gt;
+((&lt;AccumulateGrad object at 0x799a2bc30df0&gt;, 0),)
 
-f.grad_fn: &lt;MulBackward0 object at 0x754dc5f82d70&gt;
-y.grad_fn: &lt;SinBackward0 object at 0x754aee9e4910&gt;
+f.grad_fn: &lt;MulBackward0 object at 0x799b24291db0&gt;
+y.grad_fn: &lt;SinBackward0 object at 0x799a2be93520&gt;
 x.grad_fn: None</code></pre>
 </div>
 </div>
@@ -2601,7 +2601,7 @@ y = \sin(x), \quad f = 2 y, \quad g = f + 1 \qquad\Longrightarrow\qquad g = 2 \s
 \]</span></p>
 <p>The tensor <code>g</code> was created by an addition (<code>AddBackward0</code>), <code>f</code> by a multiplication (<code>MulBackward0</code>) and <code>y</code> by the sine function (<code>SinBackward0</code>). The tensor <code>x</code> has <code>grad_fn = None</code>: it was created directly by us and has no history. Such a tensor is called a <strong>leaf</strong> of the computational graph. The <code>AccumulateGrad</code> node that sits behind <code>SinBackward0</code> is responsible for storing the final derivative in the attribute <code>x.grad</code>. As its name suggests, it <em>accumulates</em> (adds up) the gradient; we will see why this matters later.</p>
 <p>With all this machinery in place, how do we get the derivatives out? We call the <code>backward()</code> method on the output and then read the <code>grad</code> attribute of the input:</p>
-<div id="716a3d03" class="cell" data-execution_count="8">
+<div id="43158582" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>out.backward()</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(x.grad)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -2685,7 +2685,7 @@ x \cos(x z) - y \sin(y z) + x + y
 <section id="reference-values-with-symbolic-differentiation-sympy" class="level2" data-number="3.1">
 <h2 data-number="3.1" class="anchored" data-anchor-id="reference-values-with-symbolic-differentiation-sympy"><span class="header-section-number">3.1</span> Reference values with symbolic differentiation (SymPy)</h2>
 <p>Before we turn to automatic differentiation, let us take the opportunity to learn something new in Python. The library <strong>SymPy</strong> lets us define a function and perform mathematical operations on it <em>symbolically</em>, just as we would with pen and paper. This notebook is not about SymPy, so please refer to the <a href="https://www.sympy.org/en/index.html">official website</a> and the <a href="https://docs.sympy.org/latest/index.html">documentation</a> if you want to learn more. The following code is fairly self-explanatory.</p>
-<div id="faf5ae9e" class="cell" data-execution_count="10">
+<div id="b410be30" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>x, y, z <span class="op">=</span> sp.symbols(<span class="st">&quot;x, y, z&quot;</span>)</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>f_sym <span class="op">=</span> sp.sin(x<span class="op">*</span>y) <span class="op">+</span> sp.cos(y<span class="op">*</span>z) <span class="op">+</span> sp.sin(x<span class="op">*</span>z) <span class="op">+</span> x<span class="op">*</span>y <span class="op">+</span> y<span class="op">*</span>z <span class="op">+</span> x<span class="op">*</span>z</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>df_dx <span class="op">=</span> sp.diff(f_sym, x)</span>
@@ -2698,9 +2698,9 @@ x \cos(x z) - y \sin(y z) + x + y
 </div>
 </div>
 <p>In Jupyter, an expression on the last line of a cell is displayed with nice mathematical formatting:</p>
-<div id="5af1cc0a" class="cell" data-execution_count="11">
+<div id="ebf79504" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>df_dx</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="63">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="11">
 <p><span class="math inline">\(\displaystyle y \cos{\left(x y \right)} + y + z \cos{\left(x z \right)} + z\)</span></p>
 </div>
 </div>
@@ -2709,7 +2709,7 @@ x \cos(x z) - y \sin(y z) + x + y
 <li>the method <code>subs()</code> substitutes numerical values for the symbolic variables;</li>
 <li>the function <code>lambdify()</code> creates an ordinary Python function from a symbolic expression. This function accepts NumPy arrays as arguments.</li>
 </ul>
-<div id="c0ca1568" class="cell" data-execution_count="12">
+<div id="0b89e23e" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> [[(x, <span class="dv">1</span>), (y, <span class="dv">1</span>), (z, <span class="dv">1</span>)],      <span class="co"># the point a1 = (1, 1, 1)</span></span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>     [(x, <span class="dv">1</span>), (y, <span class="dv">2</span>), (z, <span class="dv">3</span>)]]      <span class="co"># the point a2 = (1, 2, 3)</span></span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [<span class="st">&#39;df_dx&#39;</span>, <span class="st">&#39;df_dy&#39;</span>, <span class="st">&#39;df_dz&#39;</span>]</span>
@@ -2725,7 +2725,7 @@ df_dz(a1) = -sin(1) + cos(1) + 2  -----  df_dz(a2) = cos(3) - 2*sin(6) + 3</code
 </div>
 </div>
 <p>SymPy keeps exact expressions such as <code>sin(1)</code>. To obtain floating-point numbers, we call the method <code>evalf()</code>:</p>
-<div id="50e05bb5" class="cell" data-execution_count="13">
+<div id="b52123e3" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;f(a1) = </span><span class="sc">{</span>f_sym<span class="sc">.</span>subs(a[<span class="dv">0</span>])<span class="sc">.</span>evalf()<span class="sc">}</span><span class="ss">  -----  f(a2) = </span><span class="sc">{</span>f_sym<span class="sc">.</span>subs(a[<span class="dv">1</span>])<span class="sc">.</span>evalf()<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>grad_f <span class="op">=</span> []</span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(df)):</span>
@@ -2740,7 +2740,7 @@ df_dz(a1) = 1.6988313211  -----  df_dz(a2) = 2.5688384998</code></pre>
 </div>
 </div>
 <p>Now let us use <code>lambdify()</code>. The resulting functions accept NumPy arrays, so we can evaluate both points at once. The results are identical to the ones above.</p>
-<div id="b4e7da39" class="cell" data-execution_count="14">
+<div id="a42d8071" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>f_np <span class="op">=</span> sp.lambdify([x, y, z], f_sym)</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>x_np, y_np, z_np <span class="op">=</span> np.array([<span class="fl">1.</span>, <span class="fl">1.</span>]), np.array([<span class="fl">1.</span>, <span class="fl">2.</span>]), np.array([<span class="fl">1.</span>, <span class="fl">3.</span>])</span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2763,7 +2763,7 @@ df_dz(a) = [1.69883132 2.5688385 ]</code></pre>
 <p>First of all, <strong>automatic differentiation is not symbolic differentiation</strong>. Symbolic differentiation manipulates formulas; automatic differentiation computes the <em>numerical values</em> of the derivatives at specific points, efficiently and exactly up to floating-point round-off. This is why we must give the tensors <code>x</code>, <code>y</code> and <code>z</code> concrete values. We usually need the gradient at many points, not just one, and PyTorch handles this naturally: we store the coordinates of all points in tensors with several entries. Here, the <span class="math inline">\(k\)</span>-th entries of <code>x</code>, <code>y</code> and <code>z</code> are the coordinates of the point <span class="math inline">\(\mathbf{a}^{(k)}\)</span>.</p>
 <p>Computing <code>f</code> from these tensors is the <strong>forward pass</strong>. Note that we set <code>requires_grad=True</code> explicitly. This is essential: by default, <code>requires_grad</code> is <code>False</code>, and autograd would not record anything.</p>
 <p>Note also that the names <code>x</code>, <code>y</code> and <code>z</code> now refer to tensors again; the SymPy symbols are no longer needed.</p>
-<div id="4349787f" class="cell" data-execution_count="15">
+<div id="c1b20c90" class="cell" data-execution_count="15">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">1.</span>], requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">2.</span>], requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">3.</span>], requires_grad<span class="op">=</span><span class="va">True</span>)</span>
@@ -2774,7 +2774,7 @@ df_dz(a) = [1.69883132 2.5688385 ]</code></pre>
 </div>
 </div>
 <p>The last operation used to compute <code>f</code> was an addition, hence <code>grad_fn=&lt;AddBackward0&gt;</code>. To see a different <code>grad_fn</code>, let us look at a smaller component of <span class="math inline">\(f\)</span>, namely <span class="math inline">\(f_1 = \sin(x y)\)</span>:</p>
-<div id="ac664c2e" class="cell" data-execution_count="16">
+<div id="413b2f8b" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>f1 <span class="op">=</span> torch.sin(x <span class="op">*</span> y)</span>
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(f1)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -2795,7 +2795,7 @@ df_dz(a) = [1.69883132 2.5688385 ]</code></pre>
 = \Big[\, \dfrac{\partial f}{\partial x}(\mathbf{a}^{(1)}), \; \dfrac{\partial f}{\partial x}(\mathbf{a}^{(2)}) \,\Big],
 \]</span></p>
 <p>and multiplying by a vector of ones simply picks out the derivative at each point. Notebook 5 discusses vector-Jacobian products in much more detail.</p>
-<div id="f1bf2a5b" class="cell" data-execution_count="17">
+<div id="b58106a1" class="cell" data-execution_count="17">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>f.backward(gradient<span class="op">=</span>torch.tensor([<span class="fl">1.</span>, <span class="fl">1.</span>]))</span>
 <span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x.grad = </span><span class="sc">{</span>x<span class="sc">.</span>grad<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;y.grad = </span><span class="sc">{</span>y<span class="sc">.</span>grad<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2816,7 +2816,7 @@ SymPy reference (rows: d/dx, d/dy, d/dz; columns: a1, a2):
 <section id="calling-backward-twice" class="level3" data-number="3.2.1">
 <h3 data-number="3.2.1" class="anchored" data-anchor-id="calling-backward-twice"><span class="header-section-number">3.2.1</span> Calling <code>backward()</code> twice</h3>
 <p>If we call <code>f.backward()</code> once more, we get an error:</p>
-<div id="3e58be10" class="cell" data-execution_count="18">
+<div id="585d18c0" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    f.backward(gradient<span class="op">=</span>torch.tensor([<span class="fl">1.</span>, <span class="fl">1.</span>]))</span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">RuntimeError</span> <span class="im">as</span> err:</span>
@@ -2826,7 +2826,7 @@ SymPy reference (rows: d/dx, d/dy, d/dz; columns: a1, a2):
 </div>
 </div>
 <p>When we compute <code>f</code>, autograd builds the computational graph and keeps the intermediate values needed for the backward pass. As soon as <code>backward()</code> has used them, autograd frees them to save memory. To call <code>backward()</code> again, we must therefore recompute <code>f</code>, i.e. rebuild the graph. (You can keep the graph alive with <code>f.backward(..., retain_graph=True)</code>, but this is rarely necessary.) The general rule is: <strong>one forward pass for every backward pass</strong>. For this reason, it is good practice to put the forward computation and the call to <code>backward()</code> in the same code cell, which can then be run again and again:</p>
-<div id="d3037b80" class="cell" data-execution_count="19">
+<div id="02525db1" class="cell" data-execution_count="19">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> torch.sin(x<span class="op">*</span>y) <span class="op">+</span> torch.cos(y<span class="op">*</span>z) <span class="op">+</span> torch.sin(x<span class="op">*</span>z) <span class="op">+</span> x<span class="op">*</span>y <span class="op">+</span> y<span class="op">*</span>z <span class="op">+</span> x<span class="op">*</span>z</span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>f.backward(gradient<span class="op">=</span>torch.tensor([<span class="fl">1.</span>, <span class="fl">1.</span>]))</span>
 <span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x.grad = </span><span class="sc">{</span>x<span class="sc">.</span>grad<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2848,7 +2848,7 @@ z.grad = tensor([3.3977, 5.1377])</code></pre>
 <li><code>x.grad = None</code> deletes the stored gradient.</li>
 </ul>
 <p>Note that <code>x.grad = 0</code> does <em>not</em> work, because <code>grad</code> must be either a tensor or <code>None</code>. In a training loop, we will let the optimiser reset all gradients for us with <code>optimizer.zero_grad()</code> (notebook 3).</p>
-<div id="3687a377" class="cell" data-execution_count="20">
+<div id="e119d19d" class="cell" data-execution_count="20">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="co"># or: x.grad, y.grad, z.grad = None, None, None</span></span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>x.grad.zero_()<span class="op">;</span> y.grad.zero_()<span class="op">;</span> z.grad.zero_()</span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2868,7 +2868,7 @@ z.grad = tensor([1.6988, 2.5688])</code></pre>
 <h3 data-number="3.2.3" class="anchored" data-anchor-id="aggregating-before-the-backward-pass"><span class="header-section-number">3.2.3</span> Aggregating before the backward pass</h3>
 <p>Equivalently, we can first aggregate <code>f</code> into a scalar and then call <code>backward()</code> without arguments, as in <code>f.sum().backward()</code>. Because <span class="math inline">\(\sum_k f(\mathbf{a}^{(k)})\)</span> depends on <span class="math inline">\(x_k\)</span> only through the <span class="math inline">\(k\)</span>-th term, its derivative with respect to <span class="math inline">\(x_k\)</span> is exactly <span class="math inline">\(\partial f / \partial x (\mathbf{a}^{(k)})\)</span>. This is the same computation as <code>backward(gradient=torch.ones_like(f))</code>.</p>
 <p>Let us also compare the result with the SymPy reference functions created with <code>lambdify()</code>.</p>
-<div id="a3d2be36" class="cell" data-execution_count="21">
+<div id="b3312aca" class="cell" data-execution_count="21">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>x.grad, y.grad, z.grad <span class="op">=</span> <span class="va">None</span>, <span class="va">None</span>, <span class="va">None</span></span>
 <span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> torch.sin(x<span class="op">*</span>y) <span class="op">+</span> torch.cos(y<span class="op">*</span>z) <span class="op">+</span> torch.sin(x<span class="op">*</span>z) <span class="op">+</span> x<span class="op">*</span>y <span class="op">+</span> y<span class="op">*</span>z <span class="op">+</span> x<span class="op">*</span>z</span>
 <span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>f.<span class="bu">sum</span>().backward()</span>
@@ -2894,7 +2894,7 @@ df_dz = [1.69883132 2.5688385 ]</code></pre>
 </div>
 </div>
 <p>The derivatives look correct. Let us compute the differences to see whether they are <em>identical</em>:</p>
-<div id="b5ef16e8" class="cell" data-execution_count="22">
+<div id="e09898ca" class="cell" data-execution_count="22">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x.grad - df_dx = </span><span class="sc">{</span>x<span class="sc">.</span>grad<span class="sc">.</span>numpy() <span class="op">-</span> df_val[<span class="dv">0</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;y.grad - df_dy = </span><span class="sc">{</span>y<span class="sc">.</span>grad<span class="sc">.</span>numpy() <span class="op">-</span> df_val[<span class="dv">1</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;z.grad - df_dz = </span><span class="sc">{</span>z<span class="sc">.</span>grad<span class="sc">.</span>numpy() <span class="op">-</span> df_val[<span class="dv">2</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2905,7 +2905,7 @@ z.grad - df_dz = [-1.25128330e-09 -1.41871991e-07]</code></pre>
 </div>
 </div>
 <p>There are tiny differences of the order of <span class="math inline">\(10^{-7}\)</span>. They are not caused by automatic differentiation itself: our tensors are stored in single precision (<code>float32</code>), which has about seven significant decimal digits, whereas the NumPy reference is computed in double precision (<code>float64</code>). The differences are therefore just floating-point round-off. <code>np.allclose()</code> confirms that the values agree within a sensible tolerance:</p>
-<div id="e4d360f9" class="cell" data-execution_count="23">
+<div id="8a6122b2" class="cell" data-execution_count="23">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x.grad == df_dx: </span><span class="sc">{</span>np<span class="sc">.</span>allclose(x.grad.numpy(), df_val[<span class="dv">0</span>])<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;y.grad == df_dy: </span><span class="sc">{</span>np<span class="sc">.</span>allclose(y.grad.numpy(), df_val[<span class="dv">1</span>])<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;z.grad == df_dz: </span><span class="sc">{</span>np<span class="sc">.</span>allclose(z.grad.numpy(), df_val[<span class="dv">2</span>])<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2916,7 +2916,7 @@ z.grad == df_dz: True</code></pre>
 </div>
 </div>
 <p>To confirm that the precision is the cause, we repeat the computation in double precision. The differences now vanish, or at most drop to the order of <span class="math inline">\(10^{-16}\)</span>, the round-off level of <code>float64</code>.</p>
-<div id="2de25c8f" class="cell" data-execution_count="24">
+<div id="89add214" class="cell" data-execution_count="24">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>x64 <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">1.</span>], dtype<span class="op">=</span>torch.float64, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>y64 <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">2.</span>], dtype<span class="op">=</span>torch.float64, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>z64 <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">3.</span>], dtype<span class="op">=</span>torch.float64, requires_grad<span class="op">=</span><span class="va">True</span>)</span>
@@ -2943,7 +2943,7 @@ z.grad - df_dz = [0. 0.]</code></pre>
 <li><code>t.detach()</code> returns a new tensor with the same values (and the same memory) as <code>t</code>, but cut off from the graph;</li>
 <li>inside a <code>with torch.no_grad():</code> block, no operation is recorded at all.</li>
 </ul>
-<div id="1b410181" class="cell" data-execution_count="25">
+<div id="68a9e051" class="cell" data-execution_count="25">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">2.</span>, <span class="fl">3.</span>], requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> a <span class="op">*</span> <span class="dv">2</span></span>
@@ -2962,7 +2962,7 @@ d.requires_grad = False</code></pre>
 </div>
 </div>
 <p>PyTorch even refuses to modify a leaf tensor that requires gradients in place while the graph is being recorded, because this would corrupt the history. Inside <code>torch.no_grad()</code>, the same update is allowed. This is exactly the pattern we will use to implement gradient descent by hand in the next notebook.</p>
-<div id="00a79ec5" class="cell" data-execution_count="26">
+<div id="44c83b69" class="cell" data-execution_count="26">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>loss <span class="op">=</span> (a <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>()</span>
 <span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>loss.backward()                         <span class="co"># a.grad = 2a = [2, 4, 6]</span></span>
 <span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>lr <span class="op">=</span> <span class="fl">0.1</span></span>

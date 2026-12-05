@@ -2373,7 +2373,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Advanced Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2477,7 +2477,7 @@ Figure 1: A JVP with v = e_2 extracts column 2 of the Jacobian (forward mode); 
 </figcaption>
 </figure>
 </div>
-<div id="5fe46f2a" class="cell" data-execution_count="1">
+<div id="cf1e9ec4" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2487,7 +2487,7 @@ Figure 1: A JVP with v = e_2 extracts column 2 of the Jacobian (forward mode); 
 <section id="warm-up-backwardgradientu-is-a-vjp" class="level1" data-number="2">
 <h1 data-number="2"><span class="header-section-number">2</span> Warm-up: <code>backward(gradient=u)</code> is a VJP</h1>
 <p>Let us start with the simplest possible function, the identity <span class="math inline">\(\mathbf{f}(\mathbf{x}) = \mathbf{x}\)</span>, whose Jacobian is the identity matrix. Calling <code>backward</code> with a vector <span class="math inline">\(\mathbf{u}\)</span> should therefore return <span class="math inline">\(\mathbf{u}^{\top} I = \mathbf{u}^{\top}\)</span> in <code>x.grad</code>:</p>
-<div id="46aef904" class="cell" data-execution_count="2">
+<div id="845a8310" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">2.</span>, <span class="fl">3.</span>, <span class="fl">4.</span>, <span class="fl">5.</span>], requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> x                                               <span class="co"># identity: J = I</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>f.backward(gradient<span class="op">=</span>torch.tensor([<span class="fl">1.</span>, <span class="fl">1.</span>, <span class="fl">0.</span>, <span class="fl">0.</span>, <span class="fl">0.</span>]))</span>
@@ -2497,7 +2497,7 @@ Figure 1: A JVP with v = e_2 extracts column 2 of the Jacobian (forward mode); 
 </div>
 </div>
 <p>Next, the element-wise square <span class="math inline">\(\mathbf{f}(\mathbf{x}) = (x_1^2, \ldots, x_n^2)\)</span>. Each output depends only on the corresponding input, so the Jacobian is diagonal, <span class="math inline">\(J = \operatorname{diag}(2x_1, \ldots, 2x_n)\)</span>, and <span class="math inline">\(\mathbf{u}^{\top} J = (2x_1 u_1, \ldots, 2x_n u_n)\)</span>. With <span class="math inline">\(\mathbf{u} = (1, \ldots, 1)\)</span>, we obtain all the derivatives <span class="math inline">\(2x_k\)</span> at once. This is exactly the situation of notebook 2.</p>
-<div id="c6cfdd41" class="cell" data-execution_count="3">
+<div id="94d88852" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.tensor([<span class="fl">1.</span>, <span class="fl">2.</span>, <span class="fl">3.</span>, <span class="fl">4.</span>, <span class="fl">5.</span>], requires_grad<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> x <span class="op">**</span> <span class="dv">2</span>                                          <span class="co"># J = diag(2x)</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>f.backward(gradient<span class="op">=</span>torch.ones_like(f))             <span class="co"># u = (1, ..., 1)</span></span>
@@ -2507,7 +2507,7 @@ Figure 1: A JVP with v = e_2 extracts column 2 of the Jacobian (forward mode); 
 </div>
 </div>
 <p>Finally, a linear map <span class="math inline">\(\mathbf{f}(\mathbf{x}) = A\mathbf{x}\)</span> with a matrix <span class="math inline">\(A \in \mathbb{R}^{3 \times 2}\)</span>. Its Jacobian is <span class="math inline">\(J = A\)</span>, which is <em>not</em> diagonal. The VJP <span class="math inline">\(\mathbf{u}^{\top} A\)</span> equals <span class="math inline">\((A^{\top}\mathbf{u})^{\top}\)</span>, and with <span class="math inline">\(\mathbf{u} = \mathbf{e}_2\)</span> we obtain the second row of <span class="math inline">\(A\)</span>:</p>
-<div id="d3001cef" class="cell" data-execution_count="4">
+<div id="2b235549" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>A <span class="op">=</span> torch.tensor([[<span class="fl">1.</span>, <span class="fl">2.</span>],</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>                  [<span class="fl">3.</span>, <span class="fl">4.</span>],</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                  [<span class="fl">5.</span>, <span class="fl">6.</span>]])</span>
@@ -2532,7 +2532,7 @@ f_1(x_1, x_2) = x_1^3 + 0.1\, x_1 x_2^2, \qquad
 f_2(x_1, x_2) = x_2^3 + 0.5\, x_2 x_1^2.
 \]</span></p>
 <p>For each row, <span class="math inline">\(\mathbf{f}(x_1, x_2) = \big(f_1(x_1, x_2), f_2(x_1, x_2)\big)\)</span>. In code, <code>X[:, 0]</code> holds the values of <span class="math inline">\(x_1\)</span> and <code>X[:, 1]</code> the values of <span class="math inline">\(x_2\)</span> for all rows.</p>
-<div id="51019879" class="cell" data-execution_count="5">
+<div id="34205b7a" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> function_2d(X):</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Vector-valued function f: R^2 -&gt; R^2, applied to every row of X, shape (b, 2).&quot;&quot;&quot;</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    x1, x2 <span class="op">=</span> X[:, <span class="dv">0</span>], X[:, <span class="dv">1</span>]</span>
@@ -2593,7 +2593,7 @@ x_1 x_2 &amp; 3 x_2^2 + 0.5\, x_1^2
 \end{bmatrix}.
 \]</span></p>
 <p>We implement this formula as a reference for the automatic computations below. The function returns a tensor of shape <span class="math inline">\((b, 2, 2)\)</span> whose entry <code>[k, i, j]</code> is <span class="math inline">\(\partial f_i / \partial x_j\)</span> evaluated at row <span class="math inline">\(k\)</span>.</p>
-<div id="62c19f6f" class="cell" data-execution_count="7">
+<div id="10dc5549" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> jacobian_reference(X):</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Analytical Jacobian of function_2d.</span></span>
@@ -2625,7 +2625,7 @@ J_{\mathbf{f}} \begin{bmatrix} 0 \\ 1 \end{bmatrix}
 = \begin{bmatrix} 0.2\, x_1 x_2 \\[4pt] 3 x_2^2 + 0.5\, x_1^2 \end{bmatrix}.
 \]</span></p>
 <p>PyTorch computes JVPs with <code>torch.autograd.functional.jvp(func, inputs, v)</code>, which returns the pair <code>(func(inputs), J v)</code>. We handle the whole batch at once: the tangent <code>v</code> has the same shape <span class="math inline">\((b, n)\)</span> as the input, with a <span class="math inline">\(1\)</span> in column <span class="math inline">\(j\)</span> of <em>every</em> row. Because the rows do not interact, the JVP of the batched function then contains, in row <span class="math inline">\(k\)</span>, the <span class="math inline">\(j\)</span>-th column of the Jacobian at row <span class="math inline">\(k\)</span>. We store it in the slice <code>[:, :, j]</code> of the result.</p>
-<div id="9928dba4" class="cell" data-execution_count="8">
+<div id="480e0748" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> jacobian_via_jvp(inputs, func):</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Batched Jacobian, column by column, with Jacobian-vector products.</span></span>
@@ -2653,7 +2653,7 @@ J_{\mathbf{f}} \begin{bmatrix} 0 \\ 1 \end{bmatrix}
 <section id="the-jacobian-row-by-row-with-vjps-backward" class="level2" data-number="3.3">
 <h2 data-number="3.3" class="anchored" data-anchor-id="the-jacobian-row-by-row-with-vjps-backward"><span class="header-section-number">3.3</span> The Jacobian row by row with VJPs (<code>backward</code>)</h2>
 <p>Equivalently, we can obtain the rows of the Jacobian from VJPs with the unit vectors <span class="math inline">\(\mathbf{u}_i = \mathbf{e}_i\)</span> in the <em>output</em> space. This is exactly what <code>backward(gradient=u)</code> computes, so we can reuse everything we know from notebook 2. Note the two details from that notebook: we must keep the graph alive with <code>retain_graph=True</code> because we call <code>backward()</code> several times on the same output, and we must reset the accumulated gradient after each call.</p>
-<div id="41337b67" class="cell" data-execution_count="9">
+<div id="371a2b07" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> jacobian_via_vjp(inputs, func):</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Batched Jacobian, row by row, with vector-Jacobian products computed by backward().</span></span>
@@ -2678,7 +2678,7 @@ J_{\mathbf{f}} \begin{bmatrix} 0 \\ 1 \end{bmatrix}
 <section id="comparison" class="level2" data-number="3.4">
 <h2 data-number="3.4" class="anchored" data-anchor-id="comparison"><span class="header-section-number">3.4</span> Comparison</h2>
 <p>We evaluate the three versions on a batch of <span class="math inline">\(b = 50\)</span> points and check that they agree.</p>
-<div id="b9755fff" class="cell" data-execution_count="10">
+<div id="5212036d" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> <span class="dv">50</span></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>x1 <span class="op">=</span> torch.linspace(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>, b)</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>x2 <span class="op">=</span> torch.linspace(<span class="op">-</span><span class="dv">2</span>, <span class="dv">1</span>, b)</span>
@@ -2711,7 +2711,7 @@ tensor([[ 3.4000,  0.4000],
 <li><code>torch.autograd.functional.jacobian(func, inputs)</code> computes the <em>full</em> Jacobian of <code>func</code> with respect to all of its inputs. For a batched function, this includes the (zero) derivatives of each output row with respect to every <em>other</em> input row, so the result has shape <span class="math inline">\((b, l, b, n)\)</span>. This is wasteful for large batches.</li>
 <li>The module <code>torch.func</code> provides composable function transforms in the style of JAX: <code>jacrev</code> (Jacobian by reverse mode, i.e. VJPs), <code>jacfwd</code> (by forward mode, i.e. JVPs) and <code>vmap</code>, which vectorises a function written for a <em>single</em> input over a batch. Combining them gives exactly the per-row Jacobians we computed by hand.</li>
 </ul>
-<div id="61090bdd" class="cell" data-execution_count="11">
+<div id="b35aa589" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.func <span class="im">import</span> jacrev, jacfwd, vmap</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> f_single(x):</span>

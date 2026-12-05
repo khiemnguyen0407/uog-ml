@@ -2369,7 +2369,7 @@ window.Quarto = {
 </div>
 <main class="content" id="quarto-document-content">
 <div class="course-banner">
-  <strong>Advanced Machine Learning</strong> · Introduction to PyTorch ·
+  <strong>Introduction to Machine Learning</strong> ·
   James Watt School of Engineering, University of Glasgow
 </div>
 
@@ -2425,7 +2425,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="610ba139" class="cell" data-execution_count="1">
+<div id="41808274" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> load_iris</span>
@@ -2466,7 +2466,7 @@ P(y = k \mid \mathbf x) \ge 0 \quad\text{for } k = 1, \dots, K,
 \operatorname{softmax}(\mathbf z)_k = \frac{e^{z_k}}{\sum_{l=1}^{K} e^{z_l}}, \qquad k = 1, \dots, K.
 \]</span> Every output is positive, the outputs add up to one, and the largest score gets the largest probability: softmax is a “soft” version of picking the maximum.</p>
 <p>A direct implementation fails for large scores, because <span class="math inline">\(e^{1000}\)</span> overflows:</p>
-<div id="ed8999ba" class="cell" data-execution_count="2">
+<div id="329aec9f" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> softmax_naive(z):</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.exp(z) <span class="op">/</span> np.<span class="bu">sum</span>(np.exp(z))</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2475,14 +2475,14 @@ P(y = k \mid \mathbf x) \ge 0 \quad\text{for } k = 1, \dots, K,
 <pre><code>[nan nan nan]</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/tmp/ipykernel_22883/1419547078.py:2: RuntimeWarning: overflow encountered in exp
+<pre><code>/tmp/ipykernel_188102/1419547078.py:2: RuntimeWarning: overflow encountered in exp
   return np.exp(z) / np.sum(np.exp(z))
-/tmp/ipykernel_22883/1419547078.py:2: RuntimeWarning: invalid value encountered in divide
+/tmp/ipykernel_188102/1419547078.py:2: RuntimeWarning: invalid value encountered in divide
   return np.exp(z) / np.sum(np.exp(z))</code></pre>
 </div>
 </div>
 <p>Since <span class="math inline">\(e^{z_k - c}/\sum_l e^{z_l - c} = e^{z_k}/\sum_l e^{z_l}\)</span> for any constant <span class="math inline">\(c\)</span>, we may subtract the largest score first. Then the largest exponent is <span class="math inline">\(e^0 = 1\)</span>, and nothing overflows. Our function works row by row on a matrix of scores, one row per example:</p>
-<div id="e40b3f43" class="cell" data-execution_count="3">
+<div id="d3b28979" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> softmax(Z):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Row-wise softmax of the scores Z (shape (m, K)); every row of the result sums to 1.&quot;&quot;&quot;</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> Z <span class="op">-</span> Z.<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)      <span class="co"># subtract the largest score of each row</span></span>
@@ -2509,7 +2509,7 @@ z_k = \mathbf w_k\cdot\mathbf x + b_k,
 \qquad
 P(y = k \mid \mathbf x) = \operatorname{softmax}(\mathbf z)_k = \frac{e^{\mathbf w_k\cdot\mathbf x + b_k}}{\sum_{l=1}^{K} e^{\mathbf w_l\cdot\mathbf x + b_l}} .
 \]</span> The weight vectors form the rows of a matrix <span class="math inline">\(\mathbf W\)</span> of shape <span class="math inline">\((K, n)\)</span>, and the biases a vector <span class="math inline">\(\mathbf b\)</span> of length <span class="math inline">\(K\)</span>: in total <span class="math inline">\(K(n + 1)\)</span> parameters. For all <span class="math inline">\(m\)</span> examples at once, the scores are <span class="math inline">\(\mathbf Z = \mathbf X\mathbf W^{\top} + \mathbf b\)</span>, of shape <span class="math inline">\((m, K)\)</span>.</p>
-<div id="e145d752" class="cell" data-execution_count="4">
+<div id="b0c3a54b" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict_proba(X, W, b):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Class probabilities of a softmax regression model, shape (m, K).&quot;&quot;&quot;</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> softmax(X <span class="op">@</span> W.T <span class="op">+</span> b)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2519,7 +2519,7 @@ P(y = k \mid \mathbf x) = \operatorname{softmax}(\mathbf z)_k = \frac{e^{\mathbf
 <p>With <span class="math inline">\(K = 2\)</span> classes, called <span class="math inline">\(0\)</span> and <span class="math inline">\(1\)</span>, dividing the numerator and the denominator by <span class="math inline">\(e^{z_1}\)</span> gives <span class="math display">\[
 P(y = 1 \mid \mathbf x) = \frac{e^{z_1}}{e^{z_0} + e^{z_1}} = \frac{1}{1 + e^{-(z_1 - z_0)}} = g\big((\mathbf w_1 - \mathbf w_0)\cdot\mathbf x + (b_1 - b_0)\big),
 \]</span> the logistic regression model of Part 3a with <span class="math inline">\(\mathbf w = \mathbf w_1 - \mathbf w_0\)</span> and <span class="math inline">\(b = b_1 - b_0\)</span>. Softmax regression therefore <strong>generalises</strong> logistic regression. It also shows that only the <strong>differences</strong> between the scores matter: adding the same vector to every <span class="math inline">\(\mathbf w_k\)</span> (and the same number to every <span class="math inline">\(b_k\)</span>) does not change any probability.</p>
-<div id="ee31de7d" class="cell" data-execution_count="5">
+<div id="9987bf3d" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>z0, z1 <span class="op">=</span> <span class="fl">0.3</span>, <span class="fl">1.8</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;softmax: </span><span class="sc">{</span>softmax(np.array([[z0, z1]]))[<span class="dv">0</span>, <span class="dv">1</span>]<span class="sc">:.4f}</span><span class="ss">, sigmoid(z1 - z0): </span><span class="sc">{</span><span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>(z1 <span class="op">-</span> z0)))<span class="sc">:.4f}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -2531,7 +2531,7 @@ P(y = 1 \mid \mathbf x) = \frac{e^{z_1}}{e^{z_0} + e^{z_1}} = \frac{1}{1 + e^{-(
 <section id="a-small-example-with-three-classes" class="level2" data-number="6">
 <h2 data-number="6" class="anchored" data-anchor-id="a-small-example-with-three-classes"><span class="header-section-number">6</span> A small example with three classes</h2>
 <p>We start with the six examples from the lecture, two per class. For more than two classes, scikit-learn’s <code>LogisticRegression</code> uses the softmax model automatically.</p>
-<div id="bc44cd1f" class="cell" data-execution_count="6">
+<div id="31f16148" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>X_toy <span class="op">=</span> np.array([[<span class="fl">0.5</span>, <span class="fl">1.5</span>], [<span class="dv">1</span>, <span class="fl">1.2</span>], [<span class="fl">1.5</span>, <span class="fl">1.3</span>], [<span class="dv">3</span>, <span class="fl">0.5</span>], [<span class="dv">2</span>, <span class="dv">4</span>], [<span class="dv">1</span>, <span class="fl">2.4</span>]])</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>y_toy <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">2</span>])</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> <span class="dv">3</span></span>
@@ -2563,7 +2563,7 @@ intercept_ = b, shape (3,): [ 1.641 -0.002 -1.64 ]</code></pre>
 <p>The boundary between classes <span class="math inline">\(j\)</span> and <span class="math inline">\(k\)</span> lies where both are equally likely, i.e. where <span class="math inline">\(z_j = z_k\)</span>: <span class="math display">\[
 (\mathbf w_k - \mathbf w_j)\cdot\mathbf x + (b_k - b_j) = 0,
 \]</span> a straight line. Each such line matters only where <span class="math inline">\(j\)</span> and <span class="math inline">\(k\)</span> are the two most likely classes, so the plane is divided into <span class="math inline">\(K\)</span> <strong>convex regions</strong> with straight borders. We draw them by predicting the class at every point of a grid:</p>
-<div id="76ab11f8" class="cell" data-execution_count="7">
+<div id="97394f5f" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>markers, colours <span class="op">=</span> [<span class="st">&#39;o&#39;</span>, <span class="st">&#39;x&#39;</span>, <span class="st">&#39;^&#39;</span>], [<span class="st">&#39;tab:blue&#39;</span>, <span class="st">&#39;tab:red&#39;</span>, <span class="st">&#39;tab:green&#39;</span>]</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_classes(X, y, names, ax<span class="op">=</span><span class="va">None</span>):</span>
@@ -2601,7 +2601,7 @@ intercept_ = b, shape (3,): [ 1.641 -0.002 -1.64 ]</code></pre>
 <section id="one-hot-encoding" class="level3" data-number="7.1">
 <h3 data-number="7.1" class="anchored" data-anchor-id="one-hot-encoding"><span class="header-section-number">7.1</span> One-hot encoding</h3>
 <p>We write each label as a vector of length <span class="math inline">\(K\)</span> with a single <span class="math inline">\(1\)</span>, its <strong>one-hot encoding</strong>: with <span class="math inline">\(K = 3\)</span>, the label <span class="math inline">\(y = 2\)</span> becomes <span class="math inline">\((0, 1, 0)\)</span>. Entry <span class="math inline">\(k\)</span> is <span class="math inline">\(\delta_{k, y}\)</span>, which is <span class="math inline">\(1\)</span> if <span class="math inline">\(k = y\)</span> and <span class="math inline">\(0\)</span> otherwise. The model’s probabilities <span class="math inline">\(\mathbf p = (p_1, \dots, p_K)\)</span> form a vector of the same length, and training should make <span class="math inline">\(\mathbf p\)</span> close to the one-hot vector.</p>
-<div id="f4180820" class="cell" data-execution_count="8">
+<div id="b66f6ad5" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one_hot(y, K):</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;One-hot encoding of the labels y (0, ..., K-1): row i is the unit vector for class y[i].&quot;&quot;&quot;</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.eye(K)[y]</span>
@@ -2622,7 +2622,7 @@ intercept_ = b, shape (3,): [ 1.641 -0.002 -1.64 ]</code></pre>
 <p>The cost of softmax regression is the <strong>cross-entropy</strong> <span class="math display">\[
 J(\mathbf W, \mathbf b) = -\frac1m\sum_{i=1}^{m}\sum_{k=1}^{K}\delta_{k, y^{(i)}}\log p_k^{(i)} = -\frac1m\sum_{i=1}^{m}\log p_{y^{(i)}}^{(i)} .
 \]</span> For each example, only one term of the inner sum survives: <strong>minus the log-probability of the true class</strong>. This is the idea of the logistic loss (Lab 8), and for <span class="math inline">\(K = 2\)</span> the cross-entropy is exactly the logistic cost. For the lecture’s example <span class="math inline">\(\mathbf p = (0.659, 0.242, 0.099)\)</span>:</p>
-<div id="2d8896d6" class="cell" data-execution_count="9">
+<div id="c71bb4b5" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> np.array([<span class="fl">0.659</span>, <span class="fl">0.242</span>, <span class="fl">0.099</span>])        <span class="co"># = softmax(2, 1, 0.1), rounded</span></span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(K):</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;true class </span><span class="sc">{</span>k <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">: loss -log p = </span><span class="sc">{</span><span class="op">-</span>np<span class="sc">.</span>log(p[k])<span class="sc">:.2f}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2633,7 +2633,7 @@ true class 3: loss -log p = 2.31</code></pre>
 </div>
 </div>
 <p>The loss is small when the model gives the true class a large probability, and large when it gives it only <span class="math inline">\(10\%\)</span>. To compute the cost stably, we take the logarithm of the softmax directly: <span class="math inline">\(\log p_k = z_k - \log\sum_l e^{z_l}\)</span>, again after subtracting the largest score.</p>
-<div id="9eb65d48" class="cell" data-execution_count="10">
+<div id="26e1671f" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_cost(X, y, W, b):</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Cross-entropy cost of softmax regression, computed from the log-probabilities.&quot;&quot;&quot;</span></span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> X <span class="op">@</span> W.T <span class="op">+</span> b</span>
@@ -2655,7 +2655,7 @@ true class 3: loss -log p = 2.31</code></pre>
 \qquad
 \frac{\partial J}{\partial b_k} = \frac1m\sum_{i=1}^{m}\big(p_k^{(i)} - \delta_{k, y^{(i)}}\big).
 \]</span> Once again: error times input. In matrix form, with the probabilities <span class="math inline">\(\mathbf P\)</span> and the one-hot labels <span class="math inline">\(\mathbf Y\)</span> (both of shape <span class="math inline">\((m, K)\)</span>), <span class="math inline">\(\nabla_{\mathbf W}J = \frac1m(\mathbf P - \mathbf Y)^{\top}\mathbf X\)</span>.</p>
-<div id="e531c459" class="cell" data-execution_count="11">
+<div id="44c1e4c0" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_gradient(X, y, W, b):</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient of the cross-entropy cost: dJ/dW (shape (K, n)) and dJ/db (shape (K,)).&quot;&quot;&quot;</span></span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> predict_proba(X, W, b) <span class="op">-</span> one_hot(y, W.shape[<span class="dv">0</span>])      <span class="co"># errors P - Y, shape (m, K)</span></span>
@@ -2681,7 +2681,7 @@ true class 3: loss -log p = 2.31</code></pre>
 <section id="gradient-descent" class="level3" data-number="7.4">
 <h3 data-number="7.4" class="anchored" data-anchor-id="gradient-descent"><span class="header-section-number">7.4</span> Gradient descent</h3>
 <p>This is the lecture’s gradient descent. It contains one extra term, <code>lam / m * W</code>, in the update of <span class="math inline">\(\mathbf W\)</span>. This term is the <strong>regularisation</strong> that scikit-learn applies by default, with <span class="math inline">\(\lambda = 1/C = 1\)</span> (Lecture 4 explains it). With it, our result should match scikit-learn’s default model.</p>
-<div id="fe5df573" class="cell" data-execution_count="12">
+<div id="bb72dc29" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gradient_descent(X, y, K, lam<span class="op">=</span><span class="fl">1.0</span>, alpha<span class="op">=</span><span class="fl">0.5</span>, n_iters<span class="op">=</span><span class="dv">20000</span>):</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient descent for softmax regression from W = 0, b = 0; lam is the regularisation strength.&quot;&quot;&quot;</span></span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    m, n <span class="op">=</span> X.shape</span>
@@ -2726,7 +2726,7 @@ largest difference from scikit-learn: W 2.8e-05, b 6.8e-05</code></pre>
 <section id="real-data-the-iris-flowers" class="level2" data-number="8">
 <h2 data-number="8" class="anchored" data-anchor-id="real-data-the-iris-flowers"><span class="header-section-number">8</span> Real data: the iris flowers</h2>
 <p>The iris data set contains <span class="math inline">\(150\)</span> flowers of three species (setosa, versicolor and virginica), collected by Edgar Anderson and made famous by R. A. Fisher (1936). As in the lecture, we use two features, the petal length and the petal width, and keep <span class="math inline">\(30\%\)</span> of the flowers as a test set.</p>
-<div id="d835a6ab" class="cell" data-execution_count="13">
+<div id="f183097d" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>iris <span class="op">=</span> load_iris()</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>X, y <span class="op">=</span> iris.data[:, <span class="dv">2</span>:], iris.target             <span class="co"># petal length and width (cm); species 0, 1, 2</span></span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>X_tr, X_te, y_tr, y_te <span class="op">=</span> train_test_split(X, y, test_size<span class="op">=</span><span class="fl">0.3</span>, random_state<span class="op">=</span><span class="dv">0</span>, stratify<span class="op">=</span>y)</span>
@@ -2755,7 +2755,7 @@ largest difference from scikit-learn: W 2.8e-05, b 6.8e-05</code></pre>
 </div>
 </div>
 <p>Softmax regression divides the plane into three convex regions with straight borders and classifies <span class="math inline">\(97.8\%\)</span> of the test flowers correctly. Our gradient descent, run on the scaled training data, gives the same parameters up to small differences (it stops after a fixed number of iterations):</p>
-<div id="a51db070" class="cell" data-execution_count="14">
+<div id="c80806c1" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>X_tr_scaled <span class="op">=</span> iris_model[<span class="dv">0</span>].transform(X_tr)       <span class="co"># the pipeline&#39;s fitted StandardScaler</span></span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>W_iris, b_iris <span class="op">=</span> gradient_descent(X_tr_scaled, y_tr, K)</span>
 <span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;largest difference from scikit-learn: W </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">max</span>(np.<span class="bu">abs</span>(W_iris <span class="op">-</span> iris_model[<span class="op">-</span><span class="dv">1</span>].coef_))<span class="sc">:.3f}</span><span class="ss">, &quot;</span></span>
@@ -2767,7 +2767,7 @@ largest difference from scikit-learn: W 2.8e-05, b 6.8e-05</code></pre>
 <section id="evaluating-the-confusion-matrix" class="level3" data-number="8.1">
 <h3 data-number="8.1" class="anchored" data-anchor-id="evaluating-the-confusion-matrix"><span class="header-section-number">8.1</span> Evaluating: the confusion matrix</h3>
 <p>With several classes, the accuracy alone hides <strong>which</strong> classes are confused. The <strong>confusion matrix</strong> counts, in entry <span class="math inline">\((i, j)\)</span>, the test examples of true class <span class="math inline">\(i\)</span> that were predicted as class <span class="math inline">\(j\)</span>.</p>
-<div id="1721f48f" class="cell" data-execution_count="15">
+<div id="aee12f9e" class="cell" data-execution_count="15">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> iris_model.predict(X_te)</span>
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(confusion_matrix(y_te, y_pred))</span>
 <span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>ConfusionMatrixDisplay.from_predictions(y_te, y_pred, display_labels<span class="op">=</span>iris.target_names, colorbar<span class="op">=</span><span class="va">False</span>)</span>
@@ -2791,7 +2791,7 @@ largest difference from scikit-learn: W 2.8e-05, b 6.8e-05</code></pre>
 <section id="an-alternative-one-vs-rest" class="level2" data-number="9">
 <h2 data-number="9" class="anchored" data-anchor-id="an-alternative-one-vs-rest"><span class="header-section-number">9</span> An alternative: one-vs-rest</h2>
 <p>Another way to handle <span class="math inline">\(K\)</span> classes is to train <span class="math inline">\(K\)</span> separate <strong>binary</strong> classifiers, each for “class <span class="math inline">\(k\)</span>” against “all other classes”, and to predict the class whose classifier is most confident. This <strong>one-vs-rest</strong> approach works with any binary classifier:</p>
-<div id="bbe16e54" class="cell" data-execution_count="16">
+<div id="d32a6f91" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>ovr_model <span class="op">=</span> make_pipeline(StandardScaler(), OneVsRestClassifier(LogisticRegression()))</span>
 <span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>ovr_model.fit(X_tr, y_tr)</span>
 <span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;one-vs-rest test accuracy: </span><span class="sc">{</span>ovr_model<span class="sc">.</span>score(X_te, y_te)<span class="sc">:.3f}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
