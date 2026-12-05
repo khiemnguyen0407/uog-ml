@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Khiem Nguyen">
-<meta name="dcterms.date" content="2026-10-27">
+<meta name="dcterms.date" content="2026-12-05">
 
-<title>Self-study Lab 4: Feature Scaling and the Learning Rate</title>
+<title>Self-study Lab 1.4: Feature Scaling and the Learning Rate</title>
 <style>
 
 span.smallcaps{font-variant: small-caps;}
@@ -2354,7 +2354,7 @@ window.Quarto = {
   <li><a href="#objectives" id="toc-objectives" class="nav-link active" data-scroll-target="#objectives"><span class="header-section-number">1</span> Objectives</a></li>
   <li><a href="#tools" id="toc-tools" class="nav-link" data-scroll-target="#tools"><span class="header-section-number">2</span> Tools</a></li>
   <li><a href="#problem-statement" id="toc-problem-statement" class="nav-link" data-scroll-target="#problem-statement"><span class="header-section-number">3</span> Problem statement</a></li>
-  <li><a href="#tools-from-lab-3" id="toc-tools-from-lab-3" class="nav-link" data-scroll-target="#tools-from-lab-3"><span class="header-section-number">4</span> Tools from Lab 3</a></li>
+  <li><a href="#tools-from-lab-1.3" id="toc-tools-from-lab-1.3" class="nav-link" data-scroll-target="#tools-from-lab-1.3"><span class="header-section-number">4</span> Tools from Lab 1.3</a></li>
   <li><a href="#gradient-descent-on-the-raw-features" id="toc-gradient-descent-on-the-raw-features" class="nav-link" data-scroll-target="#gradient-descent-on-the-raw-features"><span class="header-section-number">5</span> Gradient descent on the raw features</a></li>
   <li><a href="#feature-scaling" id="toc-feature-scaling" class="nav-link" data-scroll-target="#feature-scaling"><span class="header-section-number">6</span> Feature scaling</a></li>
   <li><a href="#gradient-descent-with-scaled-features" id="toc-gradient-descent-with-scaled-features" class="nav-link" data-scroll-target="#gradient-descent-with-scaled-features"><span class="header-section-number">7</span> Gradient descent with scaled features</a></li>
@@ -2377,8 +2377,8 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Self-study Lab 4: Feature Scaling and the Learning Rate</h1>
-<p class="subtitle lead">Lecture 2, Part 2b: Linear regression with many features</p>
+<h1 class="title">Self-study Lab 1.4: Feature Scaling and the Learning Rate</h1>
+<p class="subtitle lead">Lecture 1, Part 1b: Linear regression with many features</p>
 </div>
 
 
@@ -2402,7 +2402,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">27 October 2026</p>
+      <p class="date">5 December 2026</p>
     </div>
   </div>
   
@@ -2428,7 +2428,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="e6545a7b" class="cell" data-execution_count="1">
+<div id="67d522cd" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> load_diabetes</span>
@@ -2441,7 +2441,7 @@ window.Quarto = {
 <section id="problem-statement" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="problem-statement"><span class="header-section-number">3</span> Problem statement</h2>
 <p>We use all ten features of the diabetes data: age, sex, BMI, blood pressure (BP) and six blood measurements S1 to S6 (for example, S1 is the total cholesterol). The target is again the disease progression after one year.</p>
-<div id="4caa0870" class="cell" data-execution_count="2">
+<div id="8ca66dba" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>diabetes <span class="op">=</span> load_diabetes(scaled<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>X_train, y_train <span class="op">=</span> diabetes.data, diabetes.target</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>feature_names <span class="op">=</span> diabetes.feature_names</span>
@@ -2469,7 +2469,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The features live on very different scales: <code>sex</code> takes the values 1 and 2, <code>s5</code> lies between about 3 and 6, while <code>s1</code> goes up to 301. Plotting every feature against the target gives a first impression of the data.</p>
-<div id="f0221bac" class="cell" data-execution_count="3">
+<div id="1a101231" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">5</span>, figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">5</span>), sharey<span class="op">=</span><span class="va">True</span>, constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> j, a <span class="kw">in</span> <span class="bu">enumerate</span>(ax.flat):</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    a.scatter(X_train[:, j], y_train, s<span class="op">=</span><span class="dv">5</span>, c<span class="op">=</span><span class="st">&#39;r&#39;</span>)</span>
@@ -2487,10 +2487,10 @@ window.Quarto = {
 </div>
 </div>
 </section>
-<section id="tools-from-lab-3" class="level2" data-number="4">
-<h2 data-number="4" class="anchored" data-anchor-id="tools-from-lab-3"><span class="header-section-number">4</span> Tools from Lab 3</h2>
-<p>We reuse the vectorised cost and gradient descent from Lab 3, and compute the exact minimum <span class="math inline">\(J_{\min}\)</span> with scikit-learn as a reference.</p>
-<div id="30ed69f4" class="cell" data-execution_count="4">
+<section id="tools-from-lab-1.3" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="tools-from-lab-1.3"><span class="header-section-number">4</span> Tools from Lab 1.3</h2>
+<p>We reuse the vectorised cost and gradient descent from Lab 1.3, and compute the exact minimum <span class="math inline">\(J_{\min}\)</span> with scikit-learn as a reference.</p>
+<div id="a2f879b9" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_cost(X, y, w, b):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Squared-error cost J(w,b).&quot;&quot;&quot;</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    err <span class="op">=</span> X <span class="op">@</span> w <span class="op">+</span> b <span class="op">-</span> y</span>
@@ -2518,7 +2518,7 @@ window.Quarto = {
 <section id="gradient-descent-on-the-raw-features" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="gradient-descent-on-the-raw-features"><span class="header-section-number">5</span> Gradient descent on the raw features</h2>
 <p>With raw features, <span class="math inline">\(\alpha = 2.7\times 10^{-5}\)</span> is about the largest stable learning rate (try <span class="math inline">\(3\times 10^{-5}\)</span>: gradient descent diverges). We run <span class="math inline">\(100\,000\)</span> iterations.</p>
-<div id="f4a0efaa" class="cell" data-execution_count="5">
+<div id="626748d6" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>w_raw, b_raw, J_hist_raw <span class="op">=</span> gradient_descent(X_train, y_train, alpha<span class="op">=</span><span class="fl">2.7e-5</span>, n_iters<span class="op">=</span><span class="dv">100_000</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;after 100,000 iterations: J = </span><span class="sc">{</span>J_hist_raw[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss">, &quot;</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f&quot;</span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> (J_hist_raw[<span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> J_min) <span class="op">/</span> J_min<span class="sc">:.1f}</span><span class="ss">% above J_min&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2544,7 +2544,7 @@ window.Quarto = {
 <section id="z-score-normalisation" class="level3" data-number="6.1">
 <h3 data-number="6.1" class="anchored" data-anchor-id="z-score-normalisation"><span class="header-section-number">6.1</span> Z-score normalisation</h3>
 <p><code>np.mean(X, axis=0)</code> averages over the rows, i.e. over the examples, and returns one value per column: the vector <span class="math inline">\((\mu_1, \dots, \mu_n)\)</span>. In <code>X - mu</code>, NumPy <strong>broadcasts</strong> the 1D array <code>mu</code> of shape <code>(n,)</code> over all rows, so <span class="math inline">\(\mu_j\)</span> is subtracted from every entry of column <span class="math inline">\(j\)</span>. The function also returns <span class="math inline">\(\boldsymbol\mu\)</span> and <span class="math inline">\(\boldsymbol\sigma\)</span>, because we need exactly the same values later to scale new data.</p>
-<div id="d179cc63" class="cell" data-execution_count="6">
+<div id="5a811151" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> zscore_normalise(X):</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Z-score normalisation of every column (feature) of X.</span></span>
@@ -2579,7 +2579,7 @@ standard deviations after scaling: [1. 1. 1. 1. 1. 1. 1. 1. 1. 1.]</code></pre>
 </div>
 <div id="callout-1" class="callout-1-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<div id="58fb3530" class="cell" data-execution_count="7">
+<div id="702d60fd" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> min_max_scale(X):</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Min-max normalisation of every column to [0, 1].&quot;&quot;&quot;</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    x_min, x_max <span class="op">=</span> X.<span class="bu">min</span>(axis<span class="op">=</span><span class="dv">0</span>), X.<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">0</span>)</span>
@@ -2594,7 +2594,7 @@ standard deviations after scaling: [1. 1. 1. 1. 1. 1. 1. 1. 1. 1.]</code></pre>
 </div>
 </div>
 <p>The plots below show cholesterol S1 and BMI before and after scaling, with the <strong>same scale on both axes</strong>. The raw data form a long, flat cloud; after scaling, both features vary over similar ranges. The dashed lines mark the box <span class="math inline">\([0, 1]^2\)</span> for min-max and <span class="math inline">\([-1, 1]^2\)</span> for mean normalisation.</p>
-<div id="dc5c1961" class="cell" data-execution_count="8">
+<div id="8d06a43e" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>j1, j2 <span class="op">=</span> feature_names.index(<span class="st">&#39;s1&#39;</span>), feature_names.index(<span class="st">&#39;bmi&#39;</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>scaled_versions <span class="op">=</span> [(<span class="st">&quot;min-max&quot;</span>, min_max_scale(X_train)[<span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">1</span>]),</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>                   (<span class="st">&quot;mean normalisation&quot;</span>, mean_normalise(X_train)[<span class="dv">0</span>], [<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>]),</span>
@@ -2629,7 +2629,7 @@ standard deviations after scaling: [1. 1. 1. 1. 1. 1. 1. 1. 1. 1.]</code></pre>
 <section id="gradient-descent-with-scaled-features" class="level2" data-number="7">
 <h2 data-number="7" class="anchored" data-anchor-id="gradient-descent-with-scaled-features"><span class="header-section-number">7</span> Gradient descent with scaled features</h2>
 <p>We now run gradient descent on the z-score scaled features. With scaled features, a learning rate around <span class="math inline">\(0.1\)</span> to <span class="math inline">\(0.3\)</span> is a good start; here we use <span class="math inline">\(\alpha = 0.3\)</span>.</p>
-<div id="f2dde868" class="cell" data-execution_count="9">
+<div id="f5319f78" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>w_norm, b_norm, J_hist_norm <span class="op">=</span> gradient_descent(X_norm, y_train, alpha<span class="op">=</span><span class="fl">0.3</span>, n_iters<span class="op">=</span><span class="dv">10_000</span>)</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>gap <span class="op">=</span> (J_hist_norm <span class="op">-</span> J_min) <span class="op">/</span> J_min</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;within 0.1% of J_min after </span><span class="sc">{</span>np<span class="sc">.</span>argmax(gap <span class="op">&lt;</span> <span class="fl">1e-3</span>)<span class="sc">}</span><span class="ss"> iterations&quot;</span>)</span>
@@ -2640,7 +2640,7 @@ after 10,000 iterations: J = 1429.8482, J_min = 1429.8482</code></pre>
 </div>
 </div>
 <p>Scaling does not change the smallest possible cost <span class="math inline">\(J_{\min}\)</span>, because the scaled features describe the same data in different units (see the next section). So we can compare both learning curves directly:</p>
-<div id="8edb4aee" class="cell" data-execution_count="10">
+<div id="eb83a899" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>t_raw <span class="op">=</span> np.arange(<span class="dv">1</span>, <span class="bu">len</span>(J_hist_raw) <span class="op">+</span> <span class="dv">1</span>)</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>t_norm <span class="op">=</span> np.arange(<span class="dv">1</span>, <span class="bu">len</span>(J_hist_norm) <span class="op">+</span> <span class="dv">1</span>)</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>plt.loglog(t_raw, J_hist_raw <span class="op">-</span> J_min, <span class="st">&#39;r-&#39;</span>, label<span class="op">=</span><span class="st">&#39;raw features, $</span><span class="ch">\\</span><span class="st">alpha = 2.7</span><span class="ch">\\</span><span class="st">times 10^{-5}$&#39;</span>)</span>
@@ -2668,7 +2668,7 @@ after 10,000 iterations: J = 1429.8482, J_min = 1429.8482</code></pre>
 = \sum_{j=1}^{n} \underbrace{\frac{w_j}{\sigma_j}}_{w_{j,\text{raw}}}\,x_j
 + \underbrace{\Big(b - \sum_{j=1}^{n}\frac{w_j\,\mu_j}{\sigma_j}\Big)}_{b_\text{raw}} .
 \]</span> So we can convert the weights learned on the scaled features back to the original units and compare them with scikit-learn, which was fitted on the raw features:</p>
-<div id="c02ad460" class="cell" data-execution_count="11">
+<div id="8e023ea9" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>w_back <span class="op">=</span> w_norm <span class="op">/</span> sigma</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>b_back <span class="op">=</span> b_norm <span class="op">-</span> np.<span class="bu">sum</span>(w_norm <span class="op">*</span> mu <span class="op">/</span> sigma)</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;converted back: b = </span><span class="sc">{</span>b_back<span class="sc">:.3f}</span><span class="ch">\n</span><span class="ss">  w = </span><span class="sc">{</span>w_back<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2698,7 +2698,7 @@ scikit-learn:   b = -334.567
 <p>A model trained on scaled features expects scaled inputs. A new example must be scaled with the <strong>same</strong> <span class="math inline">\(\boldsymbol\mu\)</span> and <span class="math inline">\(\boldsymbol\sigma\)</span> that were computed on the training set, never with statistics of the new data.</p>
 </div>
 </div>
-<div id="b5278add" class="cell" data-execution_count="12">
+<div id="1fdccf5b" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># age, sex, bmi, bp, s1, s2, s3, s4, s5, s6</span></span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>x_new <span class="op">=</span> np.array([<span class="dv">50</span>, <span class="dv">1</span>, <span class="fl">28.0</span>, <span class="dv">95</span>, <span class="dv">190</span>, <span class="dv">115</span>, <span class="dv">48</span>, <span class="fl">4.0</span>, <span class="fl">4.6</span>, <span class="dv">90</span>])</span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>x_new_scaled <span class="op">=</span> (x_new <span class="op">-</span> mu) <span class="op">/</span> sigma          <span class="co"># training mu and sigma!</span></span>
@@ -2716,7 +2716,7 @@ prediction (scikit-learn, raw): 166.70</code></pre>
 <section id="learning-curves-for-different-learning-rates" class="level3" data-number="10.1">
 <h3 data-number="10.1" class="anchored" data-anchor-id="learning-curves-for-different-learning-rates"><span class="header-section-number">10.1</span> Learning curves for different learning rates</h3>
 <p>The lecture suggests trying learning rates that grow by a factor of about 3. We run <span class="math inline">\(300\)</span> iterations for each and plot the learning curves.</p>
-<div id="f1177d02" class="cell" data-execution_count="13">
+<div id="c1edcb91" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> alpha <span class="kw">in</span> [<span class="fl">0.001</span>, <span class="fl">0.003</span>, <span class="fl">0.01</span>, <span class="fl">0.03</span>, <span class="fl">0.1</span>, <span class="fl">0.3</span>, <span class="fl">0.5</span>]:</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    _, _, J_hist <span class="op">=</span> gradient_descent(X_norm, y_train, alpha<span class="op">=</span>alpha, n_iters<span class="op">=</span><span class="dv">300</span>)</span>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    style <span class="op">=</span> <span class="st">&#39;--&#39;</span> <span class="cf">if</span> alpha <span class="op">==</span> <span class="fl">0.5</span> <span class="cf">else</span> <span class="st">&#39;-&#39;</span></span>
@@ -2747,7 +2747,7 @@ prediction (scikit-learn, raw): 166.70</code></pre>
 <p><span class="math inline">\(J\)</span> must decrease at every iteration. If it goes up, the two usual causes are</p>
 <ul>
 <li><strong><span class="math inline">\(\alpha\)</span> too large</strong>, as for <span class="math inline">\(\alpha = 0.5\)</span> above: use a smaller <span class="math inline">\(\alpha\)</span>;</li>
-<li><strong>a bug</strong>, for example <code>w = w + alpha * dJ_dw</code> instead of <code>w - ...</code> (Challenge 1 of Lab 3).</li>
+<li><strong>a bug</strong>, for example <code>w = w + alpha * dJ_dw</code> instead of <code>w - ...</code> (Challenge 1 of Lab 1.3).</li>
 </ul>
 <p>A useful debugging rule: with a sufficiently small <span class="math inline">\(\alpha\)</span>, <span class="math inline">\(J\)</span> <strong>must</strong> decrease at every iteration. If it does not, look for a bug.</p>
 </section>
@@ -2755,7 +2755,7 @@ prediction (scikit-learn, raw): 166.70</code></pre>
 <section id="feature-scaling-with-scikit-learn" class="level2" data-number="11">
 <h2 data-number="11" class="anchored" data-anchor-id="feature-scaling-with-scikit-learn"><span class="header-section-number">11</span> Feature scaling with scikit-learn</h2>
 <p><code>StandardScaler</code> performs z-score normalisation. <code>fit</code> computes <span class="math inline">\(\boldsymbol\mu\)</span> and <span class="math inline">\(\boldsymbol\sigma\)</span> from the training data and stores them in <code>mean_</code> and <code>scale_</code>; <code>transform</code> applies them; <code>fit_transform</code> does both. New data are only transformed, never fitted.</p>
-<div id="b227b93f" class="cell" data-execution_count="14">
+<div id="e9c13b46" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> StandardScaler()</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>X_norm_sk <span class="op">=</span> scaler.fit_transform(X_train)            <span class="co"># learn mu, sigma on the training data</span></span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;same scaled data:  </span><span class="sc">{</span>np<span class="sc">.</span>allclose(X_norm_sk, X_norm)<span class="sc">}</span><span class="ss">&quot;</span>)</span>

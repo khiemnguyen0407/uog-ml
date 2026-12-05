@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Khiem Nguyen">
-<meta name="dcterms.date" content="2026-10-28">
+<meta name="dcterms.date" content="2026-12-05">
 
-<title>Self-study Lab 9: Gradient Descent and scikit-learn for Logistic Regression</title>
+<title>Self-study Lab 2.3: Gradient Descent and scikit-learn for Logistic Regression</title>
 <style>
 
 span.smallcaps{font-variant: small-caps;}
@@ -2373,8 +2373,8 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Self-study Lab 9: Gradient Descent and scikit-learn for Logistic Regression</h1>
-<p class="subtitle lead">Lecture 3, Part 3a: Binary classification</p>
+<h1 class="title">Self-study Lab 2.3: Gradient Descent and scikit-learn for Logistic Regression</h1>
+<p class="subtitle lead">Lecture 2, Part 2a: Binary classification</p>
 </div>
 
 
@@ -2398,7 +2398,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">28 October 2026</p>
+      <p class="date">5 December 2026</p>
     </div>
   </div>
   
@@ -2422,7 +2422,7 @@ window.Quarto = {
 </section>
 <section id="tools" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="tools"><span class="header-section-number">2</span> Tools</h2>
-<div id="084261b3" class="cell" data-execution_count="1">
+<div id="eaa04ba6" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> load_breast_cancer</span>
@@ -2434,11 +2434,11 @@ window.Quarto = {
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>np.set_printoptions(precision<span class="op">=</span><span class="dv">3</span>, suppress<span class="op">=</span><span class="va">True</span>)   <span class="co"># print arrays with 3 decimals, no e-notation</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sigmoid(z):</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 7).&quot;&quot;&quot;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 2.1).&quot;&quot;&quot;</span></span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> np.exp(<span class="op">-</span>z))</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_cost(X, y, w, b):</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Logistic cost J(w, b), computed stably from z = X @ w + b (Lab 8).&quot;&quot;&quot;</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Logistic cost J(w, b), computed stably from z = X @ w + b (Lab 2.2).&quot;&quot;&quot;</span></span>
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> X <span class="op">@</span> w <span class="op">+</span> b</span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.mean(y <span class="op">*</span> np.logaddexp(<span class="dv">0</span>, <span class="op">-</span>z) <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> y) <span class="op">*</span> np.logaddexp(<span class="dv">0</span>, z))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -2446,7 +2446,7 @@ window.Quarto = {
 <section id="data" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="data"><span class="header-section-number">3</span> Data</h2>
 <p>We use the two-class data from the lecture: <span class="math inline">\(40\)</span> examples of each class with two features, drawn around two different centres. The classes overlap, so no straight line separates them perfectly.</p>
-<div id="96919615" class="cell" data-execution_count="2">
+<div id="56e71fcb" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">11</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>X_train <span class="op">=</span> np.vstack([rng.normal([<span class="op">-</span><span class="fl">1.0</span>, <span class="op">-</span><span class="fl">0.6</span>], <span class="fl">0.8</span>, size<span class="op">=</span>(<span class="dv">40</span>, <span class="dv">2</span>)),     <span class="co"># class 0</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>                     rng.normal([<span class="fl">1.0</span>, <span class="fl">0.8</span>], <span class="fl">0.8</span>, size<span class="op">=</span>(<span class="dv">40</span>, <span class="dv">2</span>))])      <span class="co"># class 1</span></span>
@@ -2479,8 +2479,8 @@ window.Quarto = {
 <h3 data-number="4.1" class="anchored" data-anchor-id="the-derivative-of-the-sigmoid"><span class="header-section-number">4.1</span> The derivative of the sigmoid</h3>
 <p>The key fact from the lecture is <span class="math display">\[
 g&#39;(z) = g(z)\big(1 - g(z)\big).
-\]</span> As in Labs 2 and 3, we check it against a central finite difference:</p>
-<div id="1c5fe72c" class="cell" data-execution_count="3">
+\]</span> As in Labs 1.2 and 1.3, we check it against a central finite difference:</p>
+<div id="c901a6a3" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> np.linspace(<span class="op">-</span><span class="dv">6</span>, <span class="dv">6</span>, <span class="dv">13</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>eps <span class="op">=</span> <span class="fl">1e-6</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>g_prime_fd <span class="op">=</span> (sigmoid(z <span class="op">+</span> eps) <span class="op">-</span> sigmoid(z <span class="op">-</span> eps)) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> eps)</span>
@@ -2499,8 +2499,8 @@ g&#39;(z) = g(z)\big(1 - g(z)\big).
 \frac{\partial J}{\partial w_j} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)\,x_j^{(i)},
 \qquad
 \frac{\partial J}{\partial b} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big).
-\]</span> These are the same formulas as for linear regression (Lab 3): <strong>error times input</strong>, averaged over the examples. What differs is the model inside them, <span class="math inline">\(f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)\)</span> instead of <span class="math inline">\(\mathbf w\cdot\mathbf x + b\)</span>.</p>
-<div id="269ec843" class="cell" data-execution_count="4">
+\]</span> These are the same formulas as for linear regression (Lab 1.3): <strong>error times input</strong>, averaged over the examples. What differs is the model inside them, <span class="math inline">\(f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)\)</span> instead of <span class="math inline">\(\mathbf w\cdot\mathbf x + b\)</span>.</p>
+<div id="2ec715af" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_gradient(X, y, w, b):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Gradient of the logistic cost: dJ/dw (shape (n,)) and dJ/db.&quot;&quot;&quot;</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    err <span class="op">=</span> sigmoid(X <span class="op">@</span> w <span class="op">+</span> b) <span class="op">-</span> y          <span class="co"># f - y, shape (m,)</span></span>
@@ -2525,8 +2525,8 @@ finite differences: dJ/dw = [-0.479 -0.616], dJ/db = 0.074901</code></pre>
 </section>
 <section id="gradient-descent" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="gradient-descent"><span class="header-section-number">5</span> Gradient descent</h2>
-<p>Gradient descent updates all parameters simultaneously, <span class="math inline">\(w_j \leftarrow w_j - \alpha\,\partial J/\partial w_j\)</span> and <span class="math inline">\(b \leftarrow b - \alpha\,\partial J/\partial b\)</span>. Compared with linear regression (Lab 3), only one line changes: the predictions are <code>sigmoid(X @ w + b)</code> instead of <code>X @ w + b</code>. This is the lecture’s function, extended to record the cost:</p>
-<div id="bc3d9f48" class="cell" data-execution_count="5">
+<p>Gradient descent updates all parameters simultaneously, <span class="math inline">\(w_j \leftarrow w_j - \alpha\,\partial J/\partial w_j\)</span> and <span class="math inline">\(b \leftarrow b - \alpha\,\partial J/\partial b\)</span>. Compared with linear regression (Lab 1.3), only one line changes: the predictions are <code>sigmoid(X @ w + b)</code> instead of <code>X @ w + b</code>. This is the lecture’s function, extended to record the cost:</p>
+<div id="677a7f03" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gradient_descent(X, y, alpha<span class="op">=</span><span class="fl">0.5</span>, n_iters<span class="op">=</span><span class="dv">1000</span>):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Batch gradient descent for logistic regression from w = 0, b = 0.&quot;&quot;&quot;</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    m, n <span class="op">=</span> X.shape</span>
@@ -2549,7 +2549,7 @@ scikit-learn:     w = [3.607 2.262], b = -0.198</code></pre>
 </div>
 </div>
 <p>As in the lecture, <span class="math inline">\(1000\)</span> iterations give <span class="math inline">\(\mathbf w = (3.60, 2.26)\)</span> and <span class="math inline">\(b = -0.20\)</span>, the same as scikit-learn without regularisation; the small differences disappear with more iterations.</p>
-<div id="b8213131" class="cell" data-execution_count="6">
+<div id="10618e39" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">4.5</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].semilogx(np.arange(<span class="dv">1</span>, <span class="bu">len</span>(J_hist) <span class="op">+</span> <span class="dv">1</span>), J_hist, <span class="st">&#39;b-&#39;</span>, lw<span class="op">=</span><span class="dv">2</span>)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>ax[<span class="dv">0</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">&#39;iteration (log scale)&#39;</span>, ylabel<span class="op">=</span><span class="st">&#39;$J(</span><span class="ch">\\</span><span class="st">mathbf</span><span class="sc">{w}</span><span class="st">, b)$&#39;</span>, title<span class="op">=</span><span class="st">&#39;learning curve, $</span><span class="ch">\\</span><span class="st">alpha = 0.5$&#39;</span>)</span>
@@ -2586,8 +2586,8 @@ scikit-learn:     w = [3.607 2.262], b = -0.198</code></pre>
 </section>
 <section id="perfectly-separable-data" class="level2" data-number="6">
 <h2 data-number="6" class="anchored" data-anchor-id="perfectly-separable-data"><span class="header-section-number">6</span> Perfectly separable data</h2>
-<p>The tumour data of Lab 7 are <strong>perfectly separable</strong>: one point separates all benign tumours from all malignant ones. Let us run gradient descent on them for longer and longer:</p>
-<div id="57f4e8bb" class="cell" data-execution_count="7">
+<p>The tumour data of Lab 2.1 are <strong>perfectly separable</strong>: one point separates all benign tumours from all malignant ones. Let us run gradient descent on them for longer and longer:</p>
+<div id="f3b17929" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>x_tumour <span class="op">=</span> np.array([<span class="fl">0.6</span>, <span class="fl">1.0</span>, <span class="fl">1.4</span>, <span class="fl">1.8</span>, <span class="fl">2.2</span>, <span class="fl">3.0</span>, <span class="fl">3.4</span>, <span class="fl">3.8</span>, <span class="fl">4.2</span>]).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>y_tumour <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>])</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2603,7 +2603,7 @@ scikit-learn:     w = [3.607 2.262], b = -0.198</code></pre>
 </div>
 <p>The boundary settles near <span class="math inline">\(2.6\)</span> cm, but <span class="math inline">\(w\)</span> and <span class="math inline">\(b\)</span> keep growing and <span class="math inline">\(J\)</span> keeps shrinking towards <span class="math inline">\(0\)</span>. The reason: once a boundary separates the classes, multiplying <span class="math inline">\(w\)</span> and <span class="math inline">\(b\)</span> by a factor larger than <span class="math inline">\(1\)</span> keeps the boundary but makes the sigmoid steeper, so every prediction moves closer to its correct label and <span class="math inline">\(J\)</span> decreases. The cost therefore has <strong>no minimum</strong>, and gradient descent never stops improving.</p>
 <p>scikit-learn behaves in the same way:</p>
-<div id="10ad760b" class="cell" data-execution_count="8">
+<div id="59705695" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> C <span class="kw">in</span> [<span class="fl">1e10</span>, <span class="fl">1.0</span>]:</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> LogisticRegression(C<span class="op">=</span>C, max_iter<span class="op">=</span><span class="dv">1000</span>).fit(x_tumour, y_tumour)</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    w_sk, b_sk <span class="op">=</span> model.coef_[<span class="dv">0</span>, <span class="dv">0</span>], model.intercept_[<span class="dv">0</span>]</span>
@@ -2615,14 +2615,14 @@ scikit-learn, C = 1: w =   1.43, b =   -3.77, boundary at x = 2.63</code></pre>
 </div>
 <ul>
 <li>Without regularisation (<span class="math inline">\(C = 10^{10}\)</span>), the solver simply stops at some large <span class="math inline">\((w, b)\)</span> once the gradient is tiny.</li>
-<li>With the default regularisation (<span class="math inline">\(C = 1\)</span>), the weights stay small and the solution is unique (Lecture 4).</li>
+<li>With the default regularisation (<span class="math inline">\(C = 1\)</span>), the weights stay small and the solution is unique (Lecture 3).</li>
 </ul>
 <p>All the boundaries lie near <span class="math inline">\(2.6\)</span> cm, but the parameters differ widely. On separable data, compare decision boundaries or predictions, not parameters.</p>
 </section>
 <section id="logistic-regression-with-scikit-learn" class="level2" data-number="7">
 <h2 data-number="7" class="anchored" data-anchor-id="logistic-regression-with-scikit-learn"><span class="header-section-number">7</span> Logistic regression with scikit-learn</h2>
 <p>We finish with the lecture’s scikit-learn workflow on the breast-cancer data, with two features: the mean radius and the mean texture.</p>
-<div id="bd1bbfa5" class="cell" data-execution_count="9">
+<div id="f40c56c4" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>cancer <span class="op">=</span> load_breast_cancer()</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> cancer.data[:, :<span class="dv">2</span>]                  <span class="co"># mean radius, mean texture</span></span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> cancer.target                   <span class="co"># 1 = malignant (scikit-learn codes it as 0)</span></span>
@@ -2646,7 +2646,7 @@ baseline (always benign): 0.629</code></pre>
 </div>
 <ul>
 <li><code>train_test_split(..., stratify=y)</code> keeps the same fraction of malignant tumours in the training and test sets. The test set is used only for evaluation.</li>
-<li>The <strong>pipeline</strong> learns the scaling statistics on the training data and applies the same scaling to new data (Lab 4).</li>
+<li>The <strong>pipeline</strong> learns the scaling statistics on the training data and applies the same scaling to new data (Lab 1.4).</li>
 <li><code>predict</code> uses the threshold <span class="math inline">\(0.5\)</span>; <code>predict_proba</code> returns one column per class; <code>score</code> returns the <strong>accuracy</strong>, the fraction of correct predictions.</li>
 <li>Always compare with a <strong>baseline</strong>: predicting “benign” for every tumour is already right <span class="math inline">\(62.9\%\)</span> of the time. Our model reaches <span class="math inline">\(92.3\%\)</span>; with all 30 features, <span class="math inline">\(98.6\%\)</span> (Challenge 4).</li>
 </ul>
@@ -2657,7 +2657,7 @@ baseline (always benign): 0.629</code></pre>
 <li>a <strong>missed tumour</strong>: a malignant tumour predicted benign (<span class="math inline">\(y = 1\)</span>, <span class="math inline">\(\hat y = 0\)</span>);</li>
 <li>a <strong>false alarm</strong>: a benign tumour predicted malignant (<span class="math inline">\(y = 0\)</span>, <span class="math inline">\(\hat y = 1\)</span>).</li>
 </ul>
-<div id="ecdcc3a7" class="cell" data-execution_count="10">
+<div id="a519f8a7" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>p_malignant <span class="op">=</span> model.predict_proba(X_te)[:, <span class="dv">1</span>]</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> tau <span class="kw">in</span> [<span class="fl">0.3</span>, <span class="fl">0.5</span>, <span class="fl">0.7</span>]:</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    y_hat <span class="op">=</span> (p_malignant <span class="op">&gt;=</span> tau).astype(<span class="bu">int</span>)</span>
@@ -2684,7 +2684,7 @@ tau = 0.7: accuracy 0.895, missed tumours 14, false alarms  1</code></pre>
 <div class="callout-body-container callout-body">
 <ul>
 <li><code>LogisticRegression</code> is <strong>regularised</strong> by default (<span class="math inline">\(C = 1\)</span>). A very large <span class="math inline">\(C\)</span>, such as <code>C=1e10</code>, switches regularisation off. The lecture’s <code>C=np.inf</code> does the same, but scikit-learn 1.8 then prints a misleading warning. Older code uses <code>penalty=None</code>, which is deprecated since version 1.8.</li>
-<li>For two classes, <code>coef_</code> has shape <code>(1, n)</code> and <code>intercept_</code> has shape <code>(1,)</code>. Lab 10 covers more than two classes.</li>
+<li>For two classes, <code>coef_</code> has shape <code>(1, n)</code> and <code>intercept_</code> has shape <code>(1,)</code>. Lab 2.4 covers more than two classes.</li>
 </ul>
 </div>
 </div>
@@ -2695,7 +2695,7 @@ tau = 0.7: accuracy 0.895, missed tumours 14, false alarms  1</code></pre>
 <ol type="1">
 <li>Change the update to <code>w = w + alpha * X.T @ err / m</code> (and the same for <code>b</code>) and plot the learning curve. What do you see?</li>
 <li>Train on the two-class data with <span class="math inline">\(\alpha = 0.05\)</span> and <span class="math inline">\(\alpha = 5\)</span>, and plot both learning curves. What changes?</li>
-<li>Use <code>gradient_descent</code> on the ten-example data of Lab 8. Do you reach the minimum <span class="math inline">\((w, b) \approx (1.35, -3.72)\)</span>?</li>
+<li>Use <code>gradient_descent</code> on the ten-example data of Lab 2.2. Do you reach the minimum <span class="math inline">\((w, b) \approx (1.35, -3.72)\)</span>?</li>
 <li>Repeat the scikit-learn workflow with all 30 features (<code>cancer.data</code>). What is the test accuracy?</li>
 <li>Find the largest threshold <span class="math inline">\(\tau\)</span> for which no malignant tumour in the test set is missed. How many false alarms does it cause?</li>
 </ol>
@@ -2708,7 +2708,7 @@ tau = 0.7: accuracy 0.895, missed tumours 14, false alarms  1</code></pre>
 <li>On overlapping classes, gradient descent and unregularised scikit-learn agree. On perfectly separable data, <span class="math inline">\(J\)</span> has no minimum: the parameters grow without bound while the boundary settles. Regularisation (scikit-learn’s default) makes the solution unique.</li>
 <li>scikit-learn: <code>make_pipeline(StandardScaler(), LogisticRegression())</code>, then <code>fit</code>, <code>predict</code>, <code>predict_proba</code> and <code>score</code>. Compare with a baseline and choose the threshold for the application.</li>
 </ul>
-<p><strong>Next (Lab 10):</strong> more than two classes.</p>
+<p><strong>Next (Lab 2.4):</strong> more than two classes.</p>
 </section>
 
 </main>

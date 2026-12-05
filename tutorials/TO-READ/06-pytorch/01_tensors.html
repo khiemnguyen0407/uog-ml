@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Khiem Nguyen">
-<meta name="dcterms.date" content="2026-10-25">
+<meta name="dcterms.date" content="2026-12-05">
 
-<title>Tensors in PyTorch</title>
+<title>Self-study Lab 6.1: Tensors in PyTorch</title>
 <style>
 
 span.smallcaps{font-variant: small-caps;}
@@ -2389,8 +2389,8 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Tensors in PyTorch</h1>
-<p class="subtitle lead">Introduction to PyTorch, Part 1</p>
+<h1 class="title">Self-study Lab 6.1: Tensors in PyTorch</h1>
+<p class="subtitle lead">Lecture 6: PyTorch</p>
 </div>
 
 
@@ -2414,7 +2414,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">25 October 2026</p>
+      <p class="date">5 December 2026</p>
     </div>
   </div>
   
@@ -2473,7 +2473,7 @@ Figure 1: Tensors of increasing number of dimensions. A batch of grayscale imag
 <section id="creating-tensors" class="level2" data-number="2.1">
 <h2 data-number="2.1" class="anchored" data-anchor-id="creating-tensors"><span class="header-section-number">2.1</span> Creating tensors</h2>
 <p>We create a tensor in much the same way as we create a NumPy array. We can also create a tensor from an existing NumPy array.</p>
-<div id="fe3461b8" class="cell" data-execution_count="1">
+<div id="42f6c7df" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2482,7 +2482,7 @@ Figure 1: Tensors of increasing number of dimensions. A batch of grayscale imag
 <pre><code>PyTorch version: 2.13.0+cu132</code></pre>
 </div>
 </div>
-<div id="7fa472a1" class="cell" data-execution_count="2">
+<div id="d69e7561" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> [[<span class="dv">1</span>, <span class="dv">2</span>], [<span class="dv">3</span>, <span class="dv">4</span>]]</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>x_data <span class="op">=</span> torch.tensor(data)     <span class="co"># compare with x = np.array(data)</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(x_data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2491,7 +2491,7 @@ Figure 1: Tensors of increasing number of dimensions. A batch of grayscale imag
         [3, 4]])</code></pre>
 </div>
 </div>
-<div id="41e80e37" class="cell" data-execution_count="3">
+<div id="22cb4c96" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>np_array <span class="op">=</span> np.array(data)               <span class="co"># create a NumPy array</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>x_np <span class="op">=</span> torch.from_numpy(np_array)       <span class="co"># convert the NumPy array to a tensor</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(x_np)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2501,7 +2501,7 @@ Figure 1: Tensors of increasing number of dimensions. A batch of grayscale imag
 </div>
 </div>
 <p>PyTorch also provides the familiar <em>factory functions</em> from NumPy. Note that PyTorch calls the shape of a tensor its <code>size</code>, so the keyword argument is <code>size</code> rather than <code>shape</code>. You can also simply pass the dimensions as positional arguments, e.g. <code>torch.ones(2, 3)</code>.</p>
-<div id="8e2008bc" class="cell" data-execution_count="4">
+<div id="6d52cbfa" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># keyword argument &quot;size&quot;; NumPy uses &quot;shape&quot;</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>ones_tensor <span class="op">=</span> torch.ones(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">3</span>))</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>zeros_tensor <span class="op">=</span> torch.zeros((<span class="dv">2</span>, <span class="dv">3</span>))          <span class="co"># the keyword is optional</span></span>
@@ -2526,12 +2526,12 @@ tensor([[0., 0., 0.],
         [0., 0., 0.]])
 
 rand_tensor =
-tensor([[0.9265, 0.6495, 0.1762],
-        [0.6133, 0.6140, 0.6206]])
+tensor([[0.7645, 0.8881, 0.3944],
+        [0.3672, 0.0898, 0.1601]])
 
 randn_tensor =
-tensor([[-0.4637, -1.0856,  0.3529],
-        [ 1.0116,  1.3335,  0.3419]])
+tensor([[ 1.2794,  0.7894,  0.7962],
+        [-0.1539,  0.6072, -0.1659]])
 
 two_tensor =
 tensor([[2., 2., 2.],
@@ -2539,7 +2539,7 @@ tensor([[2., 2., 2.],
 </div>
 </div>
 <p>Two more factory functions that we will use a lot in the coming notebooks are <code>torch.arange()</code> (evenly spaced values with a given <em>step</em>) and <code>torch.linspace()</code> (a given <em>number</em> of evenly spaced values between two end points).</p>
-<div id="2a1fdd3c" class="cell" data-execution_count="5">
+<div id="fdecc4ff" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(torch.arange(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">2</span>))           <span class="co"># start, end (exclusive), step</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(torch.linspace(<span class="dv">0</span>, <span class="dv">1</span>, steps<span class="op">=</span><span class="dv">5</span>))    <span class="co"># start, end (inclusive), number of points</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -2548,7 +2548,7 @@ tensor([0.0000, 0.2500, 0.5000, 0.7500, 1.0000])</code></pre>
 </div>
 </div>
 <p>Just like in NumPy, there are <code>torch.ones_like()</code>, <code>torch.zeros_like()</code> and <code>torch.rand_like()</code>. These functions create a new tensor with the same shape (and, unless you say otherwise, the same data type) as the tensor you pass in. For example, <code>torch.ones_like(x)</code> creates a tensor filled with <span class="math inline">\(1\)</span> whose shape is taken from <code>x</code>.</p>
-<div id="cb69df4a" class="cell" data-execution_count="6">
+<div id="8536ab83" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># We can specify the data type explicitly. Converting floating-point values to an</span></span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co"># integer type truncates them towards zero: 4.4 -&gt; 4, 5.6 -&gt; 5, 6.5 -&gt; 6.</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.tensor([[<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>], [<span class="fl">4.4</span>, <span class="fl">5.6</span>, <span class="fl">6.5</span>]], dtype<span class="op">=</span>torch.int16)</span>
@@ -2571,11 +2571,11 @@ tensor([[1, 1, 1],
         [1, 1, 1]], dtype=torch.int16)
 
 x_rand =
-tensor([[0.2548, 0.0339, 0.4177],
-        [0.8027, 0.1786, 0.1049]])</code></pre>
+tensor([[0.9593, 0.4230, 0.2201],
+        [0.9866, 0.3376, 0.4525]])</code></pre>
 </div>
 </div>
-<div id="27b3e98a" class="cell" data-execution_count="7">
+<div id="ee4cabbb" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># What happens if we forget the dtype?</span></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="co"># (We catch the error so that the notebook keeps running.)</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
@@ -2590,7 +2590,7 @@ tensor([[0.2548, 0.0339, 0.4177],
 <section id="attributes-of-a-tensor" class="level2" data-number="2.2">
 <h2 data-number="2.2" class="anchored" data-anchor-id="attributes-of-a-tensor"><span class="header-section-number">2.2</span> Attributes of a tensor</h2>
 <p>A tensor has many attributes. The three that you will use most often are its <strong>shape</strong>, its <strong>data type</strong> (<code>dtype</code>) and the <strong>device</strong> on which it is stored.</p>
-<div id="ea4311a4" class="cell" data-execution_count="8">
+<div id="79f1eafe" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>tensor <span class="op">=</span> torch.rand(<span class="dv">3</span>, <span class="dv">4</span>)</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Shape of tensor: </span><span class="sc">{</span>tensor<span class="sc">.</span>shape<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Datatype of tensor: </span><span class="sc">{</span>tensor<span class="sc">.</span>dtype<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2605,7 +2605,7 @@ Device tensor is stored on: cpu</code></pre>
 <h3 data-number="2.2.1" class="anchored" data-anchor-id="cpu-or-gpu"><span class="header-section-number">2.2.1</span> CPU or GPU?</h3>
 <p>A tensor can be stored in the main memory and processed by the CPU, or stored in GPU memory and processed by the GPU. If the tensor lives on the CPU, its device is <code>cpu</code>; if it lives on an NVIDIA GPU, its device is <code>cuda</code> (more precisely <code>cuda:0</code> for the first GPU). Apple-silicon Macs offer a GPU backend called <code>mps</code>.</p>
 <p>By default, tensors are created on the CPU. A common and portable pattern is to choose the best available device once, at the beginning of a script, and then either create tensors directly on that device or move them there with the <code>.to()</code> method. Keep in mind that copying large tensors between devices can be expensive in terms of time and memory.</p>
-<div id="b7448b15" class="cell" data-execution_count="9">
+<div id="7fa9875d" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Choose the best available device. This cell runs on every machine:</span></span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="co"># it uses an NVIDIA GPU if there is one, then an Apple-silicon GPU, otherwise the CPU.</span></span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> torch.cuda.is_available():</span>
@@ -2651,7 +2651,7 @@ Note
 <section id="indexing-and-slicing" class="level2" data-number="3.1">
 <h2 data-number="3.1" class="anchored" data-anchor-id="indexing-and-slicing"><span class="header-section-number">3.1</span> Indexing and slicing</h2>
 <p>Indexing and slicing work exactly as in NumPy. The ellipsis <code>...</code> stands for “all the remaining dimensions”, so <code>tensor[..., -1]</code> selects the last entry along the last dimension, whatever the number of dimensions is.</p>
-<div id="c125031b" class="cell" data-execution_count="10">
+<div id="89d09626" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>tensor <span class="op">=</span> torch.ones((<span class="dv">4</span>, <span class="dv">4</span>))</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;First row: </span><span class="sc">{</span>tensor[<span class="dv">0</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;First column: </span><span class="sc">{</span>tensor[:, <span class="dv">0</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2662,7 +2662,7 @@ First column: tensor([1., 1., 1., 1.])
 Last column: tensor([1., 1., 1., 1.])</code></pre>
 </div>
 </div>
-<div id="9f44f667" class="cell" data-execution_count="11">
+<div id="38bae090" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change all the values in the second column to 0</span></span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>tensor[:, <span class="dv">1</span>] <span class="op">=</span> <span class="dv">0</span></span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(tensor)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2683,7 +2683,7 @@ Last column: tensor([1., 1., 1., 1.])</code></pre>
 <li><code>squeeze()</code> and <code>unsqueeze()</code>: remove dimensions of size <span class="math inline">\(1\)</span>, or insert a new dimension of size <span class="math inline">\(1\)</span>.</li>
 <li><code>.T</code>: the transpose of a 2-D tensor.</li>
 </ul>
-<div id="3c59567c" class="cell" data-execution_count="12">
+<div id="fef9b444" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.arange(<span class="dv">12</span>)            <span class="co"># tensor([0, 1, ..., 11]) with shape (12,)</span></span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>A <span class="op">=</span> x.reshape(<span class="dv">3</span>, <span class="dv">4</span>)             <span class="co"># shape (3, 4)</span></span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>B <span class="op">=</span> x.view(<span class="dv">4</span>, <span class="dv">3</span>)                <span class="co"># shape (4, 3), shares the data with x</span></span>
@@ -2717,7 +2717,7 @@ A.T.shape             = torch.Size([4, 3])</code></pre>
 <li><a href="https://pytorch.org/docs/stable/generated/torch.cat.html">torch.cat</a></li>
 <li><a href="https://pytorch.org/docs/stable/generated/torch.stack.html">torch.stack</a></li>
 </ul>
-<div id="7efe02cf" class="cell" data-execution_count="13">
+<div id="ba4c4ce6" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>t1 <span class="op">=</span> torch.cat([tensor, tensor, tensor], dim<span class="op">=</span><span class="dv">1</span>)     <span class="co"># join along the columns</span></span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;torch.cat:   </span><span class="sc">{</span>tensor<span class="sc">.</span>shape<span class="sc">}</span><span class="ss"> x 3 -&gt; </span><span class="sc">{</span>t1<span class="sc">.</span>shape<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(t1)</span>
@@ -2738,7 +2738,7 @@ torch.stack: torch.Size([4, 4]) x 3 -&gt; torch.Size([3, 4, 4])</code></pre>
 <section id="arithmetic-operations" class="level2" data-number="3.4">
 <h2 data-number="3.4" class="anchored" data-anchor-id="arithmetic-operations"><span class="header-section-number">3.4</span> Arithmetic operations</h2>
 <p>Just like in NumPy, all standard arithmetic operators act <strong>element-wise</strong>.</p>
-<div id="9b43fa2e" class="cell" data-execution_count="14">
+<div id="deeb9396" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> torch.tensor([<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>])</span>
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> torch.tensor([<span class="dv">4</span>, <span class="dv">5</span>, <span class="dv">6</span>])</span>
 <span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;a + b = </span><span class="sc">{</span>a <span class="op">+</span> b<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2753,7 +2753,7 @@ a / b = tensor([0.2500, 0.4000, 0.5000])</code></pre>
 </div>
 </div>
 <p>Each operator also exists as a method (and as a function in the <code>torch</code> namespace). The operators are usually more convenient, but you will see both styles in other people’s code.</p>
-<div id="d82199c3" class="cell" data-execution_count="15">
+<div id="128a16b1" class="cell" data-execution_count="15">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;a + b = </span><span class="sc">{</span>a<span class="sc">.</span>add(b)<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;a - b = </span><span class="sc">{</span>a<span class="sc">.</span>sub(b)<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;a * b = </span><span class="sc">{</span>a<span class="sc">.</span>mul(b)<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2766,7 +2766,7 @@ a / b = tensor([0.2500, 0.4000, 0.5000])</code></pre>
 </div>
 </div>
 <p>Matrix multiplication between two 2-D tensors is written with the <code>@</code> operator or the <code>matmul()</code> method. Be careful: <code>*</code> is the element-wise product, <strong>not</strong> matrix multiplication.</p>
-<div id="9fcebce8" class="cell" data-execution_count="16">
+<div id="2048358b" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>a <span class="op">=</span> torch.tensor([[<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>], [<span class="dv">4</span>, <span class="dv">5</span>, <span class="dv">6</span>]], dtype<span class="op">=</span>torch.float32)   <span class="co"># shape (2, 3)</span></span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="co"># shape (3, 4), float32 by default</span></span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> torch.ones(size<span class="op">=</span>(<span class="dv">3</span>, <span class="dv">4</span>))</span>
@@ -2783,7 +2783,7 @@ tensor([[ 6.,  6.,  6.,  6.],
 </div>
 </div>
 <p>Both operands of a matrix multiplication must have the <strong>same data type</strong>. If we had written <code>a = torch.tensor([[1, 2, 3], [4, 5, 6]])</code> without a <code>dtype</code>, PyTorch would have inferred an integer type, and the product with the floating-point tensor <code>b</code> would fail. We will come back to this pitfall at the end of the notebook.</p>
-<div id="33220fc2" class="cell" data-execution_count="17">
+<div id="8785fb02" class="cell" data-execution_count="17">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>a_int <span class="op">=</span> torch.tensor([[<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>], [<span class="dv">4</span>, <span class="dv">5</span>, <span class="dv">6</span>]])      <span class="co"># dtype inferred as torch.int64</span></span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    a_int <span class="op">@</span> b</span>
@@ -2797,7 +2797,7 @@ tensor([[ 6.,  6.,  6.,  6.],
 <section id="broadcasting" class="level2" data-number="3.5">
 <h2 data-number="3.5" class="anchored" data-anchor-id="broadcasting"><span class="header-section-number">3.5</span> Broadcasting</h2>
 <p>As in NumPy, an element-wise operation between two tensors of <em>different</em> shapes is still possible if the shapes are compatible. PyTorch compares the shapes from the last dimension backwards: two dimensions are compatible if they are equal or if one of them is <span class="math inline">\(1\)</span> (a missing dimension counts as <span class="math inline">\(1\)</span>). The smaller tensor is then (virtually) repeated, or <em>broadcast</em>, to match the larger one. Broadcasting is used all the time in machine learning code, for example to standardise features (notebook 3) or to normalise probabilities (notebook 4).</p>
-<div id="09bae30f" class="cell" data-execution_count="18">
+<div id="d92dec74" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> torch.tensor([[<span class="fl">1.</span>, <span class="fl">2.</span>, <span class="fl">3.</span>],</span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>                  [<span class="fl">4.</span>, <span class="fl">5.</span>, <span class="fl">6.</span>]])                <span class="co"># shape (2, 3)</span></span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2823,7 +2823,7 @@ tensor([[0.1667, 0.3333, 0.5000],
 <section id="aggregation" class="level2" data-number="3.6">
 <h2 data-number="3.6" class="anchored" data-anchor-id="aggregation"><span class="header-section-number">3.6</span> Aggregation</h2>
 <p>By now you have probably noticed that a lot of PyTorch mirrors NumPy, so we will stop repeating “just like in NumPy”. As with the arithmetic operations, aggregations can be called as methods of a tensor or as functions in the <code>torch</code> namespace. The argument <code>dim</code> plays the role of NumPy’s <code>axis</code>: the given dimension is <em>collapsed</em>.</p>
-<div id="96ce4e2d" class="cell" data-execution_count="19">
+<div id="9484870e" class="cell" data-execution_count="19">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.ones(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>))</span>
 <span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;torch.sum(x) = </span><span class="sc">{</span>torch<span class="sc">.</span><span class="bu">sum</span>(x)<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x.sum()      = </span><span class="sc">{</span>x<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ch">\n</span><span class="ss">&quot;</span>)</span>
@@ -2851,7 +2851,7 @@ y.argmax(dim=1)     = tensor([1, 0])</code></pre>
 </div>
 </div>
 <p><strong>Single-element tensors.</strong> If a tensor contains exactly one element, for example after summing all its values, we can convert it to a plain Python number with <code>item()</code>. We will use this all the time to print the value of a loss function.</p>
-<div id="df2a61f5" class="cell" data-execution_count="20">
+<div id="4fa3673e" class="cell" data-execution_count="20">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.ones(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">3</span>))</span>
 <span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> x.<span class="bu">sum</span>()</span>
 <span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>agg_item <span class="op">=</span> agg.item()</span>
@@ -2863,7 +2863,7 @@ y.argmax(dim=1)     = tensor([1, 0])</code></pre>
 </div>
 </div>
 <p><strong>In-place operations.</strong> Operations that store their result in the operand itself are called <em>in-place</em> operations. They are denoted by a trailing underscore <code>_</code>. For example, <code>x.copy_(y)</code> and <code>x.t_()</code> change <code>x</code>.</p>
-<div id="bd99c735" class="cell" data-execution_count="21">
+<div id="bbe4c52e" class="cell" data-execution_count="21">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.ones(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">3</span>))</span>
 <span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>x.add_(<span class="dv">5</span>)       <span class="co"># in-place: equivalent to x += 5</span></span>
 <span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(x)</span>
@@ -2898,7 +2898,7 @@ Warning
 <p>A tensor on the CPU and a NumPy array can <strong>share the same underlying memory</strong>. In that case, changing one also changes the other.</p>
 <section id="from-a-tensor-to-a-numpy-array" class="level2" data-number="4.1">
 <h2 data-number="4.1" class="anchored" data-anchor-id="from-a-tensor-to-a-numpy-array"><span class="header-section-number">4.1</span> From a tensor to a NumPy array</h2>
-<div id="a31215e3" class="cell" data-execution_count="22">
+<div id="b20c69ec" class="cell" data-execution_count="22">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>x_torch <span class="op">=</span> torch.ones(<span class="dv">5</span>)                 <span class="co"># a PyTorch tensor</span></span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>x_numpy <span class="op">=</span> x_torch.numpy()               <span class="co"># a NumPy array sharing the same memory</span></span>
 <span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2917,7 +2917,7 @@ str(x_numpy)  = [1. 1. 1. 1. 1.]</code></pre>
 </div>
 </div>
 <p>A change in the tensor is reflected in the NumPy array:</p>
-<div id="1b45da54" class="cell" data-execution_count="23">
+<div id="5b0b17f6" class="cell" data-execution_count="23">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>x_torch.add_(<span class="dv">1</span>)</span>
 <span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x_torch = </span><span class="sc">{</span><span class="bu">repr</span>(x_torch)<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x_numpy = </span><span class="sc">{</span><span class="bu">repr</span>(x_numpy)<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2930,7 +2930,7 @@ x_numpy = array([2., 2., 2., 2., 2.], dtype=float32)</code></pre>
 <section id="from-a-numpy-array-to-a-tensor" class="level2" data-number="4.2">
 <h2 data-number="4.2" class="anchored" data-anchor-id="from-a-numpy-array-to-a-tensor"><span class="header-section-number">4.2</span> From a NumPy array to a tensor</h2>
 <p><code>torch.from_numpy()</code> also shares memory, so a change in the NumPy array is reflected in the tensor. By contrast, <code>torch.tensor()</code> always <strong>copies</strong> the data.</p>
-<div id="141104d3" class="cell" data-execution_count="24">
+<div id="275467cc" class="cell" data-execution_count="24">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>y_numpy <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> np.ones(<span class="dv">5</span>)</span>
 <span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>y_torch <span class="op">=</span> torch.from_numpy(y_numpy)     <span class="co"># shares memory with y_numpy</span></span>
 <span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>y_copy <span class="op">=</span> torch.tensor(y_numpy)          <span class="co"># an independent copy</span></span>
@@ -2954,7 +2954,7 @@ y_copy  = tensor([2., 2., 2., 2., 2.], dtype=torch.float64)</code></pre>
 <li>a NumPy array created with default settings is <code>float64</code>, so <code>torch.from_numpy()</code> produces a <code>float64</code> tensor;</li>
 <li>a tensor created with default settings is <code>float32</code>, so <code>.numpy()</code> produces a <code>float32</code> array.</li>
 </ul>
-<div id="1d73c701" class="cell" data-execution_count="25">
+<div id="15df4e12" class="cell" data-execution_count="25">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>x_numpy <span class="op">=</span> np.random.rand(<span class="dv">3</span>, <span class="dv">2</span>)</span>
 <span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>x_torch <span class="op">=</span> torch.from_numpy(x_numpy)</span>
 <span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x_numpy.dtype = </span><span class="sc">{</span>x_numpy<span class="sc">.</span>dtype<span class="sc">}</span><span class="ss">&quot;</span>)</span>
@@ -2973,7 +2973,7 @@ x_numpy.dtype = float32</code></pre>
 </div>
 </div>
 <p>For element-wise operations, PyTorch silently <em>promotes</em> the result to the “larger” type:</p>
-<div id="f9959d9b" class="cell" data-execution_count="26">
+<div id="c5ae211a" class="cell" data-execution_count="26">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb51"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> torch.rand(size<span class="op">=</span>(<span class="dv">3</span>, <span class="dv">2</span>))                     <span class="co"># float32</span></span>
 <span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> torch.from_numpy(np.ones(shape<span class="op">=</span>(<span class="dv">3</span>, <span class="dv">2</span>)))     <span class="co"># float64</span></span>
 <span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>((x <span class="op">+</span> y).dtype)                            <span class="co"># promoted to float64</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2982,7 +2982,7 @@ x_numpy.dtype = float32</code></pre>
 </div>
 </div>
 <p><strong>But</strong> matrix multiplication, and therefore every <code>nn.Linear</code> layer, does <em>not</em> promote: it requires both operands to have the same type. The parameters of a PyTorch model are <code>float32</code> by default, so feeding a model with <code>float64</code> data that came straight from NumPy is one of the most common errors in practice. The remedy is to convert the data explicitly, either with <code>.float()</code> (or <code>.to(torch.float32)</code>) on the tensor, or with <code>.astype(np.float32)</code> on the NumPy array before the conversion.</p>
-<div id="f65a7c67" class="cell" data-execution_count="27">
+<div id="6ce2fa5d" class="cell" data-execution_count="27">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>W <span class="op">=</span> torch.rand(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">4</span>))                     <span class="co"># float32, like the weights of a model</span></span>
 <span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> torch.from_numpy(np.random.rand(<span class="dv">3</span>, <span class="dv">2</span>))      <span class="co"># float64, straight from NumPy</span></span>
 <span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>

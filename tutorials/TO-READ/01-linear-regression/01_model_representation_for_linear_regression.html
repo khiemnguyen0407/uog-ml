@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Khiem Nguyen">
-<meta name="dcterms.date" content="2026-10-27">
+<meta name="dcterms.date" content="2026-12-05">
 
-<title>Self-study Lab 1: Model Representation for Linear Regression</title>
+<title>Self-study Lab 1.1: Model Representation for Linear Regression</title>
 <style>
 
 span.smallcaps{font-variant: small-caps;}
@@ -2370,8 +2370,8 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Self-study Lab 1: Model Representation for Linear Regression</h1>
-<p class="subtitle lead">Lecture 2, Part 2a: Linear regression with one feature</p>
+<h1 class="title">Self-study Lab 1.1: Model Representation for Linear Regression</h1>
+<p class="subtitle lead">Lecture 1, Part 1a: Linear regression with one feature</p>
 </div>
 
 
@@ -2395,7 +2395,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">27 October 2026</p>
+      <p class="date">5 December 2026</p>
     </div>
   </div>
   
@@ -2428,7 +2428,7 @@ window.Quarto = {
 <li><strong>scikit-learn</strong>, a machine learning library. Here we only use it to load the data set;</li>
 <li>the standard module <strong>timeit</strong>, to measure running times.</li>
 </ul>
-<div id="d7ff5559" class="cell" data-execution_count="1">
+<div id="6f3b76c8" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> timeit</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
@@ -2446,7 +2446,7 @@ window.Quarto = {
 <section id="loading-the-data" class="level3" data-number="3.1">
 <h3 data-number="3.1" class="anchored" data-anchor-id="loading-the-data"><span class="header-section-number">3.1</span> Loading the data</h3>
 <p>The data set ships with scikit-learn. The option <code>scaled=False</code> returns the original measurements, as shown in the lecture (it requires scikit-learn 1.1 or newer).</p>
-<div id="a8b73737" class="cell" data-execution_count="2">
+<div id="120f3266" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>diabetes <span class="op">=</span> load_diabetes(scaled<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(diabetes.feature_names)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(diabetes.data.shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2456,7 +2456,7 @@ window.Quarto = {
 </div>
 </div>
 <p><code>diabetes.data</code> is a 2D array with one row per patient and one column per feature. We pick the BMI column by its name and store the targets in <code>y_train</code>. Both are one-dimensional NumPy arrays.</p>
-<div id="39056ee2" class="cell" data-execution_count="3">
+<div id="03f510c3" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>bmi_column <span class="op">=</span> diabetes.feature_names.index(<span class="st">&#39;bmi&#39;</span>)   <span class="co"># = 2</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>x_train <span class="op">=</span> diabetes.data[:, bmi_column]             <span class="co"># all rows, BMI column</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>y_train <span class="op">=</span> diabetes.target</span>
@@ -2472,7 +2472,7 @@ y_train[:5] = [151.  75. 141. 206. 135.]</code></pre>
 <section id="number-of-training-examples-m" class="level3" data-number="3.2">
 <h3 data-number="3.2" class="anchored" data-anchor-id="number-of-training-examples-m"><span class="header-section-number">3.2</span> Number of training examples <span class="math inline">\(m\)</span></h3>
 <p>NumPy arrays have a <code>.shape</code> attribute: a tuple with one entry per dimension. For the 1D array <code>x_train</code>, <code>x_train.shape[0]</code> is its length, i.e. the number of training examples <span class="math inline">\(m\)</span> (<code>len(x_train)</code> gives the same).</p>
-<div id="11b07f6d" class="cell" data-execution_count="4">
+<div id="284e2e93" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;x_train.shape = </span><span class="sc">{</span>x_train<span class="sc">.</span>shape<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> x_train.shape[<span class="dv">0</span>]</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Number of training examples m = </span><span class="sc">{</span>m<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2498,7 +2498,7 @@ Number of training examples m = 442</code></pre>
 <p>Python indexing is <strong>zero-based</strong>: the first element of an array is <code>x_train[0]</code>. Hence the lecture’s <span class="math inline">\(x^{(i)}\)</span> is <code>x_train[i-1]</code> in code; in particular <span class="math inline">\(x^{(1)}\)</span> is <code>x_train[0]</code> and <span class="math inline">\(x^{(m)}\)</span> is <code>x_train[m-1]</code>, or simply <code>x_train[-1]</code>.</p>
 </div>
 </div>
-<div id="b9e46000" class="cell" data-execution_count="5">
+<div id="76450773" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">4</span>):   <span class="co"># i = 1, 2, 3 as in the lecture</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;(x^(</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">), y^(</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">)) = (</span><span class="sc">{</span>x_train[i<span class="op">-</span><span class="dv">1</span>]<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>y_train[i<span class="op">-</span><span class="dv">1</span>]<span class="sc">}</span><span class="ss">)&quot;</span>)</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;(x^(</span><span class="sc">{</span>m<span class="sc">}</span><span class="ss">), y^(</span><span class="sc">{</span>m<span class="sc">}</span><span class="ss">)) = (</span><span class="sc">{</span>x_train[<span class="op">-</span><span class="dv">1</span>]<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>y_train[<span class="op">-</span><span class="dv">1</span>]<span class="sc">}</span><span class="ss">)&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2513,7 +2513,7 @@ Number of training examples m = 442</code></pre>
 <section id="saving-and-reading-data-files" class="level3" data-number="3.4">
 <h3 data-number="3.4" class="anchored" data-anchor-id="saving-and-reading-data-files"><span class="header-section-number">3.4</span> Saving and reading data files</h3>
 <p>Data often come as a text file, e.g. a CSV (comma-separated values) file. We write our two columns to <code>diabetes_bmi.csv</code> and read the file back.</p>
-<div id="5cd38d95" class="cell" data-execution_count="6">
+<div id="f551c05b" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> np.column_stack((x_train, y_train))   <span class="co"># shape (m, 2): one row per patient</span></span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>np.savetxt(<span class="st">&quot;diabetes_bmi.csv&quot;</span>, data, delimiter<span class="op">=</span><span class="st">&quot;,&quot;</span>, fmt<span class="op">=</span><span class="st">&quot;</span><span class="sc">%.1f</span><span class="st">&quot;</span>,</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>           header<span class="op">=</span><span class="st">&quot;bmi,progression&quot;</span>, comments<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
@@ -2533,7 +2533,7 @@ Same as the original data: True</code></pre>
 <section id="plotting-the-data" class="level3" data-number="3.5">
 <h3 data-number="3.5" class="anchored" data-anchor-id="plotting-the-data"><span class="header-section-number">3.5</span> Plotting the data</h3>
 <p>The function <code>plt.scatter()</code> draws one marker per data point. The keyword arguments <code>marker</code>, <code>c</code> and <code>s</code> set the marker style, colour and size; see the Matplotlib documentation for many more options.</p>
-<div id="6b69cdb9" class="cell" data-execution_count="7">
+<div id="7c5814dc" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>plt.scatter(x_train, y_train, marker<span class="op">=</span><span class="st">&#39;x&#39;</span>, c<span class="op">=</span><span class="st">&#39;r&#39;</span>, s<span class="op">=</span><span class="dv">20</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">&#39;BMI $x$&#39;</span>)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>plt.ylabel(<span class="st">&#39;Disease progression $y$&#39;</span>)</span>
@@ -2558,7 +2558,7 @@ f_{w,b}(x) = wx + b ,
 \]</span> where the slope <span class="math inline">\(w\)</span> (weight) and the intercept <span class="math inline">\(b\)</span> (bias) are the <strong>parameters</strong> of the model. For the training examples, the model predicts <span class="math display">\[
 \hat y^{(i)} = f_{w,b}(x^{(i)}) = w x^{(i)} + b, \qquad i = 1, \dots, m .
 \]</span> Different values of <span class="math inline">\(w\)</span> and <span class="math inline">\(b\)</span> give different lines. To try many of them, we write a function that takes <span class="math inline">\(w\)</span> and <span class="math inline">\(b\)</span> as inputs alongside <span class="math inline">\(x\)</span>, first following the formula one example at a time.</p>
-<div id="1deb6668" class="cell" data-execution_count="8">
+<div id="905b1753" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_model_output_loop(x, w, b):</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Compute the predictions of a linear model, one example at a time.</span></span>
@@ -2578,7 +2578,7 @@ f_{w,b}(x) = wx + b ,
 <section id="do-we-need-the-loop-vectorisation" class="level3" data-number="4.1">
 <h3 data-number="4.1" class="anchored" data-anchor-id="do-we-need-the-loop-vectorisation"><span class="header-section-number">4.1</span> Do we need the loop? Vectorisation</h3>
 <p>Arithmetic on NumPy arrays acts <strong>element by element</strong>: <code>w * x + b</code> multiplies every element of <code>x</code> by <code>w</code> and adds <code>b</code>. The loop therefore collapses to a single line. This is called <strong>vectorisation</strong>: the code is shorter, closer to the mathematics and much faster, because the loop runs inside NumPy’s compiled code. From now on we write vectorised code.</p>
-<div id="a386bcf1" class="cell" data-execution_count="9">
+<div id="9b2addba" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_model_output(x, w, b):</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Vectorised version: the predictions w * x + b for all examples at once.&quot;&quot;&quot;</span></span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> w <span class="op">*</span> x <span class="op">+</span> b</span>
@@ -2591,7 +2591,7 @@ f_{w,b}(x) = wx + b ,
 </div>
 </div>
 <p>Both functions give the same predictions. Compare their speed by timing <span class="math inline">\(1000\)</span> calls of each:</p>
-<div id="b668ff59" class="cell" data-execution_count="10">
+<div id="36646ebd" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>n_calls <span class="op">=</span> <span class="dv">1000</span></span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>t_loop <span class="op">=</span> timeit.timeit(<span class="kw">lambda</span>: compute_model_output_loop(x_train, w, b), number<span class="op">=</span>n_calls) <span class="op">/</span> n_calls</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>t_vec <span class="op">=</span> timeit.timeit(<span class="kw">lambda</span>: compute_model_output(x_train, w, b), number<span class="op">=</span>n_calls) <span class="op">/</span> n_calls</span>
@@ -2599,9 +2599,9 @@ f_{w,b}(x) = wx + b ,
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;vectorised: </span><span class="sc">{</span><span class="fl">1e6</span> <span class="op">*</span> t_vec<span class="sc">:7.2f}</span><span class="ss"> microseconds per call&quot;</span>)</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;speed-up:   </span><span class="sc">{</span>t_loop <span class="op">/</span> t_vec<span class="sc">:.0f}</span><span class="ss">x&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>loop:         38.50 microseconds per call
-vectorised:    0.84 microseconds per call
-speed-up:   46x</code></pre>
+<pre><code>loop:         46.75 microseconds per call
+vectorised:    0.89 microseconds per call
+speed-up:   53x</code></pre>
 </div>
 </div>
 <p>The exact numbers depend on your computer. In Jupyter, the magic command <code>%timeit compute_model_output(x_train, w, b)</code> does the same with a single line.</p>
@@ -2609,7 +2609,7 @@ speed-up:   46x</code></pre>
 <section id="plotting-the-model" class="level3" data-number="4.2">
 <h3 data-number="4.2" class="anchored" data-anchor-id="plotting-the-model"><span class="header-section-number">4.2</span> Plotting the model</h3>
 <p>Since we will draw many lines, we wrap the plotting code in a function. A straight line is fixed by two points, so it is enough to evaluate the model at the smallest and largest BMI.</p>
-<div id="f8fdc82f" class="cell" data-execution_count="11">
+<div id="6c10289d" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_model(x, y, w, b):</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Plot the training data and the line f(x) = w*x + b.&quot;&quot;&quot;</span></span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    x_line <span class="op">=</span> np.array([x.<span class="bu">min</span>(), x.<span class="bu">max</span>()])</span>
@@ -2635,8 +2635,8 @@ speed-up:   46x</code></pre>
 </section>
 <section id="interpreting-the-parameters" class="level3" data-number="4.3">
 <h3 data-number="4.3" class="anchored" data-anchor-id="interpreting-the-parameters"><span class="header-section-number">4.3</span> Interpreting the parameters</h3>
-<p>In the lecture we saw that the best line for these data is <span class="math inline">\(\hat y = 10.23\,x - 117.77\)</span>. In Lab 2 you will compute it yourself.</p>
-<div id="0b3d8c5c" class="cell" data-execution_count="12">
+<p>In the lecture we saw that the best line for these data is <span class="math inline">\(\hat y = 10.23\,x - 117.77\)</span>. In Lab 1.2 you will compute it yourself.</p>
+<div id="2563755a" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>w_best, b_best <span class="op">=</span> <span class="fl">10.23</span>, <span class="op">-</span><span class="fl">117.77</span></span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>plot_model(x_train, y_train, w_best, b_best)</span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2683,7 +2683,7 @@ w x^{(1)} + b = y^{(1)}, \qquad w x^{(2)} + b = y^{(2)},
 <p>Subtracting the second equation from the first eliminates <span class="math inline">\(b\)</span>: <span class="math display">\[
 w = \frac{y^{(1)} - y^{(2)}}{x^{(1)} - x^{(2)}}, \qquad b = y^{(1)} - w\,x^{(1)} .
 \]</span></p>
-<div id="cca28724" class="cell" data-execution_count="13">
+<div id="a19fe804" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>x1, y1 <span class="op">=</span> x_train[<span class="dv">0</span>], y_train[<span class="dv">0</span>]</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>x2, y2 <span class="op">=</span> x_train[<span class="dv">1</span>], y_train[<span class="dv">1</span>]</span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>w_two <span class="op">=</span> (y1 <span class="op">-</span> y2) <span class="op">/</span> (x1 <span class="op">-</span> x2)</span>
@@ -2708,7 +2708,7 @@ w = \frac{y^{(1)} - y^{(2)}}{x^{(1)} - x^{(2)}}, \qquad b = y^{(1)} - w\,x^{(1)}
 </div>
 </div>
 </div>
-<p>The line passes exactly through the two chosen points but ignores the other <span class="math inline">\(440\)</span> patients: it is too flat and lies below most of the data for large BMI. A different pair of points would give a different line. With more than two points that do not lie on one line, no line passes through all of them, so we need a measure of how well a line fits <strong>all</strong> the data: the <strong>cost function</strong> of Lab 2.</p>
+<p>The line passes exactly through the two chosen points but ignores the other <span class="math inline">\(440\)</span> patients: it is too flat and lies below most of the data for large BMI. A different pair of points would give a different line. With more than two points that do not lie on one line, no line passes through all of them, so we need a measure of how well a line fits <strong>all</strong> the data: the <strong>cost function</strong> of Lab 1.2.</p>
 </div>
 </div>
 </div>
@@ -2721,7 +2721,7 @@ w = \frac{y^{(1)} - y^{(2)}}{x^{(1)} - x^{(2)}}, \qquad b = y^{(1)} - w\,x^{(1)}
 <li>The model <span class="math inline">\(f_{w,b}(x) = wx + b\)</span> is one vectorised line of code: <code>w * x + b</code>.</li>
 <li>The slope <span class="math inline">\(w\)</span> and the intercept <span class="math inline">\(b\)</span> determine the line. Do not trust predictions far outside the range of the data.</li>
 </ul>
-<p><strong>Next (Lab 2):</strong> a cost function that measures how well a line fits the data, and gradient descent to find the best <span class="math inline">\(w\)</span> and <span class="math inline">\(b\)</span>.</p>
+<p><strong>Next (Lab 1.2):</strong> a cost function that measures how well a line fits the data, and gradient descent to find the best <span class="math inline">\(w\)</span> and <span class="math inline">\(b\)</span>.</p>
 </section>
 
 </main>
