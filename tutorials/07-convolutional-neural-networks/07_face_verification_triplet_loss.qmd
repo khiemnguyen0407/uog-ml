@@ -1,0 +1,284 @@
+---
+title: "Self-study Lab 7.7: Face Verification with the Triplet Loss"
+subtitle: "Lecture 7: Convolutional neural networks, Part 7c"
+---
+
+## Objectives
+
+In the lecture, a face-verification system learns a **similarity function** instead of a classifier, so that a new person needs only one photo and no retraining. In this tutorial we build such a system from scratch on a small data set of faces. You will
+
+- train a CNN that maps each face image $\mathbf x$ to an encoding $\mathbf f(\mathbf x)$, with the triplet loss of the lecture;
+- form many triplets at once inside a mini-batch and train on the hard ones;
+- use data augmentation to make the most of few images;
+- choose the threshold $\tau$ on a validation set and evaluate face verification on people the network has never seen;
+- recognise those people from a single photo each (one-shot learning), and compare with raw pixels.
+
+## Tools
+
+```{python}
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+import torch.nn.functional as F
+from torch import nn
+from torchvision.transforms import v2
+from sklearn.datasets import fetch_olivetti_faces
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"using {device}")
+```
+
+## The Olivetti faces
+
+The Olivetti data set (AT&T Laboratories Cambridge) contains $10$ greyscale photos of each of $40$ people, $64 \times 64$ pixels each, taken with different facial expressions, lighting and details such as glasses. scikit-learn downloads it once (about $4$ MB).
+
+```{python}
+faces = fetch_olivetti_faces()
+X = torch.tensor(faces.images).unsqueeze(1)         # (400, 1, 64, 64), values in [0, 1]
+y = torch.tensor(faces.target)                      # person 0 to 39
+print(f"images {tuple(X.shape)}, {len(y.unique())} people")
+
+fig, ax = plt.subplots(4, 8, figsize=(11, 5.8))
+for row, person in enumerate([0, 7, 14, 21]):
+    for col in range(8):
+        ax[row, col].imshow(X[10 * person + col, 0], cmap='gray')
+        ax[row, col].axis('off')
+plt.show()
+```
+
+We split the data **by person**, not by image:
+
+- people $0$ to $24$ for **training** the encoder;
+- people $25$ to $29$ for **validation**: choosing the threshold $\tau$ (Lecture 3);
+- people $30$ to $39$ for **testing**. The network never sees them during training, just as a deployed system has never seen a new member of staff.
+
+```{python}
+train, val, test = y < 25, (y >= 25) & (y < 30), y >= 30
+X_train, y_train = X[train], y[train]
+X_val, y_val = X[val], y[val]
+X_test, y_test = X[test], y[test]
+print(f"training {len(y_train)}, validation {len(y_val)}, test {len(y_test)} images")
+```
+
+## The encoder
+
+The encoder is an ordinary CNN: four CONV-BN-ReLU-POOL stages shrink the image from $64 \times 64$ to $4 \times 4$, and a linear layer maps the $64 \cdot 4 \cdot 4$ numbers to an encoding of $64$ numbers. The lecture uses $128$; with only $25$ training people, $64$ is plenty. As in FaceNet, we finally scale every encoding to length $1$, $\|\mathbf f(\mathbf x)\| = 1$. The squared distance between two encodings is then at most $4$, and a margin $\alpha$ has a fixed meaning on this scale.
+
+```{python}
+def stage(c_in, c_out):
+    return [nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(), nn.MaxPool2d(2)]
+
+class Encoder(nn.Module):
+    def __init__(self, dim=64):
+        super().__init__()
+        self.cnn = nn.Sequential(*stage(1, 16), *stage(16, 32), *stage(32, 64), *stage(64, 64))   # 64 -> 4
+        self.fc = nn.Linear(64 * 4 * 4, dim)
+
+    def forward(self, x):
+        f = self.fc(torch.flatten(self.cnn(x), start_dim=1))
+        return F.normalize(f, dim=1)                    # every encoding has length 1
+
+torch.manual_seed(0)
+encoder = Encoder().to(device)
+f = encoder(X_train[:3].to(device))
+print(f"encodings {tuple(f.shape)}, lengths {f.norm(dim=1).tolist()}")
+```
+
+Comparing two images means comparing their encodings, $d(\mathbf x^{(1)}, \mathbf x^{(2)}) = \|\mathbf f(\mathbf x^{(1)}) - \mathbf f(\mathbf x^{(2)})\|^2$. Using the *same* encoder for both images is what the lecture calls a Siamese network.
+
+## The triplet loss in a mini-batch
+
+The lecture's loss for one triplet of anchor $A$, positive $P$ (same person) and negative $N$ (another person) is
+$$
+L(A, P, N) = \max\big(d(A, P) - d(A, N) + \alpha,\ 0\big).
+$$
+Rather than choosing triplets one by one, we form a mini-batch of $4$ images of each of $10$ people and use **all** valid triplets in it. Every image can be an anchor ($40$ choices); the positive is one of the other $3$ images of the same person, and the negative one of the $36$ images of the other people: $40 \cdot 3 \cdot 36 = 4320$ triplets from only $40$ forward passes.
+
+The lecture warns that most random triplets already satisfy $d(A, P) + \alpha \le d(A, N)$: their loss is $0$, and they teach the network nothing. We therefore average the loss only over the triplets with a positive loss, the **hard** ones. As the network improves, fewer triplets remain hard, but each of them still gets full weight.
+
+```{python}
+def batch_triplet_loss(f, labels, alpha=0.2):
+    """Triplet loss over all (anchor, positive, negative) triplets of a mini-batch, averaged over the hard ones."""
+    d = torch.cdist(f, f)**2                                  # d[i, j] = ||f_i - f_j||^2 for all pairs
+    same = labels.unsqueeze(1) == labels.unsqueeze(0)
+    positive = same & ~torch.eye(len(labels), dtype=torch.bool, device=f.device)   # same person, not itself
+    negative = ~same
+    L = d.unsqueeze(2) - d.unsqueeze(1) + alpha               # L[a, p, n] = d(a, p) - d(a, n) + alpha
+    valid = positive.unsqueeze(2) & negative.unsqueeze(1)     # (a, p) same person, (a, n) different persons
+    L = F.relu(L[valid])                                      # max(., 0) for all valid triplets
+    n_hard = (L > 0).sum()
+    return L.sum() / n_hard.clamp(min=1), n_hard.item(), L.numel()
+```
+
+`d.unsqueeze(2) - d.unsqueeze(1)` uses broadcasting: entry $[a, p, n]$ is $d[a, p] - d[a, n]$, so all triplets are computed in one operation. `nn.TripletMarginLoss` exists too, but it takes the triplets one by one and uses the distance $\|\mathbf u - \mathbf v\|$ without the square.
+
+## Data augmentation
+
+With only $10$ photos per person, we make every photo count more: each time an image is drawn, it is randomly mirrored, rotated by up to $10°$, shifted by up to $8\%$ and scaled by up to $10\%$ (Lecture 7c). The person stays the same; the network must learn features that survive these changes.
+
+```{python}
+augment = v2.Compose([v2.RandomHorizontalFlip(), v2.RandomAffine(degrees=10, translate=(0.08, 0.08), scale=(0.9, 1.1))])
+
+torch.manual_seed(1)
+fig, ax = plt.subplots(1, 8, figsize=(11, 1.7))
+ax[0].imshow(X_train[0, 0], cmap='gray')
+ax[0].set_title('original', fontsize=9)
+for a in ax[1:]:
+    a.imshow(augment(X_train[0])[0], cmap='gray')
+for a in ax:
+    a.axis('off')
+plt.show()
+```
+
+## Training
+
+```{python}
+def sample_batch(rng, n_people=10, per_person=4):
+    """4 augmented images of each of 10 random training people."""
+    people = rng.choice(y_train.unique().numpy(), n_people, replace=False)
+    idx = np.concatenate([rng.choice(np.flatnonzero(y_train.numpy() == p), per_person, replace=False) for p in people])
+    images = torch.stack([augment(X_train[i]) for i in idx])
+    return images, y_train[idx]
+
+rng = np.random.default_rng(0)
+torch.manual_seed(0)
+encoder = Encoder().to(device)
+optimizer = torch.optim.Adam(encoder.parameters(), lr=1e-3, weight_decay=1e-4)
+t0 = time.perf_counter()
+for it in range(500):
+    encoder.train()
+    images, labels = sample_batch(rng)
+    loss, n_hard, n_triplets = batch_triplet_loss(encoder(images.to(device)), labels.to(device))
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+    if (it + 1) % 100 == 0:
+        print(f"iteration {it + 1}: loss {loss.item():.3f}, hard triplets {n_hard:4d} of {n_triplets}  "
+              f"({time.perf_counter() - t0:.0f} s)")
+```
+
+The number of hard triplets falls as the network learns to separate the training people. The loss itself does not fall steadily, because it is an average over the remaining hard triplets only.
+
+## Face verification
+
+### Distances and the threshold
+
+For verification we compare pairs of images: $d \le \tau$ means "same person". We compute the distances of all pairs of images of a group of people:
+
+```{python}
+def encode(X):
+    encoder.eval()
+    with torch.no_grad():
+        return encoder(X.to(device)).cpu()
+
+def pair_distances(f, labels):
+    """Squared distances and same-person flags of all pairs i < j."""
+    d = torch.cdist(f, f)**2
+    i, j = torch.triu_indices(len(labels), len(labels), offset=1)
+    return d[i, j].numpy(), (labels[i] == labels[j]).numpy()
+
+def rates(d, same, tau):
+    """Fraction of same-person pairs accepted and fraction of different-person pairs rejected."""
+    return np.mean(d[same] <= tau), np.mean(d[~same] > tau)
+```
+
+Most pairs show different people: among the $50$ validation images there are $225$ same-person pairs and $1000$ different-person pairs. Plain accuracy would therefore favour rejecting everything, so we choose $\tau$ to maximise the **balanced accuracy**, the average of the two rates above, on the validation people:
+
+```{python}
+d_val, same_val = pair_distances(encode(X_val), y_val)
+candidates = np.unique(d_val)
+tau = candidates[np.argmax([np.mean(rates(d_val, same_val, t)) for t in candidates])]
+print(f"threshold tau = {tau:.3f}; validation: accepted {rates(d_val, same_val, tau)[0]:.1%} of same-person pairs, "
+      f"rejected {rates(d_val, same_val, tau)[1]:.1%} of different-person pairs")
+```
+
+### Evaluation on new people
+
+Now the test: $10$ people the network has never seen, with $\tau$ fixed.
+
+```{python}
+d_test, same_test = pair_distances(encode(X_test), y_test)
+accepted, rejected = rates(d_test, same_test, tau)
+print(f"test: accepted {accepted:.1%} of same-person pairs, rejected {rejected:.1%} of different-person pairs")
+
+bins = np.linspace(0, d_test.max(), 40)
+plt.hist(d_test[same_test], bins=bins, density=True, alpha=0.6, label='same person')
+plt.hist(d_test[~same_test], bins=bins, density=True, alpha=0.6, label='different persons')
+plt.axvline(tau, color='k', ls='--', label=f'threshold $\\tau$ = {tau:.2f}')
+plt.xlabel('$d = \\|f(x^{(1)}) - f(x^{(2)})\\|^2$')
+plt.ylabel('density')
+plt.legend()
+plt.show()
+```
+
+The two distributions overlap, but most same-person pairs lie to the left of $\tau$ and most different-person pairs to the right. How much has the encoder learned? The simplest alternative is to compare the raw pixels, with $d = \|\mathbf x^{(1)} - \mathbf x^{(2)}\|^2$ and a threshold chosen in the same way:
+
+```{python}
+pixels = lambda X: X.flatten(start_dim=1)
+d_val_px, _ = pair_distances(pixels(X_val), y_val)
+candidates = np.unique(d_val_px)
+tau_px = candidates[np.argmax([np.mean(rates(d_val_px, same_val, t)) for t in candidates])]
+d_test_px, _ = pair_distances(pixels(X_test), y_test)
+print(f"balanced accuracy on the test people: encoder {np.mean(rates(d_test, same_test, tau)):.1%}, "
+      f"raw pixels {np.mean(rates(d_test_px, same_test, tau_px)):.1%}")
+```
+
+## Face recognition from one photo
+
+Now the one-shot setting of the lecture. The database holds **one** photo of each of the $10$ test people, their first one. Each of the other $9$ photos per person is a query: we compare its encoding with the $10$ stored encodings and pick the closest. Only the database encodings are stored; nothing is retrained.
+
+```{python}
+people = y_test.unique()
+first = torch.stack([torch.nonzero(y_test == p)[0, 0] for p in people])     # the database photos
+query = torch.ones(len(y_test), dtype=torch.bool)
+query[first] = False
+
+def recognise(features):
+    """Nearest database encoding for every query; returns the predicted people and the distances."""
+    d = torch.cdist(features[query], features[first])**2           # (90 queries, 10 database entries)
+    best_d, best = d.min(dim=1)
+    return people[best], best_d
+
+pred, best_d = recognise(encode(X_test))
+pred_px, _ = recognise(pixels(X_test))
+print(f"one-shot recognition of 10 new people: encoder {(pred == y_test[query]).float().mean():.1%}, "
+      f"raw pixels {(pred_px == y_test[query]).float().mean():.1%} (chance: 10%)")
+
+query_index = torch.nonzero(query)[:, 0]                       # positions of the 90 queries in X_test
+fig, ax = plt.subplots(2, 8, figsize=(11, 3.4))
+for k, q in enumerate(range(0, 88, 11)):                         # every 11th query
+    i = query_index[q]
+    match = first[people == pred[q]][0]                          # the database photo of the predicted person
+    ax[0, k].imshow(X_test[i, 0], cmap='gray')
+    ax[1, k].imshow(X_test[match, 0], cmap='gray')
+    ok = y_test[i] == y_test[match]
+    ax[1, k].set_title('correct' if ok else 'wrong', color='g' if ok else 'r', fontsize=9)
+for a in ax.flat:
+    a.axis('off')
+ax[0, 0].set_title('query', fontsize=9, loc='left')
+plt.show()
+```
+
+Top row: queries; bottom row: the database photo the system matched. A real system would also reject queries whose best distance exceeds $\tau$: "not recognised".
+
+With $25$ training people and a small network, the encoder is far from perfect, but it clearly beats raw pixels on people it has never seen, from a single photo each. FaceNet was trained in the same way on millions of photos of millions of people, with a much deeper network.
+
+## Challenges
+
+1. Replace the average over hard triplets by the average over **all** triplets in the batch. What happens to the training, and why? (Hint: the lecture's slide "Triplets in practice".)
+2. Change the margin to $\alpha = 0.05$ and $\alpha = 0.5$. How do $\tau$ and the test results change?
+3. Train without data augmentation. Compare the training loss and the test results: what do you observe?
+4. Implement the alternative of the lecture, similarity as binary classification: a logistic unit on $|\mathbf f(\mathbf x^{(i)}) - \mathbf f(\mathbf x^{(j)})|$, trained with binary cross-entropy on pairs of images.
+
+## Summary
+
+- A face-verification system learns an encoding $\mathbf f(\mathbf x)$ and compares images by $d = \|\mathbf f(\mathbf x^{(1)}) - \mathbf f(\mathbf x^{(2)})\|^2 \le \tau$.
+- The triplet loss $\max(d(A, P) - d(A, N) + \alpha, 0)$ pulls images of the same person together and pushes different people apart. A mini-batch of $P$ people with $K$ images each contains thousands of triplets; training on the hard ones avoids wasting effort on triplets that are already satisfied.
+- Split by **person**: the threshold $\tau$ is chosen on validation people, and the test people must be unseen, as in deployment.
+- Because most pairs show different people, the balanced accuracy is a better guide than the plain accuracy.
+- One-shot recognition stores one encoding per person and needs no retraining. Even a small encoder trained on $25$ people beats raw pixels on new people, by a wide margin in recognition.
+
+::: small
+F. Schroff, D. Kalenichenko, J. Philbin (2015), FaceNet: a unified embedding for face recognition and clustering, *CVPR*. The Olivetti faces were provided by AT&T Laboratories Cambridge.
+:::

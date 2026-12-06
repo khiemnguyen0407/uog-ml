@@ -1,0 +1,371 @@
+---
+title: "Self-study Lab 7.5: Object Detection: a Tiny YOLO from Scratch"
+subtitle: "Lecture 7: Convolutional neural networks, beyond the lecture"
+---
+
+## Objectives
+
+A classifier says *what* is in an image. A **detector** also says *where*: it draws a box around every object and labels it. In this tutorial we build a small detector in the style of **YOLO** ("you only look once", Redmon et al., 2016) and train it from scratch. You will
+
+- describe an object by a bounding box, and compare boxes with the intersection over union;
+- turn a detection problem into a grid of small prediction problems, one per grid cell;
+- build a fully convolutional network whose output *is* that grid, and train it with a loss for objectness, boxes and classes;
+- turn the raw output into detections with a score threshold and non-max suppression;
+- measure how many objects the detector finds.
+
+Real detectors are trained for days on large labelled data sets. To make training possible on a laptop CPU in about two minutes, we generate simple images ourselves: squares and circles on a noisy background.
+
+## Tools
+
+```{python}
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+import torch
+import torch.nn.functional as F
+from torch import nn
+from torchvision.ops import box_iou, nms
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"using {device}")
+```
+
+## The data
+
+Each image has $64 \times 64$ pixels and three colour channels, and contains one to three objects of $K = 2$ classes: squares (class $0$) and circles (class $1$), of random size, colour and position. For every object we also store its **bounding box** $(x_1, y_1, x_2, y_2)$: the corners of the smallest axis-parallel rectangle around it, in pixels, with $y$ pointing down as usual for images.
+
+The image is divided into a grid of $S \times S = 4 \times 4$ cells of $16 \times 16$ pixels. YOLO makes each cell responsible for the object whose **centre** falls into it. Our generator keeps the objects in different cells, so that every cell has at most one object.
+
+```{python}
+IMG, S, K = 64, 4, 2                     # image size, grid size, number of classes
+CELL = IMG // S                          # 16 pixels per cell
+CLASS_NAMES = ['square', 'circle']
+
+def make_image(rng, max_objects=3):
+    """One image (3, 64, 64) with 1 to max_objects shapes; returns image, boxes (n, 4) and labels (n,)."""
+    image = 0.15 * rng.random((3, IMG, IMG))                     # dark, noisy background
+    yy, xx = np.mgrid[0:IMG, 0:IMG]
+    boxes, labels, used_cells = [], [], set()
+    for _ in range(rng.integers(1, max_objects + 1)):
+        for attempt in range(20):                                 # find a free grid cell for the centre
+            size = rng.integers(12, 28)
+            cx, cy = rng.uniform(size / 2, IMG - size / 2, size=2)
+            cell = (int(cy // CELL), int(cx // CELL))
+            if cell not in used_cells:
+                break
+        else:
+            continue
+        used_cells.add(cell)
+        label = rng.integers(K)
+        if label == 0:
+            mask = (np.abs(xx - cx) <= size / 2) & (np.abs(yy - cy) <= size / 2)
+        else:
+            mask = (xx - cx)**2 + (yy - cy)**2 <= (size / 2)**2
+        image[:, mask] = rng.uniform(0.4, 1.0, size=3)[:, None]   # one random colour per object
+        boxes.append([cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2])
+        labels.append(label)
+    return image.astype(np.float32), np.array(boxes, dtype=np.float32), np.array(labels)
+
+def show(ax, image, boxes, labels, scores=None, color='w'):
+    """Show an image with its boxes; scores (optional) are printed next to the labels."""
+    ax.imshow(np.transpose(image, (1, 2, 0)))
+    for k, (x1, y1, x2, y2) in enumerate(boxes):
+        ax.add_patch(patches.Rectangle((x1, y1), x2 - x1, y2 - y1, fill=False, ec=color, lw=1.5))
+        text = CLASS_NAMES[int(labels[k])] + ('' if scores is None else f' {scores[k]:.2f}')
+        ax.text(x1, y1 - 1, text, color=color, fontsize=7)
+    ax.set_xticks(np.arange(0, IMG + 1, CELL))
+    ax.set_yticks(np.arange(0, IMG + 1, CELL))
+    ax.grid(True, color='gray', lw=0.5)
+    ax.tick_params(labelbottom=False, labelleft=False, length=0)
+
+rng = np.random.default_rng(0)
+fig, ax = plt.subplots(1, 5, figsize=(13, 2.8))
+for a in ax:
+    show(a, *make_image(rng))
+plt.show()
+```
+
+The grey lines show the $4 \times 4$ grid.
+
+## Bounding boxes and intersection over union
+
+How well does a predicted box match a true one? The standard measure is the **intersection over union** (IoU): the area of the overlap divided by the area covered by both boxes together,
+$$
+\operatorname{IoU}(A, B) = \frac{\operatorname{area}(A \cap B)}{\operatorname{area}(A \cup B)} = \frac{\operatorname{area}(A \cap B)}{\operatorname{area}(A) + \operatorname{area}(B) - \operatorname{area}(A \cap B)} .
+$$
+It is $1$ for identical boxes and $0$ for boxes that do not overlap. The overlap of two axis-parallel boxes is again a box, from the larger of the two left edges to the smaller of the two right edges, and the same vertically; if the result has negative width or height, there is no overlap.
+
+```{python}
+def iou(box_a, box_b):
+    """IoU of two boxes (x1, y1, x2, y2)."""
+    w = max(0.0, min(box_a[2], box_b[2]) - max(box_a[0], box_b[0]))     # width of the overlap
+    h = max(0.0, min(box_a[3], box_b[3]) - max(box_a[1], box_b[1]))     # height of the overlap
+    intersection = w * h
+    area_a = (box_a[2] - box_a[0]) * (box_a[3] - box_a[1])
+    area_b = (box_b[2] - box_b[0]) * (box_b[3] - box_b[1])
+    return intersection / (area_a + area_b - intersection)
+
+A, B, C = [0, 0, 4, 4], [2, 1, 6, 5], [5, 5, 7, 7]
+print(f"IoU(A, B) = {iou(A, B):.4f}   (overlap 2 x 3 = 6, union 16 + 16 - 6 = 26)")
+print(f"IoU(A, C) = {iou(A, C):.4f}   (no overlap)")
+print(f"torchvision.ops.box_iou:\n{box_iou(torch.tensor([A], dtype=torch.float32), torch.tensor([B, C], dtype=torch.float32))}")
+```
+
+`box_iou` computes the IoU of every box of a first set with every box of a second set, and we will use it from now on. A detection usually counts as correct if its IoU with a true box is at least $0.5$.
+
+## What each grid cell predicts
+
+For every cell, the network predicts a vector of $5 + K = 7$ numbers:
+$$
+\mathbf y = \big(p_c,\ b_x,\ b_y,\ b_w,\ b_h,\ c_1,\ c_2\big).
+$$
+
+- $p_c$: the probability that the centre of an object lies in this cell (the **objectness**);
+- $b_x, b_y \in [0, 1]$: the position of the centre **within the cell**, as a fraction of the cell size;
+- $b_w, b_h \in [0, 1]$: the width and height of the box as a fraction of the **image** size; a box may be larger than its cell;
+- $c_1, c_2$: the class of the object.
+
+The training target is built the same way from the true boxes. For a cell without an object, only $p_c = 0$ matters; the other entries are ignored by the loss.
+
+```{python}
+def make_target(boxes, labels):
+    """Target of shape (5 + K, S, S): objectness, box (b_x, b_y, b_w, b_h) and one-hot class for every cell."""
+    target = np.zeros((5 + K, S, S), dtype=np.float32)
+    for (x1, y1, x2, y2), label in zip(boxes, labels):
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        i, j = int(cy // CELL), int(cx // CELL)                  # row and column of the responsible cell
+        target[0, i, j] = 1.0
+        target[1:5, i, j] = [cx / CELL - j, cy / CELL - i, (x2 - x1) / IMG, (y2 - y1) / IMG]
+        target[5 + label, i, j] = 1.0
+    return target
+
+image, boxes, labels = make_image(np.random.default_rng(0))
+target = make_target(boxes, labels)
+print(f"objectness of the 16 cells:\n{target[0]}")
+for i, j in zip(*np.nonzero(target[0])):
+    print(f"cell ({i}, {j}): b = {np.round(target[1:5, i, j], 3)}, class {CLASS_NAMES[target[5:, i, j].argmax()]}")
+```
+
+These cells belong to the first image shown above. We now generate $4000$ training images and $300$ test images:
+
+```{python}
+def make_dataset(n, seed):
+    rng = np.random.default_rng(seed)
+    images, targets, all_boxes, all_labels = [], [], [], []
+    for _ in range(n):
+        image, boxes, labels = make_image(rng)
+        images.append(image)
+        targets.append(make_target(boxes, labels))
+        all_boxes.append(boxes)
+        all_labels.append(labels)
+    return torch.tensor(np.array(images)), torch.tensor(np.array(targets)), all_boxes, all_labels
+
+X_train, T_train, _, _ = make_dataset(4000, seed=1)
+X_test, T_test, boxes_test, labels_test = make_dataset(300, seed=2)
+print(f"training images {tuple(X_train.shape)}, targets {tuple(T_train.shape)}")
+```
+
+## A fully convolutional network
+
+The network has no fully connected layer. Four CONV-BN-ReLU-POOL stages shrink the image from $64 \times 64$ to $4 \times 4$, and a final $1 \times 1$ convolution maps the $64$ channels at each of the $4 \times 4$ positions to the $7$ numbers of that cell. The output, of shape $(m, 7, 4, 4)$, *is* the grid of predictions.
+
+Every output position depends only on a region of the input (its *receptive field*), and all positions are computed in one pass with shared filters. This is why YOLO only looks once: instead of running a classifier on thousands of windows of the image, a single forward pass of a convolutional network evaluates all of them at once.
+
+```{python}
+def stage(c_in, c_out):
+    """CONV(3x3, same) - BN - ReLU - max pooling: halves height and width."""
+    return [nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(), nn.MaxPool2d(2)]
+
+def make_detector():
+    return nn.Sequential(*stage(3, 16), *stage(16, 32), *stage(32, 64), *stage(64, 64),   # 64 -> 4
+                         nn.Conv2d(64, 64, 3, padding=1), nn.ReLU(),
+                         nn.Conv2d(64, 5 + K, kernel_size=1))                           # 7 numbers per cell
+
+torch.manual_seed(0)
+detector = make_detector().to(device)
+print(f"output shape {tuple(detector(X_train[:2].to(device)).shape)}, "
+      f"{sum(p.numel() for p in detector.parameters()):,} parameters")
+```
+
+The network outputs raw numbers. We apply a sigmoid to obtain $p_c$ and the four box values, which all lie in $[0, 1]$, and a softmax over the two class outputs.
+
+## The loss
+
+The loss has three parts, each familiar from earlier lectures:
+
+- **objectness**, for every cell: the binary cross-entropy of Lecture 2 between $p_c$ and the target $0$ or $1$;
+- **box**, only for cells with an object: the squared error between the predicted and the true $(b_x, b_y, b_w, b_h)$;
+- **class**, only for cells with an object: the cross-entropy over the $K$ classes.
+
+The weights in front of the parts balance their sizes; like a learning rate, they are hyperparameters.
+
+```{python}
+def detection_loss(out, target):
+    """YOLO-style loss for raw outputs and targets of shape (m, 5 + K, S, S)."""
+    m = len(target)
+    has_object = target[:, 0] > 0                                       # (m, S, S) boolean mask
+    loss_obj = F.binary_cross_entropy_with_logits(out[:, 0], target[:, 0], reduction='sum') / m
+    cells_out = out.permute(0, 2, 3, 1)[has_object]                     # (number of objects, 5 + K)
+    cells_target = target.permute(0, 2, 3, 1)[has_object]
+    loss_box = F.mse_loss(torch.sigmoid(cells_out[:, 1:5]), cells_target[:, 1:5], reduction='sum') / m
+    loss_cls = F.cross_entropy(cells_out[:, 5:], cells_target[:, 5:].argmax(dim=1), reduction='sum') / m
+    return loss_obj + 5.0 * loss_box + loss_cls
+```
+
+`permute` moves the $7$ numbers of each cell to the last axis, so that the boolean mask picks out one row of $7$ numbers per object.
+
+## Training
+
+We train with the Adam optimiser (Challenge 2 of Lecture 5), which adapts the step size of every parameter and needs less tuning of the learning rate than plain gradient descent.
+
+```{python}
+optimizer = torch.optim.Adam(detector.parameters(), lr=2e-3)
+t0 = time.perf_counter()
+for epoch in range(10):
+    detector.train()
+    order = torch.randperm(len(X_train))
+    total = 0.0
+    for start in range(0, len(X_train), 64):
+        batch = order[start:start + 64]
+        loss = detection_loss(detector(X_train[batch].to(device)), T_train[batch].to(device))
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        total += loss.item() * len(batch)
+    print(f"epoch {epoch + 1:2d}: training loss {total / len(X_train):.3f}  ({time.perf_counter() - t0:.0f} s)")
+```
+
+## From the output to detections
+
+### Decoding
+
+Each cell gives one candidate box. Its **score** is $p_c$ times the probability of its most likely class: the confidence that there is an object of that class. We convert the box back to pixel corners:
+$$
+c_x = (j + b_x)\cdot 16,\quad c_y = (i + b_y)\cdot 16,\quad w = 64\,b_w,\quad h = 64\,b_h,
+$$
+for the cell in row $i$ and column $j$.
+
+```{python}
+def decode(out):
+    """Raw output (5 + K, S, S) of one image -> boxes (S*S, 4) in pixels, scores (S*S,) and labels (S*S,)."""
+    p = torch.sigmoid(out[0])
+    b = torch.sigmoid(out[1:5])
+    class_prob = torch.softmax(out[5:], dim=0)
+    rows, cols = torch.meshgrid(torch.arange(S), torch.arange(S), indexing='ij')
+    cx, cy = (cols + b[0]) * CELL, (rows + b[1]) * CELL
+    w, h = b[2] * IMG, b[3] * IMG
+    boxes = torch.stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], dim=-1).reshape(-1, 4)
+    best_prob, labels = class_prob.max(dim=0)
+    return boxes, (p * best_prob).reshape(-1), labels.reshape(-1)
+```
+
+### Score threshold and non-max suppression
+
+Two steps turn the $16$ candidates into detections:
+
+1. **Score threshold**: discard all candidates with a score below, say, $0.5$.
+2. **Non-max suppression** (NMS): a large object may also be claimed, less confidently, by a neighbouring cell. NMS repeatedly keeps the remaining box with the highest score and discards all boxes that overlap it with an IoU above a threshold.
+
+```{python}
+def non_max_suppression(boxes, scores, iou_threshold=0.4):
+    """Indices of the boxes kept by greedy NMS, in order of decreasing score."""
+    order = scores.argsort(descending=True)
+    keep = []
+    while len(order) > 0:
+        best = order[0]
+        keep.append(best.item())
+        overlap = box_iou(boxes[best].unsqueeze(0), boxes[order[1:]])[0]
+        order = order[1:][overlap <= iou_threshold]          # drop the boxes that overlap the best one
+    return torch.tensor(keep, dtype=torch.long)
+
+boxes_demo = torch.tensor([[10, 10, 40, 40], [12, 8, 42, 38], [11, 12, 39, 43], [45, 45, 60, 60]], dtype=torch.float32)
+scores_demo = torch.tensor([0.9, 0.75, 0.6, 0.8])
+print(f"our NMS keeps boxes {non_max_suppression(boxes_demo, scores_demo).tolist()}, "
+      f"torchvision.ops.nms keeps {nms(boxes_demo, scores_demo, 0.4).tolist()}")
+```
+
+Of the three boxes around the same object, only the most confident survives; the separate box $3$ is kept. In practice, NMS is applied to each class separately (`torchvision.ops.batched_nms`).
+
+```{python}
+def detect(images, score_threshold=0.5, iou_threshold=0.4):
+    """Detections for a batch of images: a list of (boxes, scores, labels)."""
+    detector.eval()
+    with torch.no_grad():
+        outputs = detector(images.to(device)).cpu()
+    results = []
+    for out in outputs:
+        boxes, scores, labels = decode(out)
+        confident = scores > score_threshold
+        boxes, scores, labels = boxes[confident], scores[confident], labels[confident]
+        keep = nms(boxes, scores, iou_threshold)
+        results.append((boxes[keep], scores[keep], labels[keep]))
+    return results
+
+detections = detect(X_test)
+fig, ax = plt.subplots(2, 6, figsize=(13, 5))
+for k, a in enumerate(ax.flat):
+    boxes, scores, labels = detections[k]
+    show(a, X_test[k].numpy(), boxes.numpy(), labels.numpy(), scores.numpy(), color='yellow')
+plt.show()
+```
+
+The yellow boxes and labels are the detections, with their scores.
+
+## How good is the detector?
+
+Two numbers summarise a detector, both with the rule "a detection is correct if it has the right class and an IoU of at least $0.5$ with a true box":
+
+- **recall**: the fraction of true objects that are detected;
+- **precision**: the fraction of detections that are correct.
+
+```{python}
+def matches(boxes_a, labels_a, boxes_b, labels_b, threshold=0.5):
+    """For every box of set a: does some box of set b with the same label overlap it with IoU >= threshold?"""
+    if len(boxes_a) == 0 or len(boxes_b) == 0:
+        return torch.zeros(len(boxes_a), dtype=torch.bool)
+    overlap = box_iou(boxes_a, boxes_b)
+    same_label = labels_a.unsqueeze(1) == labels_b.unsqueeze(0)
+    return ((overlap >= threshold) & same_label).any(dim=1)
+
+found, correct, n_true, n_detected = 0, 0, 0, 0
+for (boxes, scores, labels), true_boxes, true_labels in zip(detections, boxes_test, labels_test):
+    true_boxes, true_labels = torch.tensor(true_boxes), torch.tensor(true_labels)
+    found += matches(true_boxes, true_labels, boxes, labels).sum().item()
+    correct += matches(boxes, labels, true_boxes, true_labels).sum().item()
+    n_true += len(true_boxes)
+    n_detected += len(boxes)
+print(f"recall:    {found} of {n_true} objects found ({found / n_true:.1%})")
+print(f"precision: {correct} of {n_detected} detections correct ({correct / n_detected:.1%})")
+```
+
+Our generator lets objects overlap, so some of them are partly hidden behind others; these are the hardest cases, and you can find some of them in the figure above. Raising the score threshold makes the detector more cautious: precision goes up and recall goes down. Benchmarks such as COCO summarise this trade-off over all thresholds in a single number, the *mean average precision* (mAP).
+
+## From the tiny YOLO to the real one
+
+Our detector has the structure of YOLO; the real one differs mainly in scale:
+
+- a grid of $13 \times 13$ to $19 \times 19$ cells (or several grids for objects of different sizes) and $80$ classes;
+- several **anchor boxes** per cell, each with its own typical shape (e.g. tall for pedestrians, wide for cars), so that one cell can hold several objects; the output then has $B \cdot (5 + K)$ channels for $B$ anchors;
+- a much deeper backbone, often pretrained on ImageNet (transfer learning, Lab 7.4), and days of training on hundreds of thousands of labelled images.
+
+torchvision provides trained detectors, for example `torchvision.models.detection.fasterrcnn_mobilenet_v3_large_fpn(weights="DEFAULT")`, which return boxes, labels and scores for any photo.
+
+## Challenges
+
+1. Allow two objects in the same cell (remove the check for `used_cells`). What happens to the recall, and why? How would anchor boxes help?
+2. Change the score threshold to $0.3$ and to $0.8$. How do recall and precision change?
+3. Replace NMS by "keep everything above the threshold". Do you see duplicate boxes? For which objects?
+4. Add a third class, triangles, to `make_image`. What else has to change in the code?
+
+## Summary
+
+- A detector predicts a box, a class and a score for every object. The IoU measures the overlap of two boxes; IoU $\ge 0.5$ usually counts as a match.
+- YOLO divides the image into an $S \times S$ grid. Each cell predicts the objectness $p_c$, the box $(b_x, b_y, b_w, b_h)$ and the class of the object whose centre lies in it.
+- A fully convolutional network computes all cells in one forward pass: its $S \times S$ output map is the grid.
+- The loss combines binary cross-entropy (objectness), squared error (box) and cross-entropy (class).
+- Detections come from the raw output by a score threshold and non-max suppression. Recall and precision measure the quality.
+
+::: small
+J. Redmon, S. Divvala, R. Girshick, A. Farhadi (2016), You only look once: unified, real-time object detection, *CVPR*.
+:::

@@ -1,0 +1,231 @@
+---
+title: "Self-study Lab 7.8: Neural Style Transfer"
+subtitle: "Lecture 7: Convolutional neural networks, Part 7c"
+---
+
+## Objectives
+
+Neural style transfer (Gatys et al., 2015) paints a **content** image $C$ in the **style** of another image $S$. Unlike everything else in this chapter, it trains no network: a pretrained VGG-19 stays fixed, and gradient descent changes the **pixels** of the generated image $G$. In this tutorial you will
+
+- extract the activations of chosen layers of VGG-19 and look at what they detect;
+- implement the content cost and the style cost with Gram matrices, as in the lecture;
+- generate a new image by minimising $J(G) = \alpha\,J_{\text{content}}(C, G) + \beta\,J_{\text{style}}(S, G)$ with respect to $G$.
+
+The pretrained weights ($548$ MB) are downloaded on first use. A GPU makes the optimisation much faster; on a CPU, the image is generated at a smaller size and with fewer steps.
+
+## Tools
+
+```{python}
+import time
+from pathlib import Path
+import matplotlib.pyplot as plt
+import torch
+from PIL import Image
+from torchvision import models
+from torchvision.transforms import v2
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+size = 256 if device == "cuda" else 192             # height and width of the generated image
+n_steps = 2000 if device == "cuda" else 500
+print(f"using {device}: {size} x {size} pixels, {n_steps} steps")
+```
+
+## The images
+
+We use the images in the folder `neural-style-transfer` of this chapter: a photo of the cloisters of the University of Glasgow as the content, and a festive painting as the style. Both are resized to the same square size and converted to tensors of shape $(1, 3, n_H, n_W)$ with values in $[0, 1]$.
+
+```{python}
+folder = Path("neural-style-transfer")
+if not folder.exists():                             # when run from the notebooks/ sub-folder
+    folder = Path("..") / "neural-style-transfer"
+
+to_tensor = v2.Compose([v2.ToImage(), v2.ToDtype(torch.float32, scale=True), v2.Resize((size, size), antialias=True)])
+
+def load_image(path):
+    return to_tensor(Image.open(path).convert("RGB")).unsqueeze(0).to(device)
+
+C = load_image(folder / "content_images" / "uog-cloister.jpg")
+S = load_image(folder / "style_images" / "happy_new_year.jpg")
+
+def show(ax, image, title):
+    ax.imshow(image[0].detach().cpu().clamp(0, 1).permute(1, 2, 0))
+    ax.set_title(title)
+    ax.axis('off')
+
+fig, ax = plt.subplots(1, 2, figsize=(8, 4))
+show(ax[0], C, 'content C')
+show(ax[1], S, 'style S')
+plt.show()
+```
+
+## The network
+
+We need only the convolutional part of VGG-19 (part 7b of the lecture), `vgg.features`, up to the layer `conv5_1`. Its parameters are frozen: they are not what we optimise. We record the activations of five convolutional layers, the first of each of the five stages of VGG-19:
+
+| index in `vgg.features` | 0 | 5 | 10 | 19 | 28 |
+|:--|:--:|:--:|:--:|:--:|:--:|
+| layer | `conv1_1` | `conv2_1` | `conv3_1` | `conv4_1` | `conv5_1` |
+| channels $n_C^{[l]}$ | 64 | 128 | 256 | 512 | 512 |
+
+```{python}
+vgg = models.vgg19(weights=models.VGG19_Weights.DEFAULT).features[:29].to(device).eval()
+for p in vgg.parameters():
+    p.requires_grad = False                         # the network stays fixed
+
+LAYERS = [0, 5, 10, 19, 28]
+
+def activations(x):
+    """Activations of the chosen layers for an image batch x, as a list of tensors (1, n_C, n_H, n_W)."""
+    result = []
+    for index, layer in enumerate(vgg):
+        x = layer(x)
+        if index in LAYERS:
+            result.append(x)
+    return result
+
+for name, a in zip(['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1'], activations(C)):
+    print(f"{name}: {tuple(a.shape)}")
+```
+
+### What do the layers detect?
+
+Each channel of a layer is a feature map (Lab 7.2). For the content image, here are four channels of an early and of a deep layer:
+
+```{python}
+a_early, a_deep = activations(C)[0][0], activations(C)[3][0]
+fig, ax = plt.subplots(2, 4, figsize=(10, 5))
+for k in range(4):
+    ax[0, k].imshow(a_early[k].relu().cpu(), cmap='gray')
+    ax[0, k].set_title(f'conv1_1, channel {k}', fontsize=9)
+    ax[1, k].imshow(a_deep[k].relu().cpu(), cmap='gray')
+    ax[1, k].set_title(f'conv4_1, channel {k}', fontsize=9)
+for a in ax.flat:
+    a.axis('off')
+plt.show()
+```
+
+The early channels have the full resolution of the image and respond to simple patterns such as edges and colours. The deep channels have $8$ times fewer pixels in each direction and respond to larger, more complex structures. Content lives in *where* such features occur; style in *which features occur together*.
+
+## The content cost
+
+The lecture compares the activations of $C$ and $G$ in a layer $l$:
+$$
+J_{\text{content}}(C, G) = \frac12\,\big\|\mathbf a^{[l](C)} - \mathbf a^{[l](G)}\big\|^2 .
+$$
+We reuse the constants of the lecturer's implementation (`neural_style_adam.py`), which are known to give good results: the **mean** instead of half the sum of the squared differences, added up over the five layers. As the lecture notes, such constants can be absorbed into $\alpha$ and $\beta$.
+
+```{python}
+def content_cost(a_C, a_G):
+    return sum(torch.mean((c - g)**2) for c, g in zip(a_C, a_G))
+```
+
+## The style cost
+
+### The Gram matrix
+
+Style is measured by which channels are active **together**. For the activations of a layer, with $a^{[l]}_{r,i,j}$ the value of channel $r$ at position $(i, j)$, the Gram matrix is
+$$
+G^{[l]}_{rs} = \sum_{i=1}^{n_H^{[l]}}\sum_{j=1}^{n_W^{[l]}} a^{[l]}_{r,i,j}\;a^{[l]}_{s,i,j}, \qquad r, s = 1, \dots, n_C^{[l]} .
+$$
+If we write each channel as one row of $n_H n_W$ numbers, a matrix $\mathbf F$ of shape $(n_C, n_H n_W)$, then $\mathbf G = \mathbf F\mathbf F^{\top}$: every entry is the dot product of two channels. The positions are summed out, so the Gram matrix no longer knows *where* a feature occurs, only how strongly it occurs together with every other feature.
+
+```{python}
+def gram(a):
+    """Gram matrix (n_C, n_C) of activations a of shape (1, n_C, n_H, n_W)."""
+    F = a[0].reshape(a.shape[1], -1)                # one row per channel
+    return F @ F.T
+
+a = torch.tensor([[[[1.0, 2.0], [0.0, 1.0]],        # channel 0
+                   [[0.0, 1.0], [3.0, 1.0]]]])      # channel 1
+print(gram(a))
+print(f"G[0, 1] by hand: 1*0 + 2*1 + 0*3 + 1*1 = {1*0 + 2*1 + 0*3 + 1*1}")
+```
+
+### The style cost
+
+The style cost compares the Gram matrices of $S$ and $G$ in every chosen layer. With the constants of the lecturer's implementation, it is the mean squared difference of the entries, added up over the layers:
+
+```{python}
+def style_cost(grams_S, a_G):
+    return sum(torch.mean((g_S - gram(g))**2) for g_S, g in zip(grams_S, a_G))
+```
+
+## Generating the image
+
+The activations of $C$ and the Gram matrices of $S$ do not change, so we compute them once. The generated image $G$ starts as a copy of $C$ and is the only tensor with `requires_grad=True`. Each step computes the activations of $G$, the cost
+$$
+J(G) = \alpha\, J_{\text{content}}(C, G) + \beta\, J_{\text{style}}(S, G),
+$$
+and one Adam step on the **pixels** of $G$; afterwards the pixel values are clipped to $[0, 1]$.
+
+```{python}
+alpha, beta, lr = 1.0, 0.05, 0.01                  # the lecturer's settings
+
+with torch.no_grad():
+    a_C = activations(C)
+    grams_S = [gram(a) for a in activations(S)]
+
+G = C.clone().requires_grad_(True)
+optimizer = torch.optim.Adam([G], lr=lr)
+snapshots, history = [], []
+t0 = time.perf_counter()
+for step in range(1, n_steps + 1):
+    a_G = activations(G)
+    J_content, J_style = content_cost(a_C, a_G), style_cost(grams_S, a_G)
+    J = alpha * J_content + beta * J_style
+    optimizer.zero_grad()
+    J.backward()
+    optimizer.step()
+    with torch.no_grad():
+        G.clamp_(0, 1)                              # keep valid pixel values
+    history.append((J_content.item(), J_style.item()))
+    if step % (n_steps // 4) == 0:
+        snapshots.append((step, G.detach().clone()))
+        print(f"step {step}: J_content {J_content.item():.4g}, J_style {J_style.item():.4g}  "
+              f"({time.perf_counter() - t0:.0f} s)")
+```
+
+```{python}
+fig, ax = plt.subplots(1, len(snapshots) + 1, figsize=(15, 3.6))
+show(ax[0], C, 'step 0 (= C)')
+for a, (step, image) in zip(ax[1:], snapshots):
+    show(a, image, f'step {step}')
+plt.show()
+
+history = torch.tensor(history)
+plt.semilogy(history[:, 0], label='$J_{content}$')
+plt.semilogy(history[:, 1], label='$J_{style}$')
+plt.xlabel('step')
+plt.legend()
+plt.grid(True)
+plt.show()
+```
+
+At the start, $G = C$: the content cost is zero and the style cost is large. The optimisation trades a little content for a lot of style: $J_{\text{content}}$ grows from zero while $J_{\text{style}}$ falls. The ratio $\beta/\alpha$ decides where the balance settles.
+
+```{python}
+fig, ax = plt.subplots(1, 3, figsize=(13, 4.5))
+show(ax[0], C, 'content C')
+show(ax[1], S, 'style S')
+show(ax[2], G, 'generated G')
+plt.show()
+```
+
+## Challenges
+
+1. Try other pairs of images from the folders `content_images` and `style_images`. Which styles transfer well?
+2. Change $\beta$ to $0.005$ and to $0.5$. How does the result change?
+3. Start from random noise, `G = torch.rand_like(C).requires_grad_(True)`, instead of a copy of $C$. What changes, and why do implementations usually start from $C$?
+4. Use only the first two layers for the style cost, and then only the last two. Which aspects of the style does each choice capture?
+5. VGG-19 was trained on images normalised with the ImageNet mean and standard deviation (Lab 7.4). Normalise the images before `activations`. Does the result change, and do you need a different $\beta$?
+
+## Summary
+
+- Neural style transfer optimises the **pixels** of $G$; the pretrained network (VGG-19) stays fixed.
+- Content cost: compare the activations of $C$ and $G$; it keeps the arrangement of the content.
+- Style cost: compare the Gram matrices $\mathbf G = \mathbf F\mathbf F^{\top}$ of $S$ and $G$, which record which features occur together, regardless of where.
+- $J(G) = \alpha J_{\text{content}} + \beta J_{\text{style}}$; the ratio $\beta/\alpha$ balances content against style, and the normalisation constants differ between implementations.
+
+::: small
+L. A. Gatys, A. S. Ecker, M. Bethge (2016), Image style transfer using convolutional neural networks, *CVPR*.
+:::

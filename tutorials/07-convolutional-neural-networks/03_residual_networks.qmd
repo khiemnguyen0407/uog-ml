@@ -1,0 +1,264 @@
+---
+title: "Self-study Lab 7.3: Residual Networks"
+subtitle: "Lecture 7: Convolutional neural networks, beyond the lecture"
+---
+
+## Objectives
+
+The classic networks of the lecture have at most $16$ layers with parameters (VGG-16). Since 2015, networks with $50$, $100$ or more layers are common. They are built from **residual blocks** (He et al., 2015). In this tutorial you will
+
+- see that simply stacking more layers can make a network *harder* to train;
+- implement a residual block in PyTorch and understand why it helps;
+- handle shortcuts between layers of different shapes with $1 \times 1$ convolutions;
+- compare a deep plain network with a residual network of the same depth;
+- look inside torchvision's ResNet-18.
+
+## Tools
+
+```{python}
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+import torch.nn.functional as F
+from torch import nn
+from torch.utils.data import DataLoader, Subset
+from torchvision import datasets, models
+from torchvision.transforms import ToTensor
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"using {device}")
+```
+
+## Deeper is not automatically better
+
+Deeper networks can represent more complicated functions, and VGG-16 showed that depth pays off. But when He et al. kept adding layers to plain networks, a surprising thing happened: beyond a certain depth, the **training** error went *up*. This is not overfitting, which would show as a low training error and a high test error. The deeper network is simply harder to optimise, although it could in principle copy the shallower network and set the extra layers to the identity.
+
+Two reasons are known from Lecture 5: gradients can vanish or explode as they are multiplied through many layers, and gradient descent finds it hard to make a stack of nonlinear layers behave like the identity. Residual blocks address both.
+
+## The residual block
+
+A plain pair of layers computes, in the notation of the lecture,
+$$
+\mathbf z^{[l+1]} = \mathbf W^{[l+1]} \ast \mathbf a^{[l]} + \mathbf b^{[l+1]}, \quad \mathbf a^{[l+1]} = g\big(\mathbf z^{[l+1]}\big),
+\qquad
+\mathbf z^{[l+2]} = \mathbf W^{[l+2]} \ast \mathbf a^{[l+1]} + \mathbf b^{[l+2]}, \quad \mathbf a^{[l+2]} = g\big(\mathbf z^{[l+2]}\big).
+$$
+A **residual block** adds the input of the pair to its output, just before the last activation:
+$$
+\mathbf a^{[l+2]} = g\big(\mathbf z^{[l+2]} + \mathbf a^{[l]}\big).
+$$
+The path that carries $\mathbf a^{[l]}$ past the two layers is called a **shortcut** or **skip connection**. Why does it help?
+
+- **The identity is easy.** If the weights and biases of the second layer are zero, then $\mathbf z^{[l+2]} = \mathbf 0$ and $\mathbf a^{[l+2]} = g(\mathbf a^{[l]}) = \mathbf a^{[l]}$, because ReLU outputs are non-negative and ReLU leaves them unchanged. A residual block can therefore always fall back to "do nothing", and adding blocks does not make the network worse. The two layers only need to learn a correction to their input, the *residual*.
+- **Gradients have a direct path.** Backpropagation through $\mathbf z^{[l+2]} + \mathbf a^{[l]}$ passes the gradient to $\mathbf a^{[l]}$ unchanged, in addition to the path through the layers. Even in a very deep network, the gradient reaches the first layers through the chain of shortcuts.
+
+### Batch normalisation
+
+ResNets use one more ingredient, **batch normalisation**. `nn.BatchNorm2d` standardises each channel over the mini-batch and all positions, as feature scaling standardises the inputs (Lecture 1), and then rescales it with two learned parameters per channel, $\gamma$ and $\beta$:
+$$
+\hat z = \frac{z - \mu_{\text{batch}}}{\sqrt{\sigma^2_{\text{batch}} + \varepsilon}}, \qquad \tilde z = \gamma\,\hat z + \beta .
+$$
+This keeps the activations of every layer on a similar scale during training. Because $\beta$ plays the role of a bias, the convolutions before a batch normalisation need no bias (`bias=False`). In evaluation mode, `model.eval()`, the layer uses running averages of $\mu$ and $\sigma^2$ collected during training instead of the statistics of the current batch.
+
+### The block in PyTorch
+
+```{python}
+class ResidualBlock(nn.Module):
+    """Two 3x3 CONV-BN layers with a shortcut; residual=False gives the same block without the shortcut."""
+
+    def __init__(self, channels, residual=True):
+        super().__init__()
+        self.conv1 = nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False)
+        self.bn1 = nn.BatchNorm2d(channels)
+        self.conv2 = nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False)
+        self.bn2 = nn.BatchNorm2d(channels)
+        self.residual = residual
+
+    def forward(self, a):
+        z = self.bn2(self.conv2(F.relu(self.bn1(self.conv1(a)))))
+        return F.relu(z + a) if self.residual else F.relu(z)
+```
+
+We check the first claim above. Setting $\gamma = \beta = 0$ in the second batch normalisation makes $\mathbf z^{[l+2]} = \mathbf 0$, so the block must return its (non-negative) input unchanged:
+
+```{python}
+torch.manual_seed(0)
+block = ResidualBlock(8).eval()
+nn.init.zeros_(block.bn2.weight)                  # gamma = 0
+nn.init.zeros_(block.bn2.bias)                    # beta = 0
+a = F.relu(torch.randn(2, 8, 10, 10))             # a non-negative input, like a ReLU output
+print(f"largest difference between output and input: {(block(a) - a).abs().max().item()}")
+```
+
+torchvision's ResNets offer exactly this initialisation as an option, `zero_init_residual=True`: every block then starts as the identity.
+
+## Shortcuts between different shapes
+
+The addition $\mathbf z^{[l+2]} + \mathbf a^{[l]}$ requires both to have the same shape. In a CNN, however, some blocks halve the height and width (with stride $2$) and double the number of channels. The shortcut then needs a layer of its own that changes the shape in the same way: a **$1 \times 1$ convolution** with stride $2$, followed by batch normalisation.
+
+A $1 \times 1$ convolution looks at one pixel at a time: at every position it forms $n_C^{[l]}$ weighted sums of the $n_C^{[l-1]}$ input channels. It changes the number of channels, not the picture, and it has $(n_C^{[l-1]} + 1)\,n_C^{[l]}$ parameters, or $n_C^{[l-1]}\,n_C^{[l]}$ without bias.
+
+```{python}
+class DownBlock(nn.Module):
+    """Residual block that changes the shape: stride 2 and more channels, with a 1x1 convolution on the shortcut."""
+
+    def __init__(self, in_channels, out_channels):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=2, padding=1, bias=False)
+        self.bn1 = nn.BatchNorm2d(out_channels)
+        self.conv2 = nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1, bias=False)
+        self.bn2 = nn.BatchNorm2d(out_channels)
+        self.shortcut = nn.Sequential(
+            nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=2, bias=False),
+            nn.BatchNorm2d(out_channels))
+
+    def forward(self, a):
+        z = self.bn2(self.conv2(F.relu(self.bn1(self.conv1(a)))))
+        return F.relu(z + self.shortcut(a))
+
+down = DownBlock(16, 32)
+a = torch.randn(4, 16, 14, 14)
+print(f"input {tuple(a.shape)} -> main path {tuple(down.bn2(down.conv2(down.conv1(a))).shape)}, "
+      f"shortcut {tuple(down.shortcut(a).shape)}, output {tuple(down(a).shape)}")
+print(f"parameters of the 1x1 convolution on the shortcut: {down.shortcut[0].weight.numel()} = 16 * 32")
+```
+
+## An experiment: plain versus residual
+
+We now build two families of networks that differ **only** in the shortcuts:
+
+- a **stem**: one $3 \times 3$ convolution with stride $2$ and $16$ filters ($28 \times 28 \to 14 \times 14$), batch normalisation and ReLU;
+- $N$ blocks of `ResidualBlock(16)`, with or without the shortcut;
+- **global average pooling**: the average of each of the $16$ channels over all positions, which turns every image into $16$ numbers (see "Pooling: summary" in the lecture);
+- a linear layer with $10$ outputs.
+
+With $N$ blocks, the network has $2N + 2$ layers with parameters.
+
+```{python}
+class Net(nn.Module):
+    def __init__(self, n_blocks, residual, channels=16):
+        super().__init__()
+        self.stem = nn.Sequential(nn.Conv2d(1, channels, kernel_size=3, stride=2, padding=1, bias=False),
+                                  nn.BatchNorm2d(channels), nn.ReLU())
+        self.blocks = nn.Sequential(*[ResidualBlock(channels, residual) for _ in range(n_blocks)])
+        self.fc = nn.Linear(channels, 10)
+
+    def forward(self, x):
+        a = self.blocks(self.stem(x))                 # (m, 16, 14, 14)
+        return self.fc(a.mean(dim=(2, 3)))            # global average pooling, then linear
+```
+
+To keep the training time short on a CPU, we use $10\,000$ of the MNIST training images and train every network for two epochs, with mini-batch gradient descent with momentum (`momentum=0.9`), a common default for CNNs.
+
+```{python}
+train_data = datasets.MNIST("data", train=True, download=True, transform=ToTensor())
+test_data = datasets.MNIST("data", train=False, download=True, transform=ToTensor())
+subset = torch.randperm(len(train_data), generator=torch.Generator().manual_seed(0))[:10000]
+train_loader = DataLoader(Subset(train_data, subset), batch_size=64, shuffle=True,
+                          generator=torch.Generator().manual_seed(0))
+test_loader = DataLoader(test_data, batch_size=500)
+
+def train(model, epochs=2, lr=0.05):
+    """Train with SGD and momentum; return the training loss of every mini-batch."""
+    optimizer = torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9)
+    losses = []
+    for epoch in range(epochs):
+        model.train()
+        for X, y in train_loader:
+            X, y = X.to(device), y.to(device)
+            loss = F.cross_entropy(model(X), y)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            losses.append(loss.item())
+    return losses
+
+def accuracy(model):
+    model.eval()
+    with torch.no_grad():
+        correct = sum((model(X.to(device)).argmax(dim=1) == y.to(device)).sum().item() for X, y in test_loader)
+    return correct / len(test_loader.dataset)
+
+results = {}
+for n_blocks in [2, 20]:
+    for residual in [False, True]:
+        torch.manual_seed(0)
+        model = Net(n_blocks, residual).to(device)
+        t0 = time.perf_counter()
+        losses = train(model)
+        name = f"{'residual' if residual else 'plain'}, {2 * n_blocks + 2} layers"
+        results[name] = losses
+        print(f"{name:22s}: final training loss {np.mean(losses[-50:]):.3f}, "
+              f"test accuracy {accuracy(model):.1%}  ({time.perf_counter() - t0:.0f} s)")
+```
+
+```{python}
+def smooth(values, k=20):
+    """Moving average over k mini-batches, to make the noisy curves readable."""
+    return np.convolve(values, np.ones(k) / k, mode='valid')
+
+for (name, losses), style in zip(results.items(), ['b--', 'b-', 'r--', 'r-']):
+    plt.plot(smooth(losses), style, label=name)
+plt.xlabel('mini-batch')
+plt.ylabel('training loss (moving average)')
+plt.ylim(0, 2.5)
+plt.legend()
+plt.grid(True)
+plt.show()
+```
+
+- With $6$ layers, the shortcuts make little difference: both networks learn well.
+- With $42$ layers, the **plain** network learns much more slowly than the shallow one. Its *training* loss stays high, so this is the optimisation problem described above, not overfitting.
+- The **residual** network with $42$ layers trains at least as fast as the shallow networks. The shortcuts make the extra depth harmless.
+
+On a data set as easy as MNIST, depth brings little benefit. On large data sets such as ImageNet, residual networks with $50$ to $150$ layers clearly beat shallower ones, and plain networks of that depth cannot be trained at all.
+
+## ResNet-18 in torchvision
+
+torchvision contains the ResNets of the original paper. `weights=None` creates a network with random parameters; Lab 7.4 loads the parameters learned on ImageNet instead.
+
+```{python}
+resnet = models.resnet18(weights=None)
+print(f"ResNet-18: {sum(p.numel() for p in resnet.parameters()):,} parameters")
+print(resnet.layer2[0])
+```
+
+The first block of `layer2` is our `DownBlock`: a $3 \times 3$ convolution with stride $2$, and a shortcut (`downsample`) with a $1 \times 1$ convolution with stride $2$ and batch normalisation. Following one image through the network:
+
+```{python}
+a = torch.rand(1, 3, 224, 224)
+with torch.no_grad():
+    for name, layer in resnet.named_children():
+        if name == 'fc':
+            a = torch.flatten(a, start_dim=1)
+        a = layer(a)
+        if name in ['maxpool', 'layer1', 'layer2', 'layer3', 'layer4', 'avgpool', 'fc']:
+            n_blocks = len(layer) if isinstance(layer, nn.Sequential) else 0
+            print(f"{name:8s} {str(tuple(a.shape)):20s} {f'{n_blocks} residual blocks' if n_blocks else ''}")
+```
+
+- The stem (a $7 \times 7$ convolution with stride $2$ and a max pooling) reduces $224 \times 224$ to $56 \times 56$.
+- Four stages of two residual blocks each follow; every stage after the first halves the height and width and doubles the channels: $64 \to 128 \to 256 \to 512$. With the stem convolution and the final linear layer, this gives $1 + 4 \cdot 2 \cdot 2 + 1 = 18$ layers.
+- Global average pooling turns the $512 \times 7 \times 7$ feature maps into $512$ numbers, and a linear layer gives the scores of the $1000$ ImageNet classes. Thanks to global average pooling, the network accepts images of other sizes as well.
+
+## Challenges
+
+1. Repeat the experiment with $N = 30$ blocks. How do the plain and the residual network compare now?
+2. Remove the batch normalisation layers from `ResidualBlock` and from the stem (use convolutions with bias). Which networks can still be trained? (Hint: you may see `nan`. Why does adding $\mathbf a^{[l]}$ in every block make the activations grow?)
+3. Initialise $\gamma$ of `bn2` to zero in every block, so that each residual block starts as the identity. Does the residual network with $42$ layers train faster?
+4. Adapt `models.resnet18(weights=None)` to MNIST: replace `conv1` by a convolution with one input channel and `fc` by a linear layer with $10$ outputs. Train it for one epoch on the subset. How does it compare with our small networks, in accuracy and in training time?
+
+## Summary
+
+- Stacking more plain layers eventually makes the *training* error worse: deep plain networks are hard to optimise.
+- A residual block computes $\mathbf a^{[l+2]} = g(\mathbf z^{[l+2]} + \mathbf a^{[l]})$. It can easily learn the identity, and its shortcut gives the gradient a direct path backwards.
+- When a block changes the shape, the shortcut uses a $1 \times 1$ convolution with the same stride.
+- Batch normalisation standardises each channel over the mini-batch and is part of every ResNet.
+- With shortcuts, a $42$-layer network trains as easily as a $6$-layer one. ResNet-18 consists of a stem, four stages of two residual blocks, global average pooling and one linear layer.
+
+**Next:** transfer learning: reusing a ResNet trained on ImageNet for a new task.
+
+::: small
+K. He, X. Zhang, S. Ren, J. Sun (2016), Deep residual learning for image recognition, *CVPR*.
+:::

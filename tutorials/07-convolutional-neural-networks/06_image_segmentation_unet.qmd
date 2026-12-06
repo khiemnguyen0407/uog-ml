@@ -1,0 +1,289 @@
+---
+title: "Self-study Lab 7.6: Image Segmentation with U-Net"
+subtitle: "Lecture 7: Convolutional neural networks, beyond the lecture"
+---
+
+## Objectives
+
+A classifier gives one label per image, a detector one box per object. **Semantic segmentation** goes furthest: it assigns a class to every single **pixel**. It is used, for example, to find the road, the pavement and the pedestrians in the images of a self-driving car, or a tumour in a medical scan. In this tutorial you will
+
+- set up segmentation as classification of every pixel, with the cross-entropy averaged over all pixels;
+- understand the **transposed convolution**, which makes feature maps larger, and see that it is the backward pass of a convolution;
+- build and train a **U-Net** (Ronneberger et al., 2015) in PyTorch;
+- measure the result with the intersection over union per class;
+- see what the skip connections of the U-Net contribute.
+
+## Tools
+
+```{python}
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"using {device}")
+```
+
+## The data
+
+Real segmentation data sets need a person to colour in every pixel of thousands of images. To train in a few minutes on a CPU, we generate images of $64 \times 64$ pixels with one to four squares, circles and triangles, which may overlap. The **mask** of an image is an integer array of the same height and width: $0$ for background, $1$ for square, $2$ for circle and $3$ for triangle.
+
+```{python}
+IMG = 64
+CLASS_NAMES = ['background', 'square', 'circle', 'triangle']
+mask_cmap = ListedColormap(['black', 'tab:blue', 'tab:orange', 'tab:green'])
+
+def make_sample(rng):
+    """One image (3, 64, 64) and its mask (64, 64) with the class of every pixel."""
+    image = 0.15 * rng.random((3, IMG, IMG))
+    mask = np.zeros((IMG, IMG), dtype=np.int64)
+    yy, xx = np.mgrid[0:IMG, 0:IMG]
+    for _ in range(rng.integers(1, 5)):
+        size = rng.integers(10, 30)
+        cx, cy = rng.uniform(0, IMG, size=2)
+        label = rng.integers(1, 4)
+        if label == 1:
+            region = (np.abs(xx - cx) <= size / 2) & (np.abs(yy - cy) <= size / 2)
+        elif label == 2:
+            region = (xx - cx)**2 + (yy - cy)**2 <= (size / 2)**2
+        else:                                       # triangle with its tip at the top
+            region = (np.abs(yy - cy) <= size / 2) & (np.abs(xx - cx) <= (yy - cy + size / 2) / 2)
+        image[:, region] = rng.uniform(0.3, 1.0, size=3)[:, None]
+        mask[region] = label                        # later shapes cover earlier ones
+    return image.astype(np.float32), mask
+
+def make_dataset(n, seed):
+    rng = np.random.default_rng(seed)
+    samples = [make_sample(rng) for _ in range(n)]
+    return (torch.tensor(np.array([image for image, _ in samples])),
+            torch.tensor(np.array([mask for _, mask in samples])))
+
+X_train, Y_train = make_dataset(2000, seed=0)
+X_test, Y_test = make_dataset(300, seed=1)
+print(f"images {tuple(X_train.shape)}, masks {tuple(Y_train.shape)} of type {Y_train.dtype}")
+
+fig, ax = plt.subplots(2, 6, figsize=(13, 4.4))
+for k in range(6):
+    ax[0, k].imshow(X_train[k].permute(1, 2, 0))
+    ax[1, k].imshow(Y_train[k], cmap=mask_cmap, vmin=0, vmax=3)
+for a in ax.flat:
+    a.axis('off')
+plt.show()
+```
+
+The colours of the masks: blue for squares, orange for circles, green for triangles. The colour of an object in the image says nothing about its class; only its shape does.
+
+## Segmentation is classification of every pixel
+
+For an image of $n_H \times n_W$ pixels and $K$ classes, a segmentation network outputs $K$ scores (logits) for every pixel: a tensor of shape $(m, K, n_H, n_W)$. A softmax over the $K$ scores of a pixel gives the probabilities of its classes, and the loss is the cross-entropy of Lecture 2, averaged over all pixels of all images:
+$$
+J = -\frac{1}{m\, n_H\, n_W} \sum_{i=1}^{m}\sum_{h, w} \log \hat y^{(i)}_{h, w}\big[y^{(i)}_{h, w}\big],
+$$
+where $\hat y^{(i)}_{h, w}[k]$ is the predicted probability of class $k$ at pixel $(h, w)$ of image $i$. `F.cross_entropy` does exactly this when given logits of shape $(m, K, n_H, n_W)$ and labels of shape $(m, n_H, n_W)$:
+
+```{python}
+logits = torch.zeros(2, 4, IMG, IMG)                # equal scores for all classes at every pixel
+print(f"cross-entropy: {F.cross_entropy(logits, Y_train[:2]).item():.4f}, log 4 = {np.log(4):.4f}")
+```
+
+A network that gives all $K$ classes the same score at every pixel has the loss $\log K$, whatever the true masks are; training has to bring the loss far below that.
+
+To compute a score for every pixel, the network must first look at larger and larger regions of the image (convolutions and pooling, as in every CNN) and then return to the full resolution. For the second part we need a layer that makes feature maps *larger*.
+
+## Going up: the transposed convolution
+
+A **transposed convolution** with stride $s$ works the other way round from a convolution. Every input value **paints** a copy of the filter, multiplied by the value, into the output, and the copies of neighbouring input values are placed $s$ pixels apart; where copies overlap, they are added. With a $2 \times 2$ filter and stride $2$, the copies fit side by side and the output is twice as large:
+
+```{python}
+x = torch.tensor([[1.0, 2.0], [3.0, 4.0]]).view(1, 1, 2, 2)
+k = torch.tensor([[1.0, 10.0], [100.0, 1000.0]]).view(1, 1, 2, 2)
+print(F.conv_transpose2d(x, k, stride=2)[0, 0].int())
+```
+
+The top-left $2 \times 2$ block is $1 \cdot$ filter, the top-right block $2 \cdot$ filter, and so on. With a $3 \times 3$ filter and stride $2$, the copies overlap by one row and column. In general, the output size is
+$$
+n_{\text{out}} = (n - 1)\,s - 2p + f ,
+$$
+which reverses the formula $\lfloor (n + 2p - f)/s \rfloor + 1$ of the lecture: for $f = 2$, $s = 2$, $p = 0$, $n \mapsto 2n$.
+
+The name comes from a neat fact. In Lab 7.1, the backward pass of a convolution sent every gradient $dZ[i, k, h, w]$ back to all pixels of its window, weighted by the filter: that is exactly this painting. A transposed convolution is the backward pass of a convolution with respect to its input, used as a layer of its own:
+
+```{python}
+torch.manual_seed(0)
+a = torch.randn(1, 3, 8, 8, requires_grad=True)
+W = torch.randn(5, 3, 3, 3)
+dZ = torch.randn(1, 5, 4, 4)                                  # a gradient for the output of the convolution
+z = F.conv2d(a, W, stride=2, padding=1)                       # (1, 5, 4, 4)
+z.backward(dZ)                                                # a.grad = dJ/da for J = sum(z * dZ)
+transposed = F.conv_transpose2d(dZ, W, stride=2, padding=1, output_padding=1)
+print(f"shapes {tuple(a.grad.shape)} and {tuple(transposed.shape)}, "
+      f"largest difference {(a.grad - transposed).abs().max().item():.1e}")
+```
+
+(`output_padding=1` resolves an ambiguity: with stride $2$, inputs of size $7$ and $8$ both give outputs of size $4$.) In a network, the filters of an `nn.ConvTranspose2d` layer are learned like any others.
+
+## The U-Net
+
+The U-Net has two halves, usually drawn as the two arms of a "U":
+
+- the **encoder** (contracting path) is an ordinary CNN: blocks of two $3 \times 3$ convolutions, each followed by max pooling, so that the height and width halve and the number of channels doubles at every level;
+- the **decoder** (expanding path) goes back up: at every level a transposed convolution doubles the height and width, and two $3 \times 3$ convolutions follow.
+
+The key ingredient are the **skip connections**: the feature maps of each encoder level are **concatenated** with the upsampled maps of the decoder level of the same size, along the channel axis. The deep levels know *what* is in the image but have a coarse resolution; the early levels know exactly *where* the edges are. The skip connections let the decoder use both. Unlike the shortcuts of a ResNet (Lab 7.3), which *add* tensors of the same shape, they *stack* the channels.
+
+```{python}
+def double_conv(c_in, c_out):
+    """Two 3x3 CONV-BN-ReLU layers that keep the height and width."""
+    return nn.Sequential(
+        nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(),
+        nn.Conv2d(c_out, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU())
+
+class UNet(nn.Module):
+    """A U-Net with three levels (64 -> 32 -> 16 pixels); skip=False removes the skip connections."""
+
+    def __init__(self, n_classes=4, c=16, skip=True):
+        super().__init__()
+        self.skip = skip
+        k = 2 if skip else 1                                    # concatenation doubles the channels
+        self.enc1 = double_conv(3, c)                           # 64 x 64
+        self.enc2 = double_conv(c, 2 * c)                       # 32 x 32
+        self.bottom = double_conv(2 * c, 4 * c)                 # 16 x 16
+        self.pool = nn.MaxPool2d(2)
+        self.up2 = nn.ConvTranspose2d(4 * c, 2 * c, kernel_size=2, stride=2)      # 16 -> 32
+        self.dec2 = double_conv(k * 2 * c, 2 * c)
+        self.up1 = nn.ConvTranspose2d(2 * c, c, kernel_size=2, stride=2)          # 32 -> 64
+        self.dec1 = double_conv(k * c, c)
+        self.head = nn.Conv2d(c, n_classes, kernel_size=1)      # K scores per pixel
+
+    def forward(self, x):
+        e1 = self.enc1(x)                                       # (m, 16, 64, 64)
+        e2 = self.enc2(self.pool(e1))                           # (m, 32, 32, 32)
+        b = self.bottom(self.pool(e2))                          # (m, 64, 16, 16)
+        u2 = self.up2(b)                                        # (m, 32, 32, 32)
+        d2 = self.dec2(torch.cat([u2, e2], dim=1) if self.skip else u2)
+        u1 = self.up1(d2)                                       # (m, 16, 64, 64)
+        d1 = self.dec1(torch.cat([u1, e1], dim=1) if self.skip else u1)
+        return self.head(d1)                                    # (m, 4, 64, 64)
+
+torch.manual_seed(0)
+unet = UNet().to(device)
+print(f"output shape {tuple(unet(X_train[:2].to(device)).shape)}, {sum(p.numel() for p in unet.parameters()):,} parameters")
+```
+
+The original U-Net for medical images has five levels and $64$ to $1024$ channels; ours has three levels and $16$ to $64$ channels, enough for simple shapes.
+
+## Training
+
+```{python}
+def train(model, epochs=5, lr=2e-3, batch_size=32):
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    t0 = time.perf_counter()
+    for epoch in range(epochs):
+        model.train()
+        order = torch.randperm(len(X_train))
+        total = 0.0
+        for start in range(0, len(X_train), batch_size):
+            batch = order[start:start + batch_size]
+            loss = F.cross_entropy(model(X_train[batch].to(device)), Y_train[batch].to(device))
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            total += loss.item() * len(batch)
+        print(f"epoch {epoch + 1}: training loss {total / len(X_train):.4f}  ({time.perf_counter() - t0:.0f} s)")
+
+train(unet)
+```
+
+## Measuring the quality
+
+The obvious measure is the **pixel accuracy**, the fraction of correctly classified pixels. But most pixels are background, so a network that predicts "background" everywhere would already score highly:
+
+```{python}
+def predict(model, X):
+    model.eval()
+    with torch.no_grad():
+        return torch.cat([model(X[k:k + 100].to(device)).argmax(dim=1).cpu() for k in range(0, len(X), 100)])
+
+pred = predict(unet, X_test)
+print(f"background pixels in the test set: {(Y_test == 0).float().mean():.1%}")
+print(f"pixel accuracy of the U-Net:       {(pred == Y_test).float().mean():.1%}")
+```
+
+A better measure is the **intersection over union** of Lab 7.5, computed per class on pixels instead of boxes: the pixels where class $k$ is predicted *and* true, divided by the pixels where it is predicted *or* true. Its mean over the classes, the **mean IoU**, is the standard measure for segmentation.
+
+```{python}
+def iou_per_class(pred, truth, n_classes=4):
+    return np.array([((pred == k) & (truth == k)).sum().item() / ((pred == k) | (truth == k)).sum().item()
+                     for k in range(n_classes)])
+
+ious = iou_per_class(pred, Y_test)
+for name, value in zip(CLASS_NAMES, ious):
+    print(f"IoU {name:10s}: {value:.3f}")
+print(f"mean IoU: {ious.mean():.3f}")
+```
+
+Some predictions next to the true masks:
+
+```{python}
+fig, ax = plt.subplots(3, 6, figsize=(13, 6.6))
+for k in range(6):
+    ax[0, k].imshow(X_test[k].permute(1, 2, 0))
+    ax[1, k].imshow(Y_test[k], cmap=mask_cmap, vmin=0, vmax=3)
+    ax[2, k].imshow(pred[k], cmap=mask_cmap, vmin=0, vmax=3)
+for a, title in zip(ax[:, 0], ['image', 'true mask', 'U-Net']):
+    a.set_ylabel(title)
+for a in ax.flat:
+    a.set_xticks([])
+    a.set_yticks([])
+plt.show()
+```
+
+## What do the skip connections contribute?
+
+We train the same network without skip connections: the decoder now has to rebuild the full-resolution mask from the $16 \times 16$ feature maps at the bottom alone.
+
+```{python}
+torch.manual_seed(0)
+plain = UNet(skip=False).to(device)
+train(plain)
+pred_plain = predict(plain, X_test)
+ious_plain = iou_per_class(pred_plain, Y_test)
+print(f"mean IoU without skip connections: {ious_plain.mean():.3f}, with: {ious.mean():.3f}")
+print(f"IoU of the three shapes without / with skip connections: {np.round(ious_plain[1:], 3)} / {np.round(ious[1:], 3)}")
+
+fig, ax = plt.subplots(2, 6, figsize=(13, 4.4))
+for k in range(6):
+    ax[0, k].imshow(pred_plain[k], cmap=mask_cmap, vmin=0, vmax=3)
+    ax[1, k].imshow(pred[k], cmap=mask_cmap, vmin=0, vmax=3)
+for a, title in zip(ax[:, 0], ['no skips', 'U-Net']):
+    a.set_ylabel(title)
+for a in ax.flat:
+    a.set_xticks([])
+    a.set_yticks([])
+plt.show()
+```
+
+Without skip connections, the shapes are still found, but their outlines are less precise: the fine detail lost by pooling cannot be recovered from the coarse maps alone. With the skip connections, the decoder copies the precise positions of the edges from the encoder.
+
+## Challenges
+
+1. Replace the transposed convolutions by `nn.Upsample(scale_factor=2)` followed by a $3 \times 3$ convolution. Is the result better or worse?
+2. Add a fourth level to the U-Net (down to $8 \times 8$, with $128$ channels at the bottom). Does the mean IoU of the network without skip connections get worse? Why?
+3. Make the task harder: give all shapes the same colour, or add more noise to the background. Which class suffers most?
+4. The cross-entropy treats all pixels equally, so the network may neglect small objects. Pass `weight=torch.tensor([0.2, 1.0, 1.0, 1.0])` to `F.cross_entropy` and compare the IoU per class.
+
+## Summary
+
+- Semantic segmentation predicts a class for every pixel: the network outputs $K$ logits per pixel, and the loss is the cross-entropy averaged over all pixels.
+- A transposed convolution paints scaled copies of its filter into a larger output; it is the backward pass of a convolution with respect to its input. With $f = s = 2$ it doubles the height and width.
+- A U-Net has an encoder that shrinks the image, a decoder that enlarges it again with transposed convolutions, and skip connections that concatenate encoder and decoder maps of the same size.
+- Because the background dominates, the pixel accuracy is misleading; the IoU per class and the mean IoU are the standard measures.
+- The skip connections let the decoder draw precise outlines.
+
+::: small
+O. Ronneberger, P. Fischer, T. Brox (2015), U-Net: convolutional networks for biomedical image segmentation, *MICCAI*.
+:::

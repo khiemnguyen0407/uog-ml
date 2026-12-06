@@ -1,0 +1,260 @@
+---
+title: "Self-study Lab 7.2: Convolutional Networks in PyTorch"
+subtitle: "Lecture 7: Convolutional neural networks, Part 7b"
+---
+
+## Objectives
+
+In the previous tutorial we wrote every layer of a CNN ourselves. PyTorch provides these layers ready-made, with the backward pass done by autograd. In this tutorial you will
+
+- use `F.conv2d`, `nn.Conv2d` and `nn.MaxPool2d`, and check their shapes and numbers of parameters against the lecture;
+- build the lecture's example network with `nn.Sequential`, and follow an image through it layer by layer;
+- build a CNN as a subclass of `nn.Module`, the more flexible way;
+- train a CNN on MNIST, compare it with the fully connected network of Lecture 5, and look at its mistakes and feature maps;
+- save a trained model and load it again.
+
+## Tools
+
+```{python}
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+import torch.nn.functional as F
+from torch import nn
+from torch.utils.data import DataLoader
+from torchvision import datasets
+from torchvision.transforms import ToTensor
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"using {device}")
+```
+
+## Convolution and pooling layers
+
+### The convolution of part 7a
+
+`F.conv2d` is the convolution as a plain function. It expects tensors of shape (N, C, H, W), the layout we also used in our NumPy implementation, and filters of shape (out channels, in channels, $f$, $f$):
+
+```{python}
+X = torch.tensor([[3, 0, 1, 2, 7, 4], [1, 5, 8, 9, 3, 1], [2, 7, 2, 5, 1, 3],
+                  [0, 1, 3, 1, 7, 8], [4, 2, 1, 6, 2, 8], [2, 4, 5, 2, 3, 9]], dtype=torch.float32)
+K = torch.tensor([[1, 0, -1], [1, 0, -1], [1, 0, -1]], dtype=torch.float32)
+print(F.conv2d(X.view(1, 1, 6, 6), K.view(1, 1, 3, 3))[0, 0])
+```
+
+This is the output of the lecture, and of `conv_forward_loops` in the previous tutorial.
+
+### Convolutional layers
+
+`nn.Conv2d` is a layer: it creates and stores the filters and biases as parameters, initialised randomly, so that an optimiser can train them. The lecture's example has $10$ filters of size $3 \times 3 \times 3$:
+
+```{python}
+conv = nn.Conv2d(in_channels=3, out_channels=10, kernel_size=3)
+print(f"weight: {tuple(conv.weight.shape)}, bias: {tuple(conv.bias.shape)}")
+print(f"parameters: {sum(p.numel() for p in conv.parameters())}")
+
+x = torch.rand(8, 3, 32, 32)                     # a batch of 8 colour images
+for layer in [nn.Conv2d(3, 10, 3), nn.Conv2d(3, 10, 3, padding=1), nn.Conv2d(3, 10, 3, stride=2, padding=1)]:
+    print(f"{str(layer):60s} -> output {tuple(layer(x).shape)}")
+```
+
+- $(3 \cdot 3 \cdot 3 + 1) \cdot 10 = 280$ parameters, independent of the image size.
+- Without padding, $32 \to 30$; with `padding=1`, a same convolution; with stride $2$, $\lfloor (32 + 2 - 3)/2 \rfloor + 1 = 16$.
+
+### Pooling layers
+
+`nn.MaxPool2d(2)` uses $2 \times 2$ windows with stride $2$ (the stride defaults to the window size). On the lecture's example:
+
+```{python}
+X_pool = torch.tensor([[1, 3, 2, 1], [2, 9, 1, 1], [1, 3, 2, 3], [5, 6, 1, 2]], dtype=torch.float32)
+print(nn.MaxPool2d(2)(X_pool.view(1, 1, 4, 4))[0, 0])
+print(nn.AvgPool2d(2)(X_pool.view(1, 1, 4, 4))[0, 0])
+```
+
+## The lecture's example network
+
+The lecture's example network takes a $32 \times 32$ colour image through two CONV-POOL stages and three fully connected layers. With `nn.Sequential`, the layers are simply listed in order:
+
+```{python}
+net = nn.Sequential(
+    nn.Conv2d(3, 8, kernel_size=5), nn.ReLU(), nn.MaxPool2d(2),      # CONV1, POOL1
+    nn.Conv2d(8, 16, kernel_size=5), nn.ReLU(), nn.MaxPool2d(2),     # CONV2, POOL2
+    nn.Flatten(),                                                     # 16 x 5 x 5 -> 400
+    nn.Linear(400, 120), nn.ReLU(),                                   # FC3
+    nn.Linear(120, 84), nn.ReLU(),                                    # FC4
+    nn.Linear(84, 10),                                                # output: 10 logits
+)
+```
+
+A `Sequential` model can be indexed like a list, so we can send one image through it layer by layer and print the shape after every layer with parameters or a change of shape:
+
+```{python}
+a = torch.rand(1, 3, 32, 32)
+print(f"{'input':10s} {str(tuple(a.shape)):16s}")
+for layer in net:
+    a = layer(a)
+    n_params = sum(p.numel() for p in layer.parameters())
+    if not isinstance(layer, nn.ReLU):
+        print(f"{type(layer).__name__:10s} {str(tuple(a.shape)):16s} {n_params:6d} parameters")
+print(f"total: {sum(p.numel() for p in net.parameters())} parameters")
+```
+
+These are the numbers of the lecture's table: the height and width shrink ($32 \to 28 \to 14 \to 10 \to 5$) while the number of channels grows, and most parameters sit in the first fully connected layer.
+
+## Two ways to build a model
+
+`nn.Sequential` is convenient for a plain chain of layers. As soon as the data does not flow in a single chain, for example when the input of a layer is added to its output (the residual networks of the next tutorial), we subclass `nn.Module`, as in Lecture 5: the layers are created in `__init__`, and `forward` describes, in ordinary Python, how they are applied. Here is a CNN for MNIST built this way:
+
+```{python}
+class DigitCNN(nn.Module):
+    """Two CONV(3x3, same)-ReLU-POOL stages and one linear layer, for 28 x 28 greyscale images."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv2d(1, 16, kernel_size=3, padding=1)       # -> 16 x 28 x 28
+        self.conv2 = nn.Conv2d(16, 32, kernel_size=3, padding=1)      # -> 32 x 14 x 14
+        self.pool = nn.MaxPool2d(2)                                   # halves height and width
+        self.fc = nn.Linear(32 * 7 * 7, 10)
+
+    def forward(self, x):
+        x = self.pool(F.relu(self.conv1(x)))                          # 16 x 14 x 14
+        x = self.pool(F.relu(self.conv2(x)))                          # 32 x 7 x 7
+        x = torch.flatten(x, start_dim=1)                             # 1568 per image
+        return self.fc(x)                                             # logits
+
+torch.manual_seed(0)
+model = DigitCNN().to(device)
+print(model)
+print(f"parameters: {sum(p.numel() for p in model.parameters())}")
+```
+
+- Layers without parameters, such as ReLU, are often called as functions (`F.relu`) inside `forward`.
+- The pooling layer has no parameters, so one instance can be used twice.
+- `torch.flatten(x, start_dim=1)` keeps the batch dimension and flattens everything else, like `nn.Flatten()`.
+
+## Training on MNIST
+
+### The data
+
+We load MNIST exactly as in Lecture 5. The only difference is that we do **not** flatten the images: a CNN takes them as $1 \times 28 \times 28$ arrays, so the neighbourhood of every pixel is kept.
+
+```{python}
+train_data = datasets.MNIST("data", train=True, download=True, transform=ToTensor())
+test_data = datasets.MNIST("data", train=False, download=True, transform=ToTensor())
+train_loader = DataLoader(train_data, batch_size=64, shuffle=True)
+test_loader = DataLoader(test_data, batch_size=256)
+
+images, labels = next(iter(train_loader))
+print(f"{len(train_data)} training and {len(test_data)} test images; a batch: {tuple(images.shape)}")
+```
+
+### Training and test loops
+
+The loops are those of Lecture 5: nothing in them depends on the type of the layers.
+
+```{python}
+def train_loop(loader, model, loss_fn, optimizer):
+    model.train()
+    for X, y in loader:
+        X, y = X.to(device), y.to(device)
+        loss = loss_fn(model(X), y)          # forward pass and loss
+        optimizer.zero_grad()
+        loss.backward()                      # backpropagation
+        optimizer.step()                     # gradient-descent update
+
+def test_loop(loader, model, loss_fn):
+    model.eval()
+    correct, total_loss = 0, 0.0
+    with torch.no_grad():                    # no gradients needed for evaluation
+        for X, y in loader:
+            X, y = X.to(device), y.to(device)
+            logits = model(X)
+            total_loss += loss_fn(logits, y).item() * len(y)
+            correct += (logits.argmax(dim=1) == y).sum().item()
+    n = len(loader.dataset)
+    return total_loss / n, correct / n       # average loss, accuracy
+
+loss_fn = nn.CrossEntropyLoss()              # softmax + cross-entropy, from logits
+optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+
+t0 = time.perf_counter()
+for epoch in range(6):
+    train_loop(train_loader, model, loss_fn, optimizer)
+    test_loss, test_acc = test_loop(test_loader, model, loss_fn)
+    print(f"epoch {epoch + 1}: test loss {test_loss:.3f}, accuracy {test_acc:.2%}  ({time.perf_counter() - t0:.0f} s)")
+```
+
+After six epochs, the CNN classifies about $98.3\%$ of the test images correctly. The fully connected network of Lecture 5 reached about $98\%$ after ten epochs with $669{,}706$ parameters; the CNN does a little better with about $20{,}000$, a thirtieth as many. Each of its filters is applied at every position of the image, and it sees each pixel together with its neighbours instead of as one entry of a long row. (Challenge 2 shows how to get beyond $99\%$.)
+
+### Mistakes
+
+```{python}
+model.eval()
+with torch.no_grad():
+    preds = torch.cat([model(X.to(device)).argmax(dim=1).cpu() for X, _ in test_loader])
+targets = test_data.targets
+wrong = torch.nonzero(preds != targets).flatten()
+print(f"{len(wrong)} of {len(targets)} test images are misclassified")
+
+fig, ax = plt.subplots(2, 10, figsize=(11, 3.2))
+for a, i in zip(ax.flat, wrong[:20]):
+    a.imshow(test_data[i][0][0], cmap='gray_r')
+    a.set_title(f'true {targets[i].item()}\npred {preds[i].item()}', fontsize=8)
+    a.axis('off')
+plt.show()
+```
+
+Some of these digits are hard to read even for a human; others are clear to us, so there is still room for improvement.
+
+### What the first layer sees
+
+The output of the first convolutional layer for one image consists of $16$ **feature maps**, one per filter. Each shows where in the image the pattern of its filter occurs:
+
+```{python}
+image, label = test_data[0]
+with torch.no_grad():
+    maps = F.relu(model.conv1(image.unsqueeze(0).to(device)))[0].cpu()     # (16, 28, 28)
+
+fig, ax = plt.subplots(2, 9, figsize=(12, 3))
+ax[0, 0].imshow(image[0], cmap='gray_r')
+ax[0, 0].set_title(f'input ({label})', fontsize=9)
+ax[1, 0].axis('off')
+for a, m in zip(ax[:, 1:].T.flat, maps):
+    a.imshow(m, cmap='gray_r')
+for a in ax.flat:
+    a.set_xticks([])
+    a.set_yticks([])
+plt.show()
+```
+
+Some maps respond to the strokes themselves, some mainly to one side of the strokes (an edge detector, as in the previous tutorial), some to the background, and some hardly at all for this digit. Learned filters do whatever helps the classification; unlike the hand-designed filters of part 7a, they need not be easy to interpret.
+
+## Saving and loading a model
+
+The trained parameters are stored in the model's `state_dict`, a dictionary from parameter names to tensors. Saving it takes one line; to load it, we create a model of the same class and copy the parameters in:
+
+```{python}
+torch.save(model.state_dict(), "digit_cnn.pt")
+
+model2 = DigitCNN().to(device)                         # new random parameters
+model2.load_state_dict(torch.load("digit_cnn.pt", map_location=device))
+print(f"test accuracy of the loaded model: {test_loop(test_loader, model2, loss_fn)[1]:.2%}")
+```
+
+## Challenges
+
+1. Replace each `MaxPool2d` by a stride-$2$ convolution, e.g. `nn.Conv2d(16, 16, 3, stride=2, padding=1)`. How do the shapes, the number of parameters and the accuracy change?
+2. Add `nn.BatchNorm2d(16)` after `conv1` and `nn.BatchNorm2d(32)` after `conv2` (before the ReLU). Does the network learn faster in the first epoch?
+3. Train the same network on Fashion-MNIST (`datasets.FashionMNIST`), images of clothes in the same format. Which classes are confused most often?
+4. Shift the test images by two pixels with `torch.roll(X, shifts=2, dims=3)` inside `test_loop`. How much does the accuracy drop for the CNN, and how much for the fully connected network of Lecture 5?
+
+## Summary
+
+- `F.conv2d` is the convolution as a function; `nn.Conv2d` is a layer that owns its filters and biases. Shapes follow (N, C, H, W); filters have shape (out channels, in channels, $f$, $f$).
+- `nn.MaxPool2d(2)` halves height and width and has no parameters.
+- `nn.Sequential` lists layers in a chain; subclassing `nn.Module` and writing `forward` allows any flow of data.
+- Training a CNN uses exactly the loops of Lecture 5. On MNIST, a small CNN does a little better than the fully connected network, with a thirtieth of its parameters.
+- `torch.save(model.state_dict(), path)` and `model.load_state_dict(torch.load(path))` save and restore a trained model.
+
+**Next:** residual networks, which make very deep CNNs trainable.

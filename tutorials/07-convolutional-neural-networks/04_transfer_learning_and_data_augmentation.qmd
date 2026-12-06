@@ -1,0 +1,261 @@
+---
+title: "Self-study Lab 7.4: Transfer Learning and Data Augmentation"
+subtitle: "Lecture 7: Convolutional neural networks, Part 7c"
+---
+
+## Objectives
+
+The lecture's example: classify photos of bees and ants, with only about $120$ training images per class. In this tutorial you will
+
+- load a small image data set from folders with `ImageFolder`;
+- augment the training images with `torchvision.transforms.v2`, and preprocess them as the pretrained network expects;
+- look at what a ResNet-18 pretrained on ImageNet already sees in these photos;
+- adapt it to the new task in two ways from the lecture: **feature extraction** (train a new head only) and **fine-tuning** (train the whole network with a small learning rate);
+- compare both with the same network trained **from scratch**.
+
+The pretrained weights ($45$ MB) and the data ($45$ MB) are downloaded on first use. On a laptop CPU, the training cells take several minutes; with a GPU, seconds.
+
+## Tools
+
+```{python}
+import time
+from pathlib import Path
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+from torch.utils.data import DataLoader
+from torchvision import datasets, models
+from torchvision.datasets.utils import download_and_extract_archive
+from torchvision.transforms import v2
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"using {device}")
+```
+
+## The data
+
+The data set of the PyTorch transfer-learning tutorial contains photos of ants and bees, sorted into one folder per class. `ImageFolder` turns such a folder structure into a data set: the class names are the names of the sub-folders.
+
+```
+hymenoptera_data/
+    train/ants/*.jpg   train/bees/*.jpg
+    val/ants/*.jpg     val/bees/*.jpg
+```
+
+```{python}
+root = Path("data") / "hymenoptera_data"
+if not root.exists():
+    download_and_extract_archive("https://download.pytorch.org/tutorial/hymenoptera_data.zip", download_root="data")
+
+raw = datasets.ImageFolder(root / "train")            # PIL images, no transform yet
+print(f"classes {raw.classes}, {len(raw)} training images; class sizes {np.bincount(raw.targets)}")
+
+fig, ax = plt.subplots(1, 6, figsize=(13, 2.6))
+for a, i in zip(ax, np.random.default_rng(0).choice(len(raw), 6, replace=False)):
+    image, label = raw[i]
+    a.imshow(image)
+    a.set_title(f"{raw.classes[label]}, {image.size[0]}x{image.size[1]}", fontsize=9)
+    a.axis('off')
+plt.show()
+```
+
+The photos have different sizes, and the insects appear at different scales and positions.
+
+## Preprocessing and data augmentation
+
+The pretrained network was trained on $224 \times 224$ images, normalised with the mean and standard deviation of the ImageNet images. Our images must be prepared the same way. For the **training** images we add random, label-preserving changes: a random crop resized to $224 \times 224$, a horizontal flip, and small changes of brightness and colour. A flipped bee is still a bee. The **validation** images get no randomness: they are resized and cropped at the centre.
+
+```{python}
+mean, std = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]          # ImageNet statistics
+to_tensor = [v2.ToImage(), v2.ToDtype(torch.float32, scale=True)]  # PIL image -> tensor in [0, 1]
+
+train_transform = v2.Compose([
+    v2.RandomResizedCrop(size=224, antialias=True),     # random part of the image, then 224 x 224
+    v2.RandomHorizontalFlip(p=0.5),
+    v2.ColorJitter(brightness=0.3, hue=0.05),
+    *to_tensor, v2.Normalize(mean, std),
+])
+val_transform = v2.Compose([v2.Resize(256), v2.CenterCrop(224), *to_tensor, v2.Normalize(mean, std)])
+
+train_data = datasets.ImageFolder(root / "train", transform=train_transform)
+val_data = datasets.ImageFolder(root / "val", transform=val_transform)
+train_loader = DataLoader(train_data, batch_size=16, shuffle=True)
+val_loader = DataLoader(val_data, batch_size=32)
+print(f"{len(train_data)} training and {len(val_data)} validation images")
+```
+
+To look at a normalised image, we undo the normalisation. Every time the same training image is loaded, it looks different:
+
+```{python}
+def to_display(x):
+    """Undo the normalisation of a (3, H, W) tensor, for plotting."""
+    return (x * torch.tensor(std).view(3, 1, 1) + torch.tensor(mean).view(3, 1, 1)).clamp(0, 1).permute(1, 2, 0)
+
+fig, ax = plt.subplots(1, 6, figsize=(13, 2.4))
+ax[0].imshow(to_display(val_transform(raw[0][0])))
+ax[0].set_title('validation transform', fontsize=9)
+for a in ax[1:]:
+    a.imshow(to_display(train_data[0][0]))           # a new random version each time
+    a.set_title('training transform', fontsize=9)
+for a in ax:
+    a.axis('off')
+plt.show()
+```
+
+Augmentation is applied to the training data only. The network sees a slightly different version of every image in every epoch, which acts like a larger data set and reduces overfitting.
+
+## What does the pretrained network see?
+
+A ResNet-18 trained on the $1000$ ImageNet classes (Lab 7.3 explains its structure) is one line away. The weights object also knows the names of the classes.
+
+```{python}
+weights = models.ResNet18_Weights.DEFAULT
+imagenet = models.resnet18(weights=weights).to(device).eval()
+categories = weights.meta["categories"]
+
+idx = np.linspace(0, len(val_data) - 1, 6).astype(int)      # spread over both class folders
+images = torch.stack([val_data[i][0] for i in idx])
+with torch.no_grad():
+    probs = torch.softmax(imagenet(images.to(device)), dim=1).cpu()
+
+fig, ax = plt.subplots(1, 6, figsize=(13, 3))
+for a, k in zip(ax, range(6)):
+    top = probs[k].topk(2)
+    a.imshow(to_display(images[k]))
+    a.set_title("\n".join(f"{categories[c]} {p:.2f}" for p, c in zip(top.values, top.indices)), fontsize=8)
+    a.axis('off')
+plt.show()
+```
+
+The titles show the two most probable of the $1000$ ImageNet classes, which happen to include "ant" and "bee". The network has never been trained on *our* photos, but its features already describe them well. Transfer learning reuses these features.
+
+## Training and evaluation loops
+
+The loops are those of Lecture 5. `train_model` returns the validation accuracy after every epoch.
+
+```{python}
+def train_loop(loader, model, loss_fn, optimizer):
+    model.train()
+    for X, y in loader:
+        X, y = X.to(device), y.to(device)
+        loss = loss_fn(model(X), y)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+def accuracy(loader, model):
+    model.eval()
+    correct = 0
+    with torch.no_grad():
+        for X, y in loader:
+            correct += (model(X.to(device)).argmax(dim=1) == y.to(device)).sum().item()
+    return correct / len(loader.dataset)
+
+def train_model(model, parameters, lr, epochs):
+    optimizer = torch.optim.SGD(parameters, lr=lr, momentum=0.9)
+    history = []
+    t0 = time.perf_counter()
+    for epoch in range(epochs):
+        train_loop(train_loader, model, nn.CrossEntropyLoss(), optimizer)
+        history.append(accuracy(val_loader, model))
+        print(f"epoch {epoch + 1}: validation accuracy {history[-1]:.1%}  ({time.perf_counter() - t0:.0f} s)")
+    return history
+```
+
+## 1. Feature extraction
+
+We freeze the whole pretrained network, the **body**, and replace its last layer, the **head**, which maps $512$ features to $1000$ ImageNet classes, by a new linear layer with $2$ outputs. Only the new layer is trained. This is the lecture's code:
+
+```{python}
+torch.manual_seed(0)
+model_fe = models.resnet18(weights=weights)
+for p in model_fe.parameters():                       # 1. freeze the body
+    p.requires_grad = False
+model_fe.fc = nn.Linear(model_fe.fc.in_features, 2)   # 2. new head: 512 -> 2 (trainable)
+model_fe = model_fe.to(device)
+
+trainable = [p for p in model_fe.parameters() if p.requires_grad]
+print(f"trainable parameters: {sum(p.numel() for p in trainable)} of {sum(p.numel() for p in model_fe.parameters()):,}")
+history_fe = train_model(model_fe, trainable, lr=1e-3, epochs=5)
+```
+
+Training $1026$ parameters is fast, and they cannot overfit much: a logistic-regression-sized model on top of excellent features.
+
+## 2. Fine-tuning
+
+With fine-tuning, we start from the same pretrained weights but train **all** parameters. The learning rate is kept small, so that the pretrained features are adjusted gently instead of being overwritten.
+
+```{python}
+torch.manual_seed(0)
+model_ft = models.resnet18(weights=weights)
+model_ft.fc = nn.Linear(model_ft.fc.in_features, 2)
+model_ft = model_ft.to(device)
+history_ft = train_model(model_ft, model_ft.parameters(), lr=1e-3, epochs=5)
+```
+
+## 3. For comparison: training from scratch
+
+Finally, the same network with **random** initial weights (`weights=None`), trained on our $244$ images only:
+
+```{python}
+torch.manual_seed(0)
+model_scratch = models.resnet18(weights=None, num_classes=2).to(device)
+history_scratch = train_model(model_scratch, model_scratch.parameters(), lr=1e-2, epochs=5)
+```
+
+```{python}
+epochs = range(1, 6)
+plt.plot(epochs, history_fe, 'o-', label='feature extraction')
+plt.plot(epochs, history_ft, 's-', label='fine-tuning')
+plt.plot(epochs, history_scratch, '^-', label='from scratch')
+plt.axhline(0.5, color='gray', ls=':', label='guessing')
+plt.xlabel('epoch')
+plt.ylabel('validation accuracy')
+plt.ylim(0, 1.02)
+plt.legend()
+plt.grid(True)
+plt.show()
+```
+
+Compare the three curves:
+
+- How close do feature extraction and fine-tuning come to each other? With so few images, there is little to gain from retraining $11.7$ million parameters, and fine-tuning costs more time per epoch.
+- How far above guessing does the network trained from scratch get? $244$ images are far too few to learn good features from nothing (Lecture 3: a flexible model, little data).
+
+## The mistakes
+
+Which validation photos does the feature-extraction model get wrong?
+
+```{python}
+model_fe.eval()
+wrong = []
+with torch.no_grad():
+    for X, y in val_loader:
+        pred = model_fe(X.to(device)).argmax(dim=1).cpu()
+        wrong += [(X[k], y[k].item(), pred[k].item()) for k in torch.nonzero(pred != y).flatten()]
+print(f"{len(wrong)} of {len(val_data)} validation images misclassified")
+
+if wrong:
+    fig, ax = plt.subplots(1, min(6, len(wrong)), figsize=(13, 2.6), squeeze=False)
+    for a, (x, true, pred) in zip(ax[0], wrong):
+        a.imshow(to_display(x))
+        a.set_title(f"true {val_data.classes[true]}, pred {val_data.classes[pred]}", fontsize=8)
+        a.axis('off')
+    plt.show()
+```
+
+## Challenges
+
+1. Train the feature-extraction model **without** data augmentation (use `val_transform` for the training data too). Compare the training and validation accuracy with and without augmentation.
+2. The lecture's second option: replace the head by two layers, `nn.Sequential(nn.Linear(512, 64), nn.ReLU(), nn.Linear(64, 2))`, and train only these. Is it better than a single linear layer here?
+3. Unfreeze only the last stage of the body (`model_fe.layer4`) in addition to the head. How do the training time and the accuracy compare with feature extraction and full fine-tuning?
+4. Replace ResNet-18 by `models.mobilenet_v3_small(weights="DEFAULT")`, a network designed for phones (its head is `classifier[3]`). How do the number of parameters and the accuracy compare?
+
+## Summary
+
+- `ImageFolder` builds a data set from one sub-folder per class.
+- A pretrained network expects its own preprocessing: here $224 \times 224$ images normalised with the ImageNet mean and standard deviation (`weights.transforms()` gives it, too).
+- Data augmentation (random crops, flips, colour changes) is applied to the training images only and reduces overfitting.
+- **Feature extraction**: freeze the body, train a new head; few parameters, fast, ideal for very small data sets. **Fine-tuning**: train everything with a small learning rate; worthwhile when there is more data.
+- Training the same network from scratch on a few hundred images works far worse: the features learned on ImageNet are what makes the small data set sufficient.

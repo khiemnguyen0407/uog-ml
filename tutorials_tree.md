@@ -91,8 +91,14 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │   └── tools
     │       └── make_figures.py
     ├── 07-convolutional-neural-networks
-    │   ├── cnn-basics
-    │   │   └── cnn_for_mnist.ipynb
+    │   ├── 01_convolutional_network_from_scratch.qmd
+    │   ├── 02_convolutional_networks_pytorch.qmd
+    │   ├── 03_residual_networks.qmd
+    │   ├── 04_transfer_learning_and_data_augmentation.qmd
+    │   ├── 05_object_detection.qmd
+    │   ├── 06_image_segmentation_unet.qmd
+    │   ├── 07_face_verification_triplet_loss.qmd
+    │   ├── 08_neural_style_transfer.qmd
     │   ├── _metadata.yml
     │   ├── neural-style-transfer
     │   │   ├── neural_style_adam.py
@@ -100,15 +106,15 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │   │   ├── neural_style_lbfgs.py
     │   │   ├── neural_style_norm_lbfgs.py
     │   │   └── neural_style_transfer.ipynb
-    │   ├── siamese-neural-networks
-    │   │   ├── resnet18_architecture.txt
-    │   │   ├── siamese_BCE_mnist_fullset.ipynb
-    │   │   ├── siamese_BCE_mnist_subset.ipynb
-    │   │   └── siamese_triplet_loss_asian_market.ipynb
-    │   └── transfer-learning
-    │       ├── best_ant_bee_model_A.pt
-    │       ├── resnet18_architecture.txt
-    │       └── transfer_learning.ipynb
+    │   └── notebooks
+    │       ├── 01_convolutional_network_from_scratch.ipynb
+    │       ├── 02_convolutional_networks_pytorch.ipynb
+    │       ├── 03_residual_networks.ipynb
+    │       ├── 04_transfer_learning_and_data_augmentation.ipynb
+    │       ├── 05_object_detection.ipynb
+    │       ├── 06_image_segmentation_unet.ipynb
+    │       ├── 07_face_verification_triplet_loss.ipynb
+    │       └── 08_neural_style_transfer.ipynb
     ├── 08-recurrent-neural-networks
     │   ├── _metadata.yml
     │   └── README.md
@@ -147,15 +153,32 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
         │   ├── 02_deep_network_from_scratch.pdf
         │   ├── 03_multilayer_perceptron_pytorch.html
         │   └── 03_multilayer_perceptron_pytorch.pdf
-        └── 06-pytorch
-            ├── 01_tensors.html
-            ├── 01_tensors.pdf
-            ├── 02_autograd.html
-            ├── 02_autograd.pdf
-            ├── 03_linear_regression.html
-            ├── 03_linear_regression.pdf
-            ├── 05_on_backward_jvp.html
-            └── 05_on_backward_jvp.pdf
+        ├── 06-pytorch
+        │   ├── 01_tensors.html
+        │   ├── 01_tensors.pdf
+        │   ├── 02_autograd.html
+        │   ├── 02_autograd.pdf
+        │   ├── 03_linear_regression.html
+        │   ├── 03_linear_regression.pdf
+        │   ├── 05_on_backward_jvp.html
+        │   └── 05_on_backward_jvp.pdf
+        └── 07-convolutional-neural-networks
+            ├── 01_convolutional_network_from_scratch.html
+            ├── 01_convolutional_network_from_scratch.pdf
+            ├── 02_convolutional_networks_pytorch.html
+            ├── 02_convolutional_networks_pytorch.pdf
+            ├── 03_residual_networks.html
+            ├── 03_residual_networks.pdf
+            ├── 04_transfer_learning_and_data_augmentation.html
+            ├── 04_transfer_learning_and_data_augmentation.pdf
+            ├── 05_object_detection.html
+            ├── 05_object_detection.pdf
+            ├── 06_image_segmentation_unet.html
+            ├── 06_image_segmentation_unet.pdf
+            ├── 07_face_verification_triplet_loss.html
+            ├── 07_face_verification_triplet_loss.pdf
+            ├── 08_neural_style_transfer.html
+            └── 08_neural_style_transfer.pdf
 
-32 directories, 117 files
+31 directories, 141 files
 ```

@@ -2,3 +2,8 @@
 **/*.quarto_ipynb
 /_freeze/
 /data/
+
+# Data sets and models that the CNN labs download or save when they run
+/07-convolutional-neural-networks/data/
+/07-convolutional-neural-networks/notebooks/data/
+/07-convolutional-neural-networks/**/digit_cnn.pt

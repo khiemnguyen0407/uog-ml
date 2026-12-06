@@ -1,0 +1,484 @@
+---
+title: "Self-study Lab 7.1: A Convolutional Neural Network from Scratch"
+subtitle: "Lecture 7: Convolutional neural networks, Parts 7a and 7b"
+---
+
+## Objectives
+
+In this tutorial we build a convolutional network in NumPy only, from the convolution of a single window to a trained network. You will
+
+- implement padding and the convolution with explicit loops, and check them on the lecture's example;
+- rewrite the convolution so that it is fast enough for training, and derive its backward pass;
+- implement max pooling and its backward pass;
+- check every gradient with finite differences;
+- train the lecture's small CNN on handwritten digits and look at the filters it has learned.
+
+## Tools
+
+```{python}
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+np.set_printoptions(precision=4, suppress=True)   # print arrays with 4 decimals, no e-notation
+```
+
+## Conventions
+
+We store a mini-batch of activations as an array of shape $(m, n_C, n_H, n_W)$: examples, channels, height, width. This is PyTorch's order **(N, C, H, W)**. The lecture writes shapes as $n_H \times n_W \times n_C$; the order of the axes changes nothing in the mathematics. With PyTorch's order, our arrays have the same shapes as in `nn.Conv2d`:
+
+| | shape |
+|:--|:--|
+| input of layer $l$, $\mathbf A^{[l-1]}$ | $(m,\ n_C^{[l-1]},\ n_H^{[l-1]},\ n_W^{[l-1]})$ |
+| filters $\mathbf W^{[l]}$ | $(n_C^{[l]},\ n_C^{[l-1]},\ f,\ f)$: one filter of size $n_C^{[l-1]} \times f \times f$ per output channel |
+| biases $\mathbf b^{[l]}$ | $(n_C^{[l]},)$: one number per filter |
+| output $\mathbf Z^{[l]}$ | $(m,\ n_C^{[l]},\ n_H^{[l]},\ n_W^{[l]})$ |
+
+## The convolution, step by step
+
+### Padding
+
+Padding adds a border of $p$ zeros around every channel of every example. `np.pad` takes one pair (before, after) per axis; we pad only the last two axes.
+
+```{python}
+def zero_pad(A, p):
+    """Add a border of p zeros around every channel of every example; A has shape (m, n_C, n_H, n_W)."""
+    return np.pad(A, ((0, 0), (0, 0), (p, p), (p, p)))
+
+A_demo = np.arange(1.0, 10.0).reshape(1, 1, 3, 3)
+print(f"shape {A_demo.shape} -> {zero_pad(A_demo, 1).shape}")
+print(zero_pad(A_demo, 1)[0, 0])
+```
+
+### The formula
+
+Part 7b of the lecture combines the convolution of part 7a with several channels and a bias. For example $i$, filter $k$ and output position $(h, w)$, with stride $s$:
+$$
+Z[i, k, h, w] = b_k + \sum_{c=0}^{n_C^{[l-1]} - 1}\ \sum_{u=0}^{f-1}\ \sum_{v=0}^{f-1} A_{\text{pad}}[i,\ c,\ hs + u,\ ws + v]\; W[k, c, u, v] .
+$$
+In words: put filter $k$ on the window that starts at row $hs$ and column $ws$ of the padded input, multiply all $n_C^{[l-1]} f^2$ pairs of numbers, add them up and add the bias. The output height and width are $\lfloor (n + 2p - f)/s \rfloor + 1$.
+
+```{python}
+def output_size(n, f, p, s):
+    """Output height (or width) of a convolution or pooling: floor((n + 2p - f) / s) + 1."""
+    return (n + 2 * p - f) // s + 1
+
+for n, f, p, s in [(6, 3, 0, 1), (6, 3, 1, 1), (7, 3, 0, 2), (28, 3, 1, 2)]:
+    print(f"n = {n:2d}, f = {f}, p = {p}, s = {s}: output {output_size(n, f, p, s)} x {output_size(n, f, p, s)}")
+```
+
+These are the lecture's examples: a valid convolution ($6 \to 4$), a same convolution ($6 \to 6$), and two strided convolutions.
+
+### A first implementation with loops
+
+The formula translates directly into four nested loops, one for every index on the left-hand side:
+
+```{python}
+def conv_forward_loops(A_prev, W, b, stride=1, pad=0):
+    """Convolutional layer with explicit loops; returns Z of shape (m, n_C, n_H, n_W)."""
+    m, _, n_H_prev, n_W_prev = A_prev.shape
+    n_C, _, f, _ = W.shape
+    n_H = output_size(n_H_prev, f, pad, stride)
+    n_W = output_size(n_W_prev, f, pad, stride)
+    A_pad = zero_pad(A_prev, pad)
+    Z = np.zeros((m, n_C, n_H, n_W))
+    for i in range(m):                                  # every example
+        for k in range(n_C):                            # every filter
+            for h in range(n_H):                        # every output position
+                for w in range(n_W):
+                    window = A_pad[i, :, h * stride:h * stride + f, w * stride:w * stride + f]
+                    Z[i, k, h, w] = np.sum(window * W[k]) + b[k]
+    return Z
+```
+
+We check it on the $6 \times 6$ example of part 7a with the vertical-edge filter. The input is one example with one channel, and there is one filter:
+
+```{python}
+X_example = np.array([[3, 0, 1, 2, 7, 4], [1, 5, 8, 9, 3, 1], [2, 7, 2, 5, 1, 3],
+                      [0, 1, 3, 1, 7, 8], [4, 2, 1, 6, 2, 8], [2, 4, 5, 2, 3, 9]], dtype=float)
+K_vertical = np.array([[1, 0, -1], [1, 0, -1], [1, 0, -1]], dtype=float)
+
+Z_example = conv_forward_loops(X_example.reshape(1, 1, 6, 6), K_vertical.reshape(1, 1, 3, 3), np.zeros(1))
+print(Z_example[0, 0])
+```
+
+The first row is $-5, -4, 0, 8$ and the last entry is $-16$, as on the lecture's slides.
+
+### A faster implementation
+
+Loops in Python are slow: a mini-batch of $32$ images with $16$ filters and $4 \times 4$ outputs already needs $8192$ passes through the innermost loop body. We therefore reorder the sums in the formula and put the loop over the filter offsets $(u, v)$ outside:
+$$
+Z[i, k, h, w] = b_k + \sum_{u=0}^{f-1}\sum_{v=0}^{f-1}\ \underbrace{\sum_{c} A_{\text{pad}}[i,\ c,\ hs + u,\ ws + v]\; W[k, c, u, v]}_{\text{for fixed } (u, v)\text{: one matrix product over the channels}} .
+$$
+For a fixed offset $(u, v)$, the entries $A_{\text{pad}}[i, c, hs + u, ws + v]$ for all $h$ and $w$ form a **shifted copy** of the input: the slice that starts at row $u$ and column $v$ and takes every $s$-th row and column. The sum over $c$ is a matrix product with the $n_C^{[l]} \times n_C^{[l-1]}$ matrix `W[:, :, u, v]`, done for all examples and positions at once by `np.einsum`. The convolution thus becomes a sum of only $f^2 = 9$ array operations:
+
+```{python}
+def conv_forward(A_prev, W, b, stride=1, pad=0):
+    """Fast convolutional layer: a sum over the f*f filter offsets. Returns Z and a cache for the backward pass."""
+    m, _, n_H_prev, n_W_prev = A_prev.shape
+    n_C, _, f, _ = W.shape
+    n_H = output_size(n_H_prev, f, pad, stride)
+    n_W = output_size(n_W_prev, f, pad, stride)
+    A_pad = zero_pad(A_prev, pad)
+    Z = np.zeros((m, n_C, n_H, n_W)) + b.reshape(1, n_C, 1, 1)
+    for u in range(f):
+        for v in range(f):
+            # rows u, u + s, ..., u + s(n_H - 1) and the same for the columns: shape (m, n_C_prev, n_H, n_W)
+            shifted = A_pad[:, :, u:u + stride * (n_H - 1) + 1:stride, v:v + stride * (n_W - 1) + 1:stride]
+            # Z[i, k, h, w] += sum over c of shifted[i, c, h, w] * W[k, c, u, v]
+            Z += np.einsum('ichw,kc->ikhw', shifted, W[:, :, u, v])
+    return Z, (A_prev, W, stride, pad)
+```
+
+Both implementations must give the same result. We compare them on random data with $3$ input channels, $4$ filters, stride $2$ and padding $1$:
+
+```{python}
+rng = np.random.default_rng(0)
+A_rand = rng.normal(size=(32, 3, 12, 12))
+W_rand = rng.normal(size=(4, 3, 3, 3))
+b_rand = rng.normal(size=4)
+
+t0 = time.perf_counter()
+Z_loops = conv_forward_loops(A_rand, W_rand, b_rand, stride=2, pad=1)
+t1 = time.perf_counter()
+Z_fast, _ = conv_forward(A_rand, W_rand, b_rand, stride=2, pad=1)
+t2 = time.perf_counter()
+print(f"output shape {Z_fast.shape}, largest difference {np.max(np.abs(Z_loops - Z_fast)):.1e}")
+print(f"loops: {1000 * (t1 - t0):.1f} ms, fast: {1000 * (t2 - t1):.2f} ms")
+```
+
+## Backpropagation through a convolutional layer
+
+During training, the layers above give us $d\mathbf Z = \partial J/\partial \mathbf Z$, an array with the shape of $\mathbf Z$. We need the gradients with respect to the filters, the biases and the input. In the formula for $Z[i, k, h, w]$, every product $A_{\text{pad}}[i, c, hs + u, ws + v]\,W[k, c, u, v]$ is linear in each factor, so the chain rule gives
+$$
+\frac{\partial J}{\partial W[k, c, u, v]} = \sum_{i, h, w} dZ[i, k, h, w]\; A_{\text{pad}}[i, c, hs + u, ws + v],
+\qquad
+\frac{\partial J}{\partial b_k} = \sum_{i, h, w} dZ[i, k, h, w],
+$$
+$$
+\frac{\partial J}{\partial A_{\text{pad}}[i, c, hs + u, ws + v]} \mathrel{+}= \sum_{k} dZ[i, k, h, w]\; W[k, c, u, v] .
+$$
+
+- A filter weight is used at every position of every example, so its gradient **sums** over all of them: this is parameter sharing, seen from the backward pass.
+- An input pixel lies in several windows, so it receives a contribution from each of them: hence $\mathrel{+}=$. At the end, we cut off the padding, which is not part of the input.
+
+Both sums have the same structure as the forward pass, so the same loop over $(u, v)$ computes them:
+
+```{python}
+def conv_backward(dZ, cache):
+    """Backward pass of conv_forward: from dZ to dA_prev, dW and db."""
+    A_prev, W, stride, pad = cache
+    _, _, n_H_prev, n_W_prev = A_prev.shape
+    _, _, f, _ = W.shape
+    _, _, n_H, n_W = dZ.shape
+    A_pad = zero_pad(A_prev, pad)
+    dA_pad = np.zeros_like(A_pad)
+    dW = np.zeros_like(W)
+    for u in range(f):
+        for v in range(f):
+            rows = slice(u, u + stride * (n_H - 1) + 1, stride)
+            cols = slice(v, v + stride * (n_W - 1) + 1, stride)
+            dW[:, :, u, v] = np.einsum('ikhw,ichw->kc', dZ, A_pad[:, :, rows, cols])
+            dA_pad[:, :, rows, cols] += np.einsum('ikhw,kc->ichw', dZ, W[:, :, u, v])
+    db = dZ.sum(axis=(0, 2, 3))
+    dA_prev = dA_pad[:, :, pad:pad + n_H_prev, pad:pad + n_W_prev]      # remove the padding
+    return dA_prev, dW, db
+```
+
+For stride $1$, the gradient with respect to the input is a convolution of $d\mathbf Z$ with the filter in the mathematical sense of part 7a, that is, a cross-correlation with the filter rotated by $180°$: the flip that deep learning drops in the forward pass reappears in the backward pass.
+
+### Checking the gradients
+
+As in the previous lecture, we compare with central finite differences. The helper below changes one entry of an array at a time, evaluates a scalar function twice and restores the entry:
+
+```{python}
+def numerical_gradient(cost, x, eps=1e-6):
+    """Central differences of cost() with respect to every entry of the array x (changed in place, then restored)."""
+    grad = np.zeros_like(x)
+    for idx in np.ndindex(x.shape):
+        original = x[idx]
+        x[idx] = original + eps
+        J_plus = cost()
+        x[idx] = original - eps
+        J_minus = cost()
+        x[idx] = original
+        grad[idx] = (J_plus - J_minus) / (2 * eps)
+    return grad
+```
+
+To test a single layer, we need a scalar $J$ that depends on its output. The simplest choice is $J = \sum Z \odot R$ for a fixed random array $R$, because then $d\mathbf Z = R$ exactly:
+
+```{python}
+rng = np.random.default_rng(1)
+A_chk = rng.normal(size=(2, 3, 5, 5))
+W_chk = rng.normal(size=(4, 3, 3, 3))
+b_chk = rng.normal(size=4)
+Z_chk, cache_chk = conv_forward(A_chk, W_chk, b_chk, stride=2, pad=1)
+R = rng.normal(size=Z_chk.shape)
+
+def cost_conv():
+    return np.sum(conv_forward(A_chk, W_chk, b_chk, stride=2, pad=1)[0] * R)
+
+dA_chk, dW_chk, db_chk = conv_backward(R, cache_chk)
+for name, analytic, x in [('A_prev', dA_chk, A_chk), ('W', dW_chk, W_chk), ('b', db_chk, b_chk)]:
+    print(f"{name:6s}: largest difference {np.max(np.abs(analytic - numerical_gradient(cost_conv, x))):.1e}")
+```
+
+## Max pooling
+
+### Forward pass
+
+Max pooling with $f = 2$ and $s = 2$ splits every channel into non-overlapping $2 \times 2$ windows and keeps the largest entry of each. We implement the common case $s = f$ with a reshape instead of loops:
+
+1. split the height into (window row, row inside the window) and the width into (window column, column inside the window): shape $(m, n_C, n_H/f, f, n_W/f, f)$;
+2. bring the two "inside" axes together and merge them: shape $(m, n_C, n_H/f, n_W/f, f^2)$, one row of $f^2$ numbers per window;
+3. take the maximum over the last axis, and remember **where** it was (`argmax`), because the backward pass needs it.
+
+```{python}
+def to_windows(A, f):
+    """(m, C, H, W) -> (m, C, H/f, W/f, f*f): the entries of every non-overlapping f x f window in one row."""
+    m, C, H, W = A.shape
+    return A.reshape(m, C, H // f, f, W // f, f).transpose(0, 1, 2, 4, 3, 5).reshape(m, C, H // f, W // f, f * f)
+
+def from_windows(windows, f):
+    """The inverse of to_windows: (m, C, H/f, W/f, f*f) -> (m, C, H, W)."""
+    m, C, H_f, W_f, _ = windows.shape
+    return windows.reshape(m, C, H_f, W_f, f, f).transpose(0, 1, 2, 4, 3, 5).reshape(m, C, H_f * f, W_f * f)
+
+def pool_forward(A, f=2):
+    """Max pooling with an f x f window and stride f (height and width must be multiples of f)."""
+    windows = to_windows(A, f)
+    position = windows.argmax(axis=-1)                                   # where the maximum is, in each window
+    P = np.take_along_axis(windows, position[..., None], axis=-1)[..., 0]
+    return P, (A.shape, position, f)
+```
+
+On the lecture's $4 \times 4$ example:
+
+```{python}
+X_pool = np.array([[1, 3, 2, 1], [2, 9, 1, 1], [1, 3, 2, 3], [5, 6, 1, 2]], dtype=float).reshape(1, 1, 4, 4)
+P_pool, cache_pool = pool_forward(X_pool)
+print(P_pool[0, 0])
+```
+
+### Backward pass
+
+The maximum of a window depends only on its largest entry: a small change of any other entry does not change it. So the gradient of each pooled value flows back to the position of the maximum, and all other positions of the window get zero. Pooling has no parameters, so this is all there is to the backward pass.
+
+```{python}
+def pool_backward(dP, cache):
+    """Backward pass of pool_forward: every gradient goes to the position of the maximum of its window."""
+    shape, position, f = cache
+    d_windows = np.zeros(dP.shape + (f * f,))
+    np.put_along_axis(d_windows, position[..., None], dP[..., None], axis=-1)
+    return from_windows(d_windows, f)
+
+dP_demo = np.array([[1.0, 2.0], [3.0, 4.0]]).reshape(1, 1, 2, 2)
+print(pool_backward(dP_demo, cache_pool)[0, 0])
+```
+
+The gradients $1, 2, 3, 4$ land exactly where the maxima $9, 2, 6, 3$ were. If a window contains its maximum twice, `argmax` picks the first one, so the gradient is not counted twice. Finally, a gradient check on random data:
+
+```{python}
+A_chk = rng.normal(size=(2, 3, 4, 6))
+R = rng.normal(size=(2, 3, 2, 3))
+_, cache_chk = pool_forward(A_chk)
+
+def cost_pool():
+    return np.sum(pool_forward(A_chk)[0] * R)
+
+print(f"largest difference: {np.max(np.abs(pool_backward(R, cache_chk) - numerical_gradient(cost_pool, A_chk))):.1e}")
+```
+
+## The lecture's small CNN
+
+We now assemble the network from part 7b of the lecture (slide "Does the convolution help?"):
+
+| layer | output shape $(n_C, n_H, n_W)$ | parameters |
+|:--|:--:|--:|
+| input: one greyscale $8 \times 8$ image | $(1, 8, 8)$ | $0$ |
+| CONV1: $8$ filters $3 \times 3$, $p = 1$, ReLU | $(8, 8, 8)$ | $(3 \cdot 3 \cdot 1 + 1) \cdot 8 = 80$ |
+| POOL1: max, $f = s = 2$ | $(8, 4, 4)$ | $0$ |
+| CONV2: $16$ filters $3 \times 3$, $p = 1$, ReLU | $(16, 4, 4)$ | $(3 \cdot 3 \cdot 8 + 1) \cdot 16 = 1168$ |
+| POOL2: max, $f = s = 2$ | $(16, 2, 2)$ | $0$ |
+| flatten, FC with softmax | $10$ | $64 \cdot 10 + 10 = 650$ |
+
+The flatten step turns the $16 \times 2 \times 2$ output of POOL2 into a row of $64$ numbers per example. We initialise the weights with He initialisation, as in *A Deep Neural Network from Scratch* (Lecture 5): a filter of a CONV layer sees $n_C^{[l-1]} f^2$ inputs, which plays the role of $n^{[l-1]}$.
+
+```{python}
+def initialize_parameters(seed=0):
+    """He initialisation for the small CNN; zero biases."""
+    rng = np.random.default_rng(seed)
+    return {'W1': rng.normal(0, np.sqrt(2 / (1 * 3 * 3)), (8, 1, 3, 3)),  'b1': np.zeros(8),
+            'W2': rng.normal(0, np.sqrt(2 / (8 * 3 * 3)), (16, 8, 3, 3)), 'b2': np.zeros(16),
+            'W3': rng.normal(0, np.sqrt(1 / 64), (10, 64)),               'b3': np.zeros(10)}
+
+params = initialize_parameters()
+for name, value in params.items():
+    print(f"{name}: shape {value.shape}")
+print(f"number of parameters: {sum(value.size for value in params.values())}")
+```
+
+$1898$ parameters, the number on the lecture's slide.
+
+### Forward pass, cost and backward pass
+
+The forward pass applies the layers in order and keeps the caches. The cost and the softmax are those of Lecture 5.
+
+```{python}
+def softmax(Z):
+    """Row-wise softmax: every row of the result is a probability distribution."""
+    Z = Z - Z.max(axis=1, keepdims=True)                 # for numerical stability
+    E = np.exp(Z)
+    return E / E.sum(axis=1, keepdims=True)
+
+def forward(X, params):
+    """(CONV-ReLU-POOL) twice, flatten, FC + softmax. Returns the probabilities (m, 10) and the caches."""
+    Z1, conv1 = conv_forward(X, params['W1'], params['b1'], pad=1)       # (m, 8, 8, 8)
+    P1, pool1 = pool_forward(np.maximum(Z1, 0))                         # (m, 8, 4, 4)
+    Z2, conv2 = conv_forward(P1, params['W2'], params['b2'], pad=1)      # (m, 16, 4, 4)
+    P2, pool2 = pool_forward(np.maximum(Z2, 0))                         # (m, 16, 2, 2)
+    F = P2.reshape(len(X), -1)                                          # flatten: (m, 64)
+    Z3 = F @ params['W3'].T + params['b3']                              # (m, 10) scores
+    return softmax(Z3), (conv1, Z1, pool1, conv2, Z2, pool2, P2.shape, F, Z3)
+
+def compute_cost(Z3, Y):
+    """Cross-entropy from the output scores Z3 and one-hot labels Y, computed stably."""
+    Z = Z3 - Z3.max(axis=1, keepdims=True)
+    log_probs = Z - np.log(np.exp(Z).sum(axis=1, keepdims=True))
+    return -np.mean(np.sum(Y * log_probs, axis=1))
+```
+
+The backward pass runs through the same layers in reverse order. It starts, as in Lecture 5, with $d\mathbf Z^{[3]} = \mathbf A^{[3]} - \mathbf Y$ for softmax with cross-entropy. Because $J$ is the **average** over the $m$ examples, we divide by $m$ once, right here; the layers below then only need sums. Undoing the flatten is a reshape, and going back through a ReLU multiplies by $g'(\mathbf Z) = [\mathbf Z > 0]$.
+
+```{python}
+def backward(probs, Y, params, caches):
+    """Gradients of the cross-entropy with respect to all parameters of the small CNN."""
+    conv1, Z1, pool1, conv2, Z2, pool2, P2_shape, F, _ = caches
+    grads = {}
+    dZ3 = (probs - Y) / len(Y)                          # softmax + cross-entropy; the 1/m of J
+    grads['W3'] = dZ3.T @ F
+    grads['b3'] = dZ3.sum(axis=0)
+    dP2 = (dZ3 @ params['W3']).reshape(P2_shape)        # undo the flatten
+    dZ2 = pool_backward(dP2, pool2) * (Z2 > 0)          # back through POOL2 and ReLU
+    dP1, grads['W2'], grads['b2'] = conv_backward(dZ2, conv2)
+    dZ1 = pool_backward(dP1, pool1) * (Z1 > 0)          # back through POOL1 and ReLU
+    _, grads['W1'], grads['b1'] = conv_backward(dZ1, conv1)
+    return grads
+```
+
+### Checking all gradients
+
+We check all $1898$ partial derivatives on three images of the data set. One detail matters here. With zero biases, every window of the image that is completely blank gives $Z^{[1]} = 0$ exactly, which is the kink of the ReLU, where the derivative does not exist. Finite differences across a kink give meaningless values, so for the check we give the biases small random values:
+
+```{python}
+digits = load_digits()
+X_chk = (digits.images[:3] / 16.0).reshape(3, 1, 8, 8)
+Y_chk = np.eye(10)[digits.target[:3]]
+p_chk = initialize_parameters(seed=1)
+for name in ['b1', 'b2', 'b3']:
+    p_chk[name] = rng.normal(0, 0.1, p_chk[name].shape)          # avoid Z = 0 exactly (ReLU kinks)
+
+def cost_network():
+    return compute_cost(forward(X_chk, p_chk)[1][-1], Y_chk)
+
+probs, caches = forward(X_chk, p_chk)
+grads = backward(probs, Y_chk, p_chk, caches)
+for name in p_chk:
+    print(f"{name}: largest difference {np.max(np.abs(grads[name] - numerical_gradient(cost_network, p_chk[name]))):.1e}")
+```
+
+All differences are tiny: the backward pass is correct, layer by layer and as a whole.
+
+## Training on handwritten digits
+
+We use the same data and the same split as in Lecture 5: scikit-learn's $1797$ greyscale images of $8 \times 8$ pixels, scaled to $[0, 1]$, with $30\%$ kept for testing. The only difference is the shape: each image stays a $1 \times 8 \times 8$ array instead of being flattened into a row of $64$ pixels.
+
+```{python}
+X = (digits.images / 16.0).reshape(-1, 1, 8, 8)       # (1797, 1, 8, 8): one channel per image
+y = digits.target
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+Y_train = np.eye(10)[y_train]
+print(f"training set {X_train.shape}, test set {X_test.shape}")
+```
+
+Training is mini-batch gradient descent, exactly as in Lecture 5, with the lecture's settings: batches of $32$, learning rate $0.1$, $40$ epochs. Only `forward` and `backward` have changed.
+
+```{python}
+def train(X, Y, alpha=0.1, epochs=40, batch_size=32, seed=0):
+    """Mini-batch gradient descent. Returns the parameters and the training cost after every epoch."""
+    params = initialize_parameters(seed)
+    rng = np.random.default_rng(seed)
+    J_history = []
+    for epoch in range(epochs):
+        order = rng.permutation(len(X))                  # shuffle the examples every epoch
+        for start in range(0, len(X), batch_size):
+            batch = order[start:start + batch_size]
+            probs, caches = forward(X[batch], params)
+            grads = backward(probs, Y[batch], params, caches)
+            for name in params:
+                params[name] -= alpha * grads[name]
+        J_history.append(compute_cost(forward(X, params)[1][-1], Y))
+    return params, J_history
+
+def predict(X, params):
+    """The class with the largest probability."""
+    return forward(X, params)[0].argmax(axis=1)
+
+t0 = time.perf_counter()
+params, J_hist = train(X_train, Y_train)
+print(f"training time: {time.perf_counter() - t0:.1f} s")
+print(f"test accuracy: {np.mean(predict(X_test, params) == y_test):.3f}")
+
+plt.plot(range(1, len(J_hist) + 1), J_hist, 'b-o', ms=3)
+plt.xlabel('epoch')
+plt.ylabel('training cost $J$')
+plt.grid(True)
+plt.show()
+```
+
+The training cost does not fall at every epoch: each step follows the gradient of only $32$ examples, and with $\alpha = 0.1$ a step occasionally overshoots. The trend, however, is clearly downward. Our NumPy CNN classifies about $97\%$ of the test images correctly, like the PyTorch version on the lecture's slide. The deep network of Lecture 5 reached about the same accuracy with $64 \to 128 \to 128 \to 10$ units, that is with $26{,}122$ parameters. The CNN needs fewer than $2000$, thanks to parameter sharing.
+
+## What has the network learned?
+
+The $8$ filters of the first layer started as random numbers. After training, they look like this (red: positive weights, blue: negative weights), together with their feature maps $\operatorname{ReLU}(\mathbf Z^{[1]})$ for one test image:
+
+```{python}
+W1 = params['W1'][:, 0]                                 # the 8 filters, each 3 x 3
+Z1, _ = conv_forward(X_test[:1], params['W1'], params['b1'], pad=1)
+feature_maps = np.maximum(Z1[0], 0)                     # (8, 8, 8)
+
+fig, ax = plt.subplots(2, 9, figsize=(13, 3.4))
+ax[0, 0].axis('off')
+ax[1, 0].imshow(X_test[0, 0], cmap='gray_r')
+ax[1, 0].set_title(f'input ({y_test[0]})', fontsize=10)
+for k in range(8):
+    v = np.abs(W1[k]).max()
+    ax[0, k + 1].imshow(W1[k], cmap='RdBu_r', vmin=-v, vmax=v)
+    ax[0, k + 1].set_title(f'filter {k + 1}', fontsize=10)
+    ax[1, k + 1].imshow(feature_maps[k], cmap='gray_r')
+for a in ax.ravel():
+    a.set_xticks([])
+    a.set_yticks([])
+plt.show()
+```
+
+Several filters have a positive side and a negative side, like the hand-made edge filters of part 7a: they respond to strokes and edges in particular directions. Each feature map shows where in the digit its pattern occurs; an empty map means that the pattern does not occur in this digit. Nobody designed these filters; gradient descent found them because they help to classify digits.
+
+## Challenges
+
+1. Implement **average pooling**: the forward pass takes the mean of each window, and the backward pass spreads each gradient equally over the $f^2$ entries of its window. Check it with finite differences, use it in the network instead of max pooling, and compare the test accuracy.
+2. If PyTorch is installed, compare `conv_forward` with `torch.nn.functional.conv2d` on random data, with stride $2$ and padding $1$. The arrays have the same layout, so `torch.from_numpy` and `.numpy()` are all you need. Then compare `conv_backward` with the gradients from autograd.
+3. Double the number of filters (16 in CONV1, 32 in CONV2) and change the FC layer accordingly. How do the number of parameters, the training time and the test accuracy change?
+4. Shift all test images one pixel to the right with `np.roll(X_test, 1, axis=3)` and compute the test accuracy again. Do the same for the deep network of Lecture 5 (shifting the $8 \times 8$ images before flattening them). Which network is less sensitive to the shift, and why?
+
+## Summary
+
+- A convolutional layer computes $Z[i, k, h, w] = b_k + \sum_{c, u, v} A_{\text{pad}}[i, c, hs + u, ws + v]\,W[k, c, u, v]$. Four loops implement it directly; looping only over the $f^2$ filter offsets makes it fast.
+- Backward pass: $\partial J/\partial W$ sums over all positions and examples (parameter sharing); each input pixel collects the gradients of all windows it belongs to; $\partial J/\partial b_k$ sums $d\mathbf Z$ over everything except the channel $k$.
+- Max pooling keeps the largest entry of each window; its gradient flows back only to that position. Pooling has no parameters.
+- With these layers, a CNN is trained exactly like the networks of Lecture 5. The lecture's small CNN reaches about $97\%$ on the $8 \times 8$ digits with fewer than $2000$ parameters, and its first-layer filters become edge detectors.
+
+**Next:** the same layers in PyTorch, `nn.Conv2d` and `nn.MaxPool2d`, where autograd computes the backward pass for us.
