@@ -1,0 +1,281 @@
+---
+title: "Self-study Lab 4.2: The Maximum-Margin Classifier and Its Dual"
+subtitle: "Lecture 4: Support vector machines"
+---
+
+## Objectives
+
+In this lab you will
+
+- compute the distance of a point to a hyperplane and the margin of a canonical SVM;
+- solve the lecture's three-point example by hand, then as a primal and as a dual problem with SciPy, and check all KKT conditions;
+- compare with `SVC(kernel="linear", C=1e6)` and read its attributes `coef_`, `intercept_`, `support_` and `dual_coef_`;
+- solve the dual problem for the lecture's separable data yourself, and recover $\mathbf w$, $b$ and the support vectors;
+- see that only the support vectors determine the classifier.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import minimize
+from sklearn.datasets import make_blobs
+from sklearn.svm import SVC
+
+np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
+
+def plot_svm(X, y, w, b, alpha=None, lim=(-3, 3), ax=None, title=None):
+    """Data (red crosses: y = +1, blue circles: y = -1), the boundary w.x + b = 0 (solid), the
+    margins w.x + b = +-1 (dashed) and, if alpha is given, the support vectors (green rings)."""
+    ax = plt.gca() if ax is None else ax
+    xs = np.array(lim)
+    for k in [0, 1, -1]:
+        ax.plot(xs, -(w[0] * xs + b - k) / w[1], 'k-' if k == 0 else 'k--', lw=2 if k == 0 else 1)
+    ax.scatter(X[y == 1, 0], X[y == 1, 1], marker='x', c='r', s=40, label='$y = +1$')
+    ax.scatter(X[y == -1, 0], X[y == -1, 1], marker='o', facecolor='none', edgecolor='b', s=40,
+               label='$y = -1$')
+    if alpha is not None:
+        sv = alpha > 1e-6
+        ax.scatter(X[sv, 0], X[sv, 1], s=250, facecolor='none', edgecolor='g', lw=1.5,
+                   label='support vectors')
+    ax.set(xlim=lim, ylim=lim, xlabel='$x_1$', ylabel='$x_2$', aspect='equal')
+    if title:
+        ax.set_title(title)
+```
+
+As in Lecture 4, the labels are $y^{(i)} \in \{-1, +1\}$.
+
+## The distance to a hyperplane
+
+The signed distance of a point $\mathbf x$ to the hyperplane $\mathbf w\cdot\mathbf x + b = 0$ is $r = (\mathbf w\cdot\mathbf x + b)/\|\mathbf w\|$. For a canonical SVM, the closest points satisfy $y^{(i)}(\mathbf w\cdot\mathbf x^{(i)} + b) = 1$, and the margin is $2/\|\mathbf w\|$. We answer Question 1 of the lecture, $\mathbf w = (3, 4)$ and $b = -5$:
+
+```{python}
+def signed_distance(X, w, b):
+    """Signed distance (w.x + b) / ||w|| of x (or of every row of X) to the hyperplane w.x + b = 0."""
+    return (X @ w + b) / np.linalg.norm(w)
+
+w_q, b_q = np.array([3.0, 4.0]), -5.0
+x_q = np.array([3.0, 4.0])
+r = signed_distance(x_q, w_q, b_q)
+print(f"margin 2/||w|| = {2 / np.linalg.norm(w_q):.2f}, distance of x = (3, 4): r = {r:.2f}")
+
+x_H = x_q - r * w_q / np.linalg.norm(w_q)         # foot of the perpendicular from x
+print(f"x_H = {x_H}, w.x_H + b = {w_q @ x_H + b_q:.1e}")
+print(f"distance with (10 w, 10 b): {signed_distance(x_q, 10 * w_q, 10 * b_q):.2f}")
+```
+
+- The margin is $2/5 = 0.4$, and $\mathbf x = (3, 4)$ lies at distance $20/5 = 4$ from the boundary: ten margin widths away.
+- Going back from $\mathbf x$ by $r$ along the unit normal $\mathbf w/\|\mathbf w\|$ lands on the hyperplane, as in the lecture's derivation.
+- Scaling $(\mathbf w, b)$ does not change the distance. The canonical scaling, closest points at $y\,(\mathbf w\cdot\mathbf x + b) = 1$, is what fixes $\|\mathbf w\|$ and makes the margin equal to $2/\|\mathbf w\|$.
+
+## The three-point example
+
+The lecture's data are $\mathbf x^{(1)} = (2, 2)$ and $\mathbf x^{(2)} = (3, 3)$ with $y = +1$, and $\mathbf x^{(3)} = (0, 0)$ with $y = -1$.
+
+### By hand
+
+The lecture guessed the support vectors $\mathbf x^{(1)}$ and $\mathbf x^{(3)}$ and found $\boldsymbol\alpha = (\frac14, 0, \frac14)$, $\mathbf w = (\frac12, \frac12)$ and $b = -1$. We check all KKT conditions of the hard-margin SVM with a function that we reuse below. As in Lab 4.1, each condition becomes a residual that is zero when the condition holds.
+
+```{python}
+def check_svm_kkt(X, y, w, b, alpha, tol=1e-6):
+    """Check the KKT conditions of the hard-margin SVM; print the residuals."""
+    yf = y * (X @ w + b)                                  # y_i f(x_i), shape (m,)
+    residuals = {
+        "stationarity in w":       np.max(np.abs(w - (alpha * y) @ X)),
+        "stationarity in b":       abs(alpha @ y),
+        "primal feasibility":      max(0.0, np.max(1 - yf)),     # how far a y_i f_i is below 1
+        "dual feasibility":        max(0.0, -alpha.min()),
+        "complementary slackness": np.max(np.abs(alpha * (yf - 1))),
+    }
+    for name, value in residuals.items():
+        print(f"  {name:24s} {'ok' if value < tol else 'VIOLATED':8s} (residual {value:.1e})")
+
+X3 = np.array([[2.0, 2.0], [3.0, 3.0], [0.0, 0.0]])
+y3 = np.array([1, 1, -1])
+alpha_hand = np.array([0.25, 0.0, 0.25])
+w_hand, b_hand = (alpha_hand * y3) @ X3, -1.0          # w = sum_i alpha_i y_i x_i
+print(f"w = {w_hand}, b = {b_hand}, y f(x) = {y3 * (X3 @ w_hand + b_hand)}")
+print(f"margin 2/||w|| = {2 / np.linalg.norm(w_hand):.4f}")
+check_svm_kkt(X3, y3, w_hand, b_hand, alpha_hand)
+```
+
+All conditions hold, and the margin $2\sqrt2 \approx 2.83$ is the distance between $(0, 0)$ and $(2, 2)$, as on the slide.
+
+### The primal problem with SciPy
+
+The primal problem has the $n + 1 = 3$ unknowns $\mathbf p = (w_1, w_2, b)$ and one constraint $y^{(i)}(\mathbf w\cdot\mathbf x^{(i)} + b) - 1 \ge 0$ per example. In SciPy, a single `"ineq"` constraint may return a whole vector of values, one per example:
+
+```{python}
+def solve_primal(X, y):
+    """Hard-margin primal with SLSQP: return w, b and the multipliers of the m constraints."""
+    m, n = X.shape
+    con = {"type": "ineq", "fun": lambda p: y * (X @ p[:n] + p[n]) - 1}    # shape (m,), all >= 0
+    res = minimize(lambda p: 0.5 * p[:n] @ p[:n], x0=np.zeros(n + 1),
+                   jac=lambda p: np.append(p[:n], 0.0), method="SLSQP", constraints=[con])
+    return res.x[:n], res.x[n], res.multipliers
+
+w_p, b_p, mult_p = solve_primal(X3, y3)
+print(f"primal: w = {w_p}, b = {b_p:.4f}, multipliers of the constraints = {mult_p}")
+```
+
+SLSQP finds $\mathbf w = (\frac12, \frac12)$ and $b = -1$, and the multipliers of the three constraints are exactly the lecture's $\alpha_i$.
+
+### The dual problem with SciPy
+
+The dual problem of Lecture 4 is
+$$
+\max_{\boldsymbol\alpha}\ \sum_{i=1}^{m}\alpha_i - \frac12\sum_{i=1}^{m}\sum_{j=1}^{m}\alpha_i\alpha_j\,y^{(i)}y^{(j)}\,\mathbf x^{(i)}\cdot\mathbf x^{(j)}
+\qquad\text{subject to}\qquad
+\alpha_i \ge 0,\quad \sum_{i=1}^{m}\alpha_i y^{(i)} = 0 .
+$$
+With the matrix $Q_{ij} = y^{(i)}y^{(j)}\,\mathbf x^{(i)}\cdot\mathbf x^{(j)}$, the double sum is $\boldsymbol\alpha^{\top}Q\boldsymbol\alpha$. In NumPy, the dot products of all pairs of examples form the **Gram matrix** `X @ X.T`, and `np.outer(y, y)` holds all products $y^{(i)}y^{(j)}$. SLSQP minimises, so we minimise the negative of the dual objective; the gradient of $\frac12\boldsymbol\alpha^{\top}Q\boldsymbol\alpha - \sum_i\alpha_i$ is $Q\boldsymbol\alpha - \mathbf 1$.
+
+```{python}
+def solve_dual(X, y):
+    """Hard-margin dual with SLSQP: return the multipliers alpha, shape (m,)."""
+    m = len(y)
+    Q = np.outer(y, y) * (X @ X.T)                      # Q_ij = y_i y_j x_i.x_j, shape (m, m)
+    con = {"type": "eq", "fun": lambda a: a @ y, "jac": lambda a: y.astype(float)}
+    res = minimize(lambda a: 0.5 * a @ Q @ a - a.sum(), x0=np.zeros(m),
+                   jac=lambda a: Q @ a - 1, method="SLSQP",
+                   bounds=[(0, None)] * m,               # alpha_i >= 0
+                   constraints=[con], options={"ftol": 1e-12, "maxiter": 1000})
+    return res.x
+
+def primal_from_dual(X, y, alpha, tol=1e-6):
+    """w from stationarity, b averaged over the support vectors (alpha_i > tol)."""
+    w = (alpha * y) @ X                                 # sum_i alpha_i y_i x_i, shape (n,)
+    sv = alpha > tol
+    b = np.mean(y[sv] - X[sv] @ w)                      # b = y_s - w.x_s for every support vector
+    return w, b, sv
+
+print(f"Gram matrix X @ X.T =\n{X3 @ X3.T}")
+alpha3 = solve_dual(X3, y3)
+w3, b3, sv3 = primal_from_dual(X3, y3, alpha3)
+print(f"dual: alpha = {alpha3}, w = {w3}, b = {b3:.4f}")
+print(f"dual objective = {alpha3.sum() - 0.5 * w3 @ w3:.4f}, primal objective = {0.5 * w3 @ w3:.4f}")
+```
+
+The dual gives the same $\boldsymbol\alpha$, $\mathbf w$ and $b$, and both objectives equal $\frac14$: **strong duality**. (We used $\boldsymbol\alpha^{\top}Q\boldsymbol\alpha = \|\mathbf w\|^2$, which follows from $\mathbf w = \sum_i\alpha_i y^{(i)}\mathbf x^{(i)}$.)
+
+### The same in scikit-learn
+
+```{python}
+svm3 = SVC(kernel="linear", C=1e6).fit(X3, y3)
+print(f"coef_ = {svm3.coef_}, intercept_ = {svm3.intercept_}")
+print(f"support_ = {svm3.support_}, dual_coef_ = {svm3.dual_coef_}")
+
+alpha_sk = np.zeros(3)
+alpha_sk[svm3.support_] = svm3.dual_coef_[0] * y3[svm3.support_]   # alpha_i = y_i * (y_i alpha_i)
+print(f"alpha from dual_coef_ = {alpha_sk}, w = dual_coef_ @ support_vectors_ = "
+      f"{svm3.dual_coef_ @ svm3.support_vectors_}")
+```
+
+These are the outputs quoted on the slide. `support_` holds the indices of the support vectors, ordered by class (first $y = -1$, then $y = +1$), `support_vectors_` the points themselves, and `dual_coef_` the products $y^{(i)}\alpha_i$. Since $\big(y^{(i)}\big)^2 = 1$, multiplying by $y^{(i)}$ recovers $\alpha_i$, and $\mathbf w = \sum_i y^{(i)}\alpha_i\mathbf x^{(i)}$ is one matrix product.
+
+::: {.callout-note title="Why `C=1e6`?"}
+`SVC` always solves the **soft-margin** problem of Lab 4.3, in which margin violations cost $C$ each. With a very large $C$, violations are so expensive that none occurs on separable data, and the solution is the hard-margin SVM.
+:::
+
+## The separable data of the lecture
+
+The lecture's figure of the maximum margin uses two blobs of $20$ points each. `make_blobs` returns the labels $0$ and $1$, which we convert to $-1$ and $+1$.
+
+```{python}
+X, y01 = make_blobs(n_samples=[20, 20], centers=[[-1.3, -1.0], [1.3, 1.1]], cluster_std=0.55,
+                    random_state=6)
+y = 2 * y01 - 1                                   # labels -1, +1
+print(f"X.shape = {X.shape}, Gram matrix X @ X.T: shape {(X @ X.T).shape}")
+
+alpha = solve_dual(X, y)                          # 40 unknowns, one per example
+w, b, sv = primal_from_dual(X, y, alpha)
+print(f"support vectors: {np.flatnonzero(sv)}, their alpha = {alpha[sv]}")
+print(f"ours:         w = {w}, b = {b:.4f}, margin = {2 / np.linalg.norm(w):.4f}")
+
+svm = SVC(kernel="linear", C=1e6).fit(X, y)
+print(f"scikit-learn: w = {svm.coef_[0]}, b = {svm.intercept_[0]:.4f}, "
+      f"margin = {2 / np.linalg.norm(svm.coef_[0]):.4f}, support_ = {svm.support_}")
+```
+
+Our dual solution reproduces the slide: a margin of $1.46$, set by $3$ support vectors. scikit-learn finds the same three support vectors and agrees with us to about three decimals, the accuracy to which its solver works by default (`tol=1e-3`). Of the $40$ multipliers, $37$ are zero.
+
+We check the KKT conditions, strong duality, and the points closest to the boundary:
+
+```{python}
+check_svm_kkt(X, y, w, b, alpha, tol=1e-5)
+print(f"dual objective = {alpha.sum() - 0.5 * w @ w:.6f}, primal objective = {0.5 * w @ w:.6f}")
+
+yf = y * (X @ w + b)
+closest = np.argsort(yf)[:5]
+print(f"five smallest y f(x): points {closest}, values {yf[closest]}")
+```
+
+All conditions hold to within $10^{-5}$, and the two objectives agree. The three support vectors lie exactly on the margin, $y f(\mathbf x) = 1$. The next two points are just outside it, at $y f(\mathbf x) \approx 1.01$: they are close, but their multipliers are zero.
+
+```{python}
+fig, ax = plt.subplots(figsize=(5, 5), constrained_layout=True)
+plot_svm(X, y, w, b, alpha, title=f'margin {2 / np.linalg.norm(w):.2f}, {sv.sum()} support vectors')
+for i in np.flatnonzero(sv):
+    ax.annotate(f'$\\alpha_{{{i}}} = {alpha[i]:.2f}$', X[i], xytext=(12, 4), textcoords='offset points',
+                bbox=dict(fc='white', ec='none', alpha=0.8))
+ax.legend(loc='lower right', fontsize=9)
+plt.show()
+```
+
+## Only the support vectors matter
+
+By complementary slackness, every point strictly outside the margin has $\alpha_i = 0$, so it does not appear in $\mathbf w = \sum_i\alpha_i y^{(i)}\mathbf x^{(i)}$. We test this claim by solving the dual again on smaller data sets: only the support vectors; all points but point $20$, a non-support vector very close to the margin; all points but point $33$, the only support vector with $y = -1$.
+
+```{python}
+experiments = {"all 40 points": np.ones(40, dtype=bool),
+               "support vectors only": sv,
+               "without point 20": np.arange(40) != 20,
+               "without point 33": np.arange(40) != 33}
+results = {}
+for name, keep in experiments.items():
+    a_k = solve_dual(X[keep], y[keep])
+    w_k, b_k, sv_k = primal_from_dual(X[keep], y[keep], a_k)
+    results[name] = (w_k, b_k, a_k, keep)
+    print(f"{name:21s}: w = {w_k}, b = {b_k:7.4f}, margin = {2 / np.linalg.norm(w_k):.4f}, "
+          f"support vectors {np.flatnonzero(keep)[sv_k]}")
+```
+
+- With only the $3$ support vectors, the solution is the same as with all $40$ points: the other $37$ points could be deleted.
+- Removing point $20$ changes nothing, even though it is almost on the margin.
+- Removing support vector $33$ changes the classifier: three other points become the support vectors, and the margin grows from $1.46$ to $1.72$.
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(10, 5), constrained_layout=True)
+w_k, b_k, a_k, keep = results["support vectors only"]
+plot_svm(X[keep], y[keep], w_k, b_k, a_k, ax=ax[0], title='trained on the 3 support vectors')
+ax[0].scatter(X[~keep, 0], X[~keep, 1], c='lightgrey', s=20, label='not used')
+w_k, b_k, a_k, keep = results["without point 33"]
+xs = np.array([-3, 3])
+ax[1].plot(xs, -(w[0] * xs + b) / w[1], color='grey', lw=4, alpha=0.5, label='with point 33')
+plot_svm(X[keep], y[keep], w_k, b_k, a_k, ax=ax[1], title='trained without point 33')
+ax[1].scatter(*X[33], marker='o', c='lightgrey', s=40, label='removed point 33')
+for a in ax:
+    a.legend(loc='lower right', fontsize=8)
+plt.show()
+```
+
+This is the **sparsity** of the SVM: the model only needs to store the support vectors and their multipliers. Logistic regression (Lecture 2) behaves differently: every training point contributes to its cost, so removing any point changes the fit a little (Lab 4.3).
+
+## Challenges
+
+1. For $\mathbf w = (3, 4)$ and $b = -5$, compute $\mathbf w\cdot\mathbf x + b$ for $\mathbf x = (1, 1)$, $(2, 0)$ and $(1, 0.5)$. Which point lies on the boundary, which on a margin line, and which outside the margin?
+2. Move $\mathbf x^{(2)}$ of the three-point example from $(3, 3)$ to $(1.5, 1.5)$. Which points are support vectors now? Solve by hand as in the lecture, then check with `solve_dual` and `SVC`.
+3. Solve the primal problem for the blobs with `solve_primal`, and compare its multipliers with `alpha` from the dual.
+4. Generate the blobs with `random_state` from $0$ to $9$ and count the support vectors each time. Why are there almost always $2$ or $3$ in two dimensions? (Hint: how many unknowns do $\mathbf w$ and $b$ have, and how many equations does each support vector give?)
+5. Add one point with $y = +1$ at $(-1.3, -1.0)$, in the middle of the other class, and run `solve_dual` again. What happens, and why? (Lab 4.3 answers this.)
+
+## Summary
+
+- Distance to a hyperplane: $r = (\mathbf w\cdot\mathbf x + b)/\|\mathbf w\|$. With the canonical scaling, the margin is $2/\|\mathbf w\|$.
+- The hard-margin SVM can be solved as a primal problem in $(\mathbf w, b)$ or as a dual problem in $\boldsymbol\alpha$. The multipliers of the primal constraints are the $\alpha_i$ of the dual, and both objectives agree at the optimum (strong duality).
+- The dual is a quadratic programme with the matrix $Q = (\mathbf y\mathbf y^{\top}) \odot (\mathbf X\mathbf X^{\top})$: the data enter only through the Gram matrix of dot products.
+- From $\boldsymbol\alpha$: $\mathbf w = \sum_i\alpha_i y^{(i)}\mathbf x^{(i)}$, and $b = y^{(s)} - \mathbf w\cdot\mathbf x^{(s)}$ for any support vector $s$ (averaged in practice).
+- scikit-learn: `SVC(kernel="linear", C=1e6)`; `support_` holds the indices of the support vectors and `dual_coef_` the products $y^{(i)}\alpha_i$.
+- Only the support vectors determine the classifier: removing any other point changes nothing; removing a support vector does.
+
+**Next (Lab 4.3):** data that are not separable, the soft margin and the hinge loss.

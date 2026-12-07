@@ -37,11 +37,27 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │       ├── 03_gradient_descent_and_scikit_learn.ipynb
     │       └── 04_multiclass_softmax_regression.ipynb
     ├── 03-overfitting-regularization
+    │   ├── 01_underfitting_and_overfitting.qmd
+    │   ├── 02_regularised_linear_regression.qmd
+    │   ├── 03_regularised_logistic_regression.qmd
+    │   ├── 04_model_selection.qmd
     │   ├── _metadata.yml
-    │   └── README.md
+    │   └── notebooks
+    │       ├── 01_underfitting_and_overfitting.ipynb
+    │       ├── 02_regularised_linear_regression.ipynb
+    │       ├── 03_regularised_logistic_regression.ipynb
+    │       └── 04_model_selection.ipynb
     ├── 04-support-vector-machines
+    │   ├── 01_lagrange_multipliers_and_kkt.qmd
+    │   ├── 02_hard_margin_svm_and_dual.qmd
+    │   ├── 03_soft_margin_and_hinge_loss.qmd
+    │   ├── 04_kernels.qmd
     │   ├── _metadata.yml
-    │   └── README.md
+    │   └── notebooks
+    │       ├── 01_lagrange_multipliers_and_kkt.ipynb
+    │       ├── 02_hard_margin_svm_and_dual.ipynb
+    │       ├── 03_soft_margin_and_hinge_loss.ipynb
+    │       └── 04_kernels.ipynb
     ├── 05-neural-networks
     │   ├── 01_shallow_network_from_scratch.qmd
     │   ├── 02_deep_network_from_scratch.qmd
@@ -116,8 +132,20 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │       ├── 07_face_verification_triplet_loss.ipynb
     │       └── 08_neural_style_transfer.ipynb
     ├── 08-recurrent-neural-networks
+    │   ├── 01_rnn_from_scratch.qmd
+    │   ├── 02_character_level_language_model.qmd
+    │   ├── 03_gru_and_lstm.qmd
+    │   ├── 04_sequence_classification_ecg.qmd
+    │   ├── data
+    │   │   ├── dinosaurs.txt
+    │   │   └── ecg
+    │   │       └── ecg.csv
     │   ├── _metadata.yml
-    │   └── README.md
+    │   └── notebooks
+    │       ├── 01_rnn_from_scratch.ipynb
+    │       ├── 02_character_level_language_model.ipynb
+    │       ├── 03_gru_and_lstm.ipynb
+    │       └── 04_sequence_classification_ecg.ipynb
     ├── assets
     │   ├── course-banner.lua
     │   ├── custom.scss
@@ -146,6 +174,24 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
         │   ├── 03_gradient_descent_and_scikit_learn.pdf
         │   ├── 04_multiclass_softmax_regression.html
         │   └── 04_multiclass_softmax_regression.pdf
+        ├── 03-overfitting-regularization
+        │   ├── 01_underfitting_and_overfitting.html
+        │   ├── 01_underfitting_and_overfitting.pdf
+        │   ├── 02_regularised_linear_regression.html
+        │   ├── 02_regularised_linear_regression.pdf
+        │   ├── 03_regularised_logistic_regression.html
+        │   ├── 03_regularised_logistic_regression.pdf
+        │   ├── 04_model_selection.html
+        │   └── 04_model_selection.pdf
+        ├── 04-support-vector-machines
+        │   ├── 01_lagrange_multipliers_and_kkt.html
+        │   ├── 01_lagrange_multipliers_and_kkt.pdf
+        │   ├── 02_hard_margin_svm_and_dual.html
+        │   ├── 02_hard_margin_svm_and_dual.pdf
+        │   ├── 03_soft_margin_and_hinge_loss.html
+        │   ├── 03_soft_margin_and_hinge_loss.pdf
+        │   ├── 04_kernels.html
+        │   └── 04_kernels.pdf
         ├── 05-neural-networks
         │   ├── 01_shallow_network_from_scratch.html
         │   ├── 01_shallow_network_from_scratch.pdf
@@ -162,23 +208,32 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
         │   ├── 03_linear_regression.pdf
         │   ├── 05_on_backward_jvp.html
         │   └── 05_on_backward_jvp.pdf
-        └── 07-convolutional-neural-networks
-            ├── 01_convolutional_network_from_scratch.html
-            ├── 01_convolutional_network_from_scratch.pdf
-            ├── 02_convolutional_networks_pytorch.html
-            ├── 02_convolutional_networks_pytorch.pdf
-            ├── 03_residual_networks.html
-            ├── 03_residual_networks.pdf
-            ├── 04_transfer_learning_and_data_augmentation.html
-            ├── 04_transfer_learning_and_data_augmentation.pdf
-            ├── 05_object_detection.html
-            ├── 05_object_detection.pdf
-            ├── 06_image_segmentation_unet.html
-            ├── 06_image_segmentation_unet.pdf
-            ├── 07_face_verification_triplet_loss.html
-            ├── 07_face_verification_triplet_loss.pdf
-            ├── 08_neural_style_transfer.html
-            └── 08_neural_style_transfer.pdf
+        ├── 07-convolutional-neural-networks
+        │   ├── 01_convolutional_network_from_scratch.html
+        │   ├── 01_convolutional_network_from_scratch.pdf
+        │   ├── 02_convolutional_networks_pytorch.html
+        │   ├── 02_convolutional_networks_pytorch.pdf
+        │   ├── 03_residual_networks.html
+        │   ├── 03_residual_networks.pdf
+        │   ├── 04_transfer_learning_and_data_augmentation.html
+        │   ├── 04_transfer_learning_and_data_augmentation.pdf
+        │   ├── 05_object_detection.html
+        │   ├── 05_object_detection.pdf
+        │   ├── 06_image_segmentation_unet.html
+        │   ├── 06_image_segmentation_unet.pdf
+        │   ├── 07_face_verification_triplet_loss.html
+        │   ├── 07_face_verification_triplet_loss.pdf
+        │   ├── 08_neural_style_transfer.html
+        │   └── 08_neural_style_transfer.pdf
+        └── 08-recurrent-neural-networks
+            ├── 01_rnn_from_scratch.html
+            ├── 01_rnn_from_scratch.pdf
+            ├── 02_character_level_language_model.html
+            ├── 02_character_level_language_model.pdf
+            ├── 03_gru_and_lstm.html
+            ├── 03_gru_and_lstm.pdf
+            ├── 04_sequence_classification_ecg.html
+            └── 04_sequence_classification_ecg.pdf
 
-31 directories, 141 files
+39 directories, 188 files
 ```

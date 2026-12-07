@@ -1,0 +1,365 @@
+---
+title: "Self-study Lab 4.1: Lagrange Multipliers and the KKT Conditions"
+subtitle: "Lecture 4: Support vector machines"
+---
+
+## Objectives
+
+In this lab you will
+
+- solve the lecture's equality-constrained example by hand, as a linear system and with `scipy.optimize.minimize`;
+- check the tangency condition $\nabla f = \lambda\nabla g$, and read the multiplier $\lambda$ as the sensitivity of the optimum to the constraint;
+- use a Lagrange multiplier in an engineering design problem: the closed cylindrical tank with the smallest surface area;
+- solve problems with inequality constraints, and tell active from inactive constraints;
+- write a function that checks the four KKT conditions, and use it to solve a problem with two inequality constraints.
+
+The support vector machine is a constrained optimisation problem. This lab provides the tools; Labs 4.2 to 4.4 apply them to the SVM.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import minimize
+
+np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
+```
+
+We solve constrained problems numerically with `scipy.optimize.minimize` and the method **SLSQP** (sequential least-squares programming), which accepts equality and inequality constraints. Each constraint is a dictionary, with the conventions of Lecture 4:
+
+- `{"type": "eq", "fun": g}` means $g(\mathbf x) = 0$;
+- `{"type": "ineq", "fun": g}` means $g(\mathbf x) \ge 0$.
+
+Recent versions of SciPy (this lab uses 1.18) also return the Lagrange multipliers in `res.multipliers`, with the sign convention of the lecture, $\mathcal L = f - \sum_i\mu_i\,g_i$.
+
+## An equality constraint
+
+The lecture's example is
+$$
+\min_{\mathbf x}\ f(\mathbf x) = x_1^2 + x_2^2
+\quad\text{subject to}\quad
+g(\mathbf x) = x_1 + x_2 - 1 = 0 .
+$$
+
+### By hand, as a linear system
+
+Setting the gradient of the Lagrangian $\mathcal L(\mathbf x, \lambda) = f(\mathbf x) - \lambda\,g(\mathbf x)$ to zero gives three equations for the three unknowns $x_1, x_2, \lambda$:
+$$
+2x_1 - \lambda = 0, \qquad 2x_2 - \lambda = 0, \qquad x_1 + x_2 = 1 .
+$$
+The equations are linear, so NumPy solves them directly:
+
+```{python}
+A = np.array([[2.0, 0.0, -1.0],      # dL/dx1 = 2 x1 - lambda = 0
+              [0.0, 2.0, -1.0],      # dL/dx2 = 2 x2 - lambda = 0
+              [1.0, 1.0,  0.0]])     # the constraint x1 + x2 = 1
+rhs = np.array([0.0, 0.0, 1.0])
+x1, x2, lam = np.linalg.solve(A, rhs)
+print(f"x* = ({x1}, {x2}), lambda = {lam}, f* = {x1**2 + x2**2}")
+```
+
+This is the lecture's result: $\mathbf x^* = (\frac12, \frac12)$, $\lambda = 1$ and $f^* = \frac12$. For a quadratic objective with linear constraints the stationarity conditions are always linear; we use this again at the end of the lab.
+
+### Numerically, with SciPy
+
+```{python}
+def f(x):
+    return x[0]**2 + x[1]**2
+
+def grad_f(x):
+    return np.array([2 * x[0], 2 * x[1]])
+
+def g(x):
+    return x[0] + x[1] - 1
+
+grad_g = np.array([1.0, 1.0])          # the constraint is linear: its gradient is constant
+
+res = minimize(f, x0=[2.0, -1.0], method="SLSQP", constraints=[{"type": "eq", "fun": g}])
+print(f"x* = {res.x}, f* = {res.fun:.4f}, lambda = {res.multipliers}")
+print(f"grad f(x*) = {grad_f(res.x)}, lambda * grad g = {res.multipliers[0] * grad_g}")
+```
+
+SLSQP finds the same point and the same multiplier, and at $\mathbf x^*$ the two gradients agree: $\nabla f(\mathbf x^*) = \lambda\nabla g(\mathbf x^*)$.
+
+### Why the gradients must be parallel
+
+On the line $g = 0$ we can only move in the direction $\mathbf d = (1, -1)/\sqrt2$ (or its opposite). The rate of change of $f$ in that direction is $\nabla f\cdot\mathbf d$; if it is not zero, a small step along the line decreases $f$.
+
+```{python}
+d = np.array([1.0, -1.0]) / np.sqrt(2)                 # direction along the line
+P = np.array([[t, 1 - t] for t in [0.0, 0.3, 0.5, 0.7, 1.0]])   # points on the line, shape (5, 2)
+for x in P:
+    print(f"x = {x}: f = {f(x):.3f}, rate of change along the line = {grad_f(x) @ d:+.3f}")
+
+G1, G2 = np.meshgrid(np.linspace(-0.6, 1.6, 200), np.linspace(-0.6, 1.6, 200))
+fig, ax = plt.subplots(figsize=(4.8, 4.5), constrained_layout=True)
+cs = ax.contour(G1, G2, G1**2 + G2**2, levels=[0.1, 0.25, 0.5, 0.8, 1.2, 1.7], colors='grey',
+                linewidths=1)
+ax.clabel(cs, fontsize=8)
+ax.plot([-0.6, 1.6], [1.6, -0.6], 'b-', lw=2, label='$g(\\mathbf{x}) = 0$')
+ax.quiver(P[:, 0], P[:, 1], 2 * P[:, 0], 2 * P[:, 1], color='r', angles='xy', scale_units='xy',
+          scale=5, width=0.007, label='$\\nabla f$ (scaled)')
+ax.plot(*res.x, 'ko', ms=6, label='$\\mathbf{x}^*$')
+ax.set(xlabel='$x_1$', ylabel='$x_2$', aspect='equal', xlim=(-0.6, 1.6), ylim=(-0.6, 1.6))
+ax.legend(loc='upper right', fontsize=9)
+plt.show()
+```
+
+Only at $\mathbf x^* = (\frac12, \frac12)$ is the rate of change zero. There $\nabla f$ has no component along the line, so it is perpendicular to the line, like $\nabla g$: the two gradients are parallel. At every other point the arrow of $\nabla f$ leans along the line, and walking against it lowers $f$.
+
+### The multiplier as a sensitivity
+
+If the constraint becomes $x_1 + x_2 = c$, the optimum is $f^*(c) = c^2/2$, and $df^*/dc = c = \lambda$. We solve the problem for a few values of $c$:
+
+```{python}
+def solve_equality(c):
+    """Minimise x1^2 + x2^2 subject to x1 + x2 = c; return f* and lambda."""
+    con = {"type": "eq", "fun": lambda x: x[0] + x[1] - c}
+    r = minimize(f, x0=[2.0, -1.0], method="SLSQP", constraints=[con])
+    return r.fun, r.multipliers[0]
+
+for c in [0.5, 1.0, 1.1, 2.0]:
+    f_c, lam_c = solve_equality(c)
+    print(f"c = {c:3.1f}: f* = {f_c:.4f} (c^2/2 = {c**2 / 2:.4f}), lambda = {lam_c:.4f}")
+
+f_1, lam_1 = solve_equality(1.0)
+print(f"linear estimate f*(1) + lambda * 0.1 = {f_1 + lam_1 * 0.1:.4f}")
+```
+
+In every case $\lambda = c$. Raising $c$ from $1$ to $1.1$ raises $f^*$ from $0.5$ to $0.605$, as on the slide, and the linear estimate $f^*(1) + \lambda\cdot 0.1 = 0.6$ is close; the small difference comes from the curvature of $f^*(c) = c^2/2$.
+
+## An engineering example: the cheapest tank
+
+A closed cylindrical tank of radius $r$ and height $h$ must hold $V = 1\ \text{m}^3$. The cost of the sheet metal is proportional to the surface area, so we solve
+$$
+\min_{r, h}\ A(r, h) = 2\pi r^2 + 2\pi rh
+\quad\text{subject to}\quad
+g(r, h) = \pi r^2h - V = 0 .
+$$
+By hand, $\nabla A = \lambda\nabla g$ reads
+$$
+\frac{\partial A}{\partial r} = 4\pi r + 2\pi h = \lambda\cdot 2\pi rh,
+\qquad
+\frac{\partial A}{\partial h} = 2\pi r = \lambda\cdot\pi r^2 .
+$$
+The second equation gives $\lambda = 2/r$. Substituted into the first, $4\pi r + 2\pi h = 4\pi h$, so $h = 2r$: the best tank is exactly as tall as it is wide. The constraint then gives $2\pi r^3 = V$, i.e. $r = (V/2\pi)^{1/3}$.
+
+```{python}
+def area(p):
+    r, h = p
+    return 2 * np.pi * r**2 + 2 * np.pi * r * h
+
+def solve_tank(V):
+    """Closed cylinder of volume V with the smallest surface area: (r, h), A* and lambda."""
+    con = {"type": "eq", "fun": lambda p: np.pi * p[0]**2 * p[1] - V}
+    res = minimize(area, x0=[1.0, 1.0], method="SLSQP", constraints=[con],
+                   bounds=[(1e-3, None), (1e-3, None)])          # r > 0, h > 0
+    return res.x, res.fun, res.multipliers[0]
+
+(r_opt, h_opt), A_opt, lam_tank = solve_tank(1.0)
+r_hand = (1.0 / (2 * np.pi))**(1 / 3)
+print(f"SLSQP:   r = {r_opt:.4f} m, h = {h_opt:.4f} m, A* = {A_opt:.4f} m^2, lambda = {lam_tank:.4f} 1/m")
+print(f"by hand: r = {r_hand:.4f} m, h = {2 * r_hand:.4f} m, A* = {6 * np.pi * r_hand**2:.4f} m^2, "
+      f"lambda = {2 / r_hand:.4f} 1/m")
+```
+
+The multiplier is the sensitivity $dA^*/dV$: the extra sheet metal per extra cubic metre of volume, in $\text{m}^2/\text{m}^3 = 1/\text{m}$. A central difference confirms it:
+
+```{python}
+dV = 0.01
+A_plus, A_minus = solve_tank(1.0 + dV)[1], solve_tank(1.0 - dV)[1]
+print(f"(A*(1.01) - A*(0.99)) / 0.02 = {(A_plus - A_minus) / (2 * dV):.4f} 1/m")
+```
+
+A tank of $1.01\ \text{m}^3$ instead of $1\ \text{m}^3$ therefore needs about $3.69 \times 0.01 \approx 0.037\ \text{m}^2$ more sheet metal. Engineers use multipliers in exactly this way: to see which requirement of a design is expensive, and which constraint is worth relaxing.
+
+## Inequality constraints
+
+The lecture's example is $\min_x f(x) = (x - 2)^2$ subject to $g(x) = c - x \ge 0$, i.e. $x \le c$, with the Lagrangian $\mathcal L = f - \mu\,g$. Since $g'(x) = -1$, stationarity $f'(x^*) = \mu\,g'(x^*)$ gives $\mu = -f'(x^*) = 2(2 - x^*)$: once we know $x^*$, we can recover the multiplier.
+
+```{python}
+def solve_1d(c):
+    """Minimise (x - 2)^2 subject to c - x >= 0; return x* and the SLSQP multiplier."""
+    con = {"type": "ineq", "fun": lambda x: c - x[0]}
+    res = minimize(lambda x: (x[0] - 2)**2, x0=[0.0], method="SLSQP", constraints=[con])
+    return res.x[0], res.multipliers[0]
+
+for c in [3.0, 1.0]:
+    x_opt, mu = solve_1d(c)
+    print(f"x <= {c:g}: x* = {x_opt:.4f}, g(x*) = {c - x_opt:.4f}, mu (SLSQP) = {mu:.4f}, "
+          f"mu from stationarity = {2 * (2 - x_opt):.4f}")
+```
+
+As on the slides, the constraint $x \le 3$ is **inactive**: $g(x^*) = 1 > 0$ and $\mu = 0$. The constraint $x \le 1$ is **active**: $g(x^*) = 0$ and $\mu = 2$. To see how $\mu$ depends on the constraint, we move the bound $c$:
+
+```{python}
+c_values = np.linspace(-0.5, 4.0, 46)
+sol = np.array([solve_1d(c) for c in c_values])          # shape (46, 2): columns x*, mu
+f_opt = (sol[:, 0] - 2)**2
+
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.8), constrained_layout=True)
+ax[0].plot(c_values, f_opt, 'k-', lw=2)
+ax[0].set(xlabel='$c$', ylabel='$f^*(c)$', title='optimal value for $x \\leq c$')
+ax[1].plot(c_values, sol[:, 1], 'r-', lw=2, label='$\\mu$ (SLSQP)')
+ax[1].plot(c_values, -np.gradient(f_opt, c_values), 'k--', lw=1.5,
+           label='$-df^*/dc$ (finite differences)')
+ax[1].set(xlabel='$c$', title='multiplier of $g(x) = c - x \\geq 0$')
+ax[1].legend()
+for a in ax:
+    a.axvline(2, color='grey', lw=0.8)
+    a.grid(True)
+plt.show()
+```
+
+- For $c \ge 2$ the constraint is inactive: the unconstrained minimum $x = 2$ is feasible, $f^* = 0$ and $\mu = 0$.
+- For $c < 2$ it is active: $x^* = c$, $f^* = (c - 2)^2$ and $\mu = 2(2 - c) > 0$.
+- In both cases $\mu = -df^*/dc$: relaxing an active constraint by one unit lowers the optimum by about $\mu$, and relaxing an inactive one changes nothing. (In the equality example the constraint was $x_1 + x_2 - c = 0$, with the opposite sign of $c$, which is why there $df^*/dc = +\lambda$.)
+
+## Checking the KKT conditions
+
+For $\min_{\mathbf x} f(\mathbf x)$ subject to $g_i(\mathbf x) \ge 0$, a point $\mathbf x^*$ with multipliers $\mu_i$ must satisfy the four KKT conditions of the lecture. We turn each condition into a **residual** that is zero when the condition holds:
+
+```{python}
+def check_kkt(grad_f, gs, grad_gs, x, mu, tol=1e-6):
+    """Check the four KKT conditions at x with multipliers mu; print them, return True if all hold."""
+    g_val = np.array([g(x) for g in gs])                   # (k,) constraint values
+    G = np.array([dg(x) for dg in grad_gs])                # (k, n) constraint gradients, one per row
+    mu = np.asarray(mu, dtype=float)
+    residuals = {
+        "stationarity":            np.max(np.abs(grad_f(x) - G.T @ mu)),
+        "primal feasibility":      max(0.0, -g_val.min()),     # how far a g_i is below 0
+        "dual feasibility":        max(0.0, -mu.min()),        # how far a mu_i is below 0
+        "complementary slackness": np.max(np.abs(mu * g_val)),
+    }
+    for name, value in residuals.items():
+        print(f"  {name:24s} {'ok' if value < tol else 'VIOLATED':8s} (residual {value:.1e})")
+    return all(value < tol for value in residuals.values())
+```
+
+We test it on the solution of the active case, and on two wrong candidates:
+
+```{python}
+grad_f1 = lambda x: np.array([2 * (x[0] - 2)])
+grad_g1 = lambda x: np.array([-1.0])
+
+for c, x, mu in [(1.0, 1.0, 2.0),      # the solution for x <= 1
+                 (3.0, 3.0, -2.0),     # x <= 3, but on the boundary
+                 (1.0, 2.0, 0.0)]:     # x <= 1, but the unconstrained minimum
+    print(f"x <= {c:g}, candidate x = {x:g}, mu = {mu:g}:")
+    check_kkt(grad_f1, [lambda x, c=c: c - x[0]], [grad_g1], np.array([x]), [mu])
+```
+
+- $x = 1$, $\mu = 2$ satisfies all four conditions; the problem is convex, so it is the global minimum (Lecture 4).
+- $x = 3$ on the boundary of $x \le 3$: stationarity holds only with $\mu = -2 < 0$. A negative multiplier means that $f$ **decreases** when we move into the feasible region, here towards $x = 2$, so $x = 3$ cannot be optimal. This is what dual feasibility guards against.
+- $x = 2$ is stationary with $\mu = 0$, but it violates the constraint $x \le 1$.
+
+## Two constraints: which one is active?
+
+A plant produces the amounts $x_1$ and $x_2$ of two products. The planners' target is $(3, 2)$, and we minimise the squared deviation from it, subject to a total capacity $x_1 + x_2 \le 3$ and a machine limit $x_1 \le 2.5$:
+$$
+\min_{\mathbf x}\ f(\mathbf x) = (x_1 - 3)^2 + (x_2 - 2)^2
+\quad\text{subject to}\quad
+g_1(\mathbf x) = 3 - x_1 - x_2 \ge 0,
+\quad
+g_2(\mathbf x) = 2.5 - x_1 \ge 0 .
+$$
+The target violates both constraints. Are both active at the optimum?
+
+```{python}
+f2 = lambda x: (x[0] - 3)**2 + (x[1] - 2)**2
+grad_f2 = lambda x: np.array([2 * (x[0] - 3), 2 * (x[1] - 2)])
+gs2 = [lambda x: 3 - x[0] - x[1], lambda x: 2.5 - x[0]]
+grad_gs2 = [lambda x: np.array([-1.0, -1.0]), lambda x: np.array([-1.0, 0.0])]
+
+res2 = minimize(f2, x0=[0.0, 0.0], method="SLSQP",
+                constraints=[{"type": "ineq", "fun": g} for g in gs2])
+x_opt = res2.x
+print(f"x* = {x_opt}, f* = {res2.fun:.4f}")
+print(f"g(x*) = {np.array([g(x_opt) for g in gs2])}, SLSQP multipliers = {res2.multipliers}")
+```
+
+Only $g_1$ is active. By complementary slackness $\mu_2 = 0$, and stationarity, $\nabla f(\mathbf x^*) = \mu_1\nabla g_1(\mathbf x^*)$, determines $\mu_1$. These are two equations for one unknown, which we solve by least squares:
+
+```{python}
+active = np.array([abs(g(x_opt)) < 1e-6 for g in gs2])
+G_active = np.array([dg(x_opt) for dg in grad_gs2])[active]     # (number of active, 2)
+mu_opt = np.zeros(len(gs2))
+mu_opt[active] = np.linalg.lstsq(G_active.T, grad_f2(x_opt), rcond=None)[0]
+print(f"active: {active}, multipliers from stationarity: mu = {mu_opt}")
+print(f"all KKT conditions hold: {check_kkt(grad_f2, gs2, grad_gs2, x_opt, mu_opt)}")
+```
+
+The multipliers $\boldsymbol\mu = (2, 0)$ agree with those of SLSQP.
+
+### Finding the active set by hand
+
+Without a solver, we would guess which constraints are active, solve, and check the KKT conditions. Write the constraints as $g_i(\mathbf x) = d_i - \mathbf a_i\cdot\mathbf x$ with $\mathbf a_1 = (1, 1)$, $d_1 = 3$, $\mathbf a_2 = (1, 0)$, $d_2 = 2.5$, and the target as $\mathbf t = (3, 2)$. For a guessed active set $S$, stationarity and the active constraints form a linear system:
+$$
+2\mathbf x + \sum_{i\in S}\mu_i\,\mathbf a_i = 2\mathbf t,
+\qquad
+\mathbf a_i\cdot\mathbf x = d_i \quad (i \in S),
+\qquad
+\mu_i = 0 \quad (i \notin S).
+$$
+
+```{python}
+a = np.array([[1.0, 1.0], [1.0, 0.0]])          # rows a_i, with g_i(x) = d_i - a_i . x
+d = np.array([3.0, 2.5])
+target = np.array([3.0, 2.0])
+
+for S in [[], [0], [1], [0, 1]]:                  # the four possible active sets
+    k = len(S)
+    M = np.block([[2 * np.eye(2), a[S].T], [a[S], np.zeros((k, k))]])
+    sol = np.linalg.solve(M, np.concatenate([2 * target, d[S]]))
+    x, mu = sol[:2], np.zeros(2)
+    mu[S] = sol[2:]
+    print(f"guess: active set {[i + 1 for i in S]} -> x = {x}, mu = {mu}")
+    check_kkt(grad_f2, gs2, grad_gs2, x, mu)
+```
+
+Only one guess passes all four tests:
+
+- no active constraint: the target $(3, 2)$ itself, which is infeasible;
+- only $g_1$ active: $\mathbf x = (2, 1)$ with $\boldsymbol\mu = (2, 0)$, the solution;
+- only $g_2$ active: $(2.5, 2)$, which violates the capacity $x_1 + x_2 \le 3$;
+- both active: the corner $(2.5, 0.5)$, where stationarity needs $\mu_2 = -2 < 0$: moving away from the machine limit would lower $f$.
+
+```{python}
+G1, G2 = np.meshgrid(np.linspace(0, 4, 300), np.linspace(-0.5, 3, 300))
+feasible = ((3 - G1 - G2 >= 0) & (2.5 - G1 >= 0)).astype(float)
+fig, ax = plt.subplots(figsize=(5.5, 4.5), constrained_layout=True)
+ax.contourf(G1, G2, feasible, levels=[0.5, 1.5], colors=['tab:green'], alpha=0.15)
+cs = ax.contour(G1, G2, f2([G1, G2]), levels=[0.5, 2, 4, 6], colors='grey', linewidths=1)
+ax.clabel(cs, fontsize=8)
+ax.plot([0, 4], [3, -1], 'g-', lw=2, label='$g_1 = 0$: $x_1 + x_2 = 3$')
+ax.axvline(2.5, color='g', ls='--', lw=2, label='$g_2 = 0$: $x_1 = 2.5$')
+ax.plot(*target, 'k+', ms=12, mew=2, label='target $(3, 2)$')
+ax.plot(*x_opt, 'ro', ms=8, label='optimum $(2, 1)$')
+ax.plot(2.5, 0.5, 'bs', ms=7, mfc='none', mew=1.5, label='corner $(2.5, 0.5)$')
+ax.set(xlabel='$x_1$', ylabel='$x_2$', xlim=(0, 4), ylim=(-0.5, 3), aspect='equal')
+ax.legend(loc='upper left', fontsize=8)
+plt.show()
+```
+
+The smallest contour circle around the target that reaches the feasible region (shaded), the contour $f = 2$, touches it on the line $g_1 = 0$, at $x_1 = 2 < 2.5$: the machine limit is satisfied with room to spare. A constraint that the unconstrained optimum violates need not be active at the constrained optimum.
+
+With $k$ inequality constraints there are $2^k$ possible active sets. A hard-margin SVM has one constraint per training example, so for $m = 1000$ examples there are $2^{1000}$ guesses. SVM solvers therefore search for the active set cleverly, and the active constraints they find are the **support vectors** (Lab 4.2).
+
+## Challenges
+
+1. An open-top tank (no lid) has the surface area $A = \pi r^2 + 2\pi rh$. Show by hand that $h = r$ at the optimum and find $\lambda$. Check both with SLSQP and with a central difference of $A^*(V)$.
+2. Solve $\min x_1^2 + x_2^2$ subject to $x_1 + 2x_2 = 2$ by hand, as a linear system and with SLSQP. Check that $\nabla f = \lambda\nabla g$, and that $\lambda$ predicts the change of $f^*$ when the right-hand side becomes $2.2$.
+3. In the production problem, tighten the machine limit to $x_1 \le 1.5$. Which constraints are active now? Find $\mathbf x^*$ and $\boldsymbol\mu$ with SLSQP and with the active-set loop, and check the KKT conditions.
+4. Extend `check_kkt` to equality constraints, whose multipliers may have either sign (so they have no dual-feasibility or complementary-slackness test), and use it on the tank.
+5. In the one-dimensional example, take $c = 2$. Is the constraint active? What is $\mu$? Which of the four KKT conditions decides this?
+
+## Summary
+
+- Equality constraint: at the optimum $\nabla f = \lambda\nabla g$. The stationary points of $\mathcal L = f - \lambda g$ satisfy this and the constraint; for a quadratic $f$ and a linear $g$ they solve a linear system.
+- The multiplier is the sensitivity of the optimum to the constraint: $df^*/dc = \lambda$. For the tank, $\lambda = dA^*/dV = 2/r$, the price of extra volume in sheet metal.
+- An inequality constraint is either inactive ($g_i > 0$, $\mu_i = 0$) or active ($g_i = 0$, $\mu_i \ge 0$); a negative multiplier means the point is not optimal.
+- KKT conditions: stationarity, primal feasibility, dual feasibility, complementary slackness. Check them with residuals; for convex problems they guarantee the global optimum.
+- `minimize(..., method="SLSQP")` with `"eq"` and `"ineq"` constraints solves small problems and returns the multipliers in `res.multipliers`.
+- The hard part is to find the active set: $2^k$ guesses for $k$ constraints. For the SVM, the active constraints are the support vectors.
+
+**Next (Lab 4.2):** the maximum-margin classifier, whose primal and dual problems we solve with the same tools.

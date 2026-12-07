@@ -1,0 +1,368 @@
+---
+title: "Self-study Lab 8.1: A Recurrent Neural Network from Scratch"
+subtitle: "Lecture 8: Recurrent neural networks, Part 8a"
+---
+
+## Objectives
+
+In this lab we build a recurrent neural network (RNN) in NumPy, from the forward pass to a trained network. You will
+
+- implement forward propagation for a batch of sequences, in the notation of Lecture 8;
+- reproduce PyTorch's `nn.RNN` exactly by copying its weights into your own code;
+- count the parameters of an RNN, and see why they do not depend on the length of the sequences;
+- implement backpropagation through time by hand, and check it with finite differences and with autograd;
+- train your RNN on a small task that can only be solved with a memory.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+
+np.set_printoptions(precision=4, suppress=True)   # print arrays with 4 decimals, no e-notation
+```
+
+## Conventions
+
+The lecture writes the RNN for one sequence, with column vectors:
+$$
+\mathbf a^{\langle t\rangle} = \tanh\big(\mathbf W_{aa}\,\mathbf a^{\langle t-1\rangle} + \mathbf W_{ax}\,\mathbf x^{\langle t\rangle} + \mathbf b_a\big),
+\qquad
+\hat{\mathbf y}^{\langle t\rangle} = g_2\big(\mathbf W_{ya}\,\mathbf a^{\langle t\rangle} + \mathbf b_y\big),
+\qquad \mathbf a^{\langle 0\rangle} = \mathbf 0 .
+$$
+In code we process a **batch** of $N$ sequences at once and store the examples as rows, as in Lecture 5 and in PyTorch. A batch of inputs is an array of shape $(N, T_x, n_x)$, the layout of `nn.RNN(..., batch_first=True)`, and `X[:, t]` holds $\mathbf x^{\langle t+1\rangle}$ of all $N$ sequences (Python counts from $0$, the lecture from $1$). With rows, the products are transposed:
+$$
+\mathbf A^{\langle t\rangle} = \tanh\big(\mathbf A^{\langle t-1\rangle}\mathbf W_{aa}^{\top} + \mathbf X^{\langle t\rangle}\mathbf W_{ax}^{\top} + \mathbf b_a\big) \in \mathbb R^{N\times n_a},
+\qquad
+\hat{\mathbf Y}^{\langle t\rangle} = g_2\big(\mathbf A^{\langle t\rangle}\mathbf W_{ya}^{\top} + \mathbf b_y\big) \in \mathbb R^{N\times n_y}.
+$$
+
+| | shape |
+|:--|:--|
+| inputs $\mathbf X$ | $(N, T_x, n_x)$ |
+| activations $\mathbf A$ (all $\mathbf a^{\langle t\rangle}$) | $(N, T_x, n_a)$ |
+| outputs $\hat{\mathbf Y}$ (all $\hat{\mathbf y}^{\langle t\rangle}$) | $(N, T_x, n_y)$ |
+| $\mathbf W_{aa}$, $\ \mathbf W_{ax}$, $\ \mathbf b_a$ | $(n_a, n_a)$, $\ (n_a, n_x)$, $\ (n_a,)$ |
+| $\mathbf W_{ya}$, $\ \mathbf b_y$ | $(n_y, n_a)$, $\ (n_y,)$ |
+
+## Forward propagation
+
+We keep the recurrent part and the output layer apart, as PyTorch does with `nn.RNN` and `nn.Linear`. The recurrent part needs a loop over time, because $\mathbf a^{\langle t\rangle}$ depends on $\mathbf a^{\langle t-1\rangle}$. The output layer does not: once all activations are known, it is applied to all time steps with one matrix product.
+
+```{python}
+def sigmoid(z):
+    return 1.0 / (1.0 + np.exp(-z))
+
+def initialize_parameters(n_x, n_a, n_y, seed=0):
+    """Random weights (scaled by 1/sqrt(fan-in)) and zero biases for an RNN n_x -> n_a -> n_y."""
+    rng = np.random.default_rng(seed)
+    return {'Waa': rng.normal(0, 1, (n_a, n_a)) / np.sqrt(n_a),
+            'Wax': rng.normal(0, 1, (n_a, n_x)) / np.sqrt(n_x),
+            'ba': np.zeros(n_a),
+            'Wya': rng.normal(0, 1, (n_y, n_a)) / np.sqrt(n_a),
+            'by': np.zeros(n_y)}
+
+def rnn_forward(X, params):
+    """Recurrent part: the activations a<1>, ..., a<T> for a batch X (N, T, n_x). Returns (N, T, n_a)."""
+    N, T, _ = X.shape
+    a = np.zeros((N, params['Waa'].shape[0]))                 # a<0> = 0, shape (N, n_a)
+    A = []
+    for t in range(T):                                        # one time step after the other
+        a = np.tanh(a @ params['Waa'].T + X[:, t] @ params['Wax'].T + params['ba'])
+        A.append(a)
+    return np.stack(A, axis=1)                                # (N, T, n_a)
+
+def forward(X, params):
+    """RNN and output layer. Returns the activations A (N, T, n_a) and the output scores Zy (N, T, n_y)."""
+    A = rnn_forward(X, params)
+    Zy = A @ params['Wya'].T + params['by']                   # the same output layer at every step
+    return A, Zy
+```
+
+As a first example we take the named-entity sentence of the lecture, with a vocabulary made of its own nine words. Every word becomes a one-hot vector, so $n_x = 9$:
+
+```{python}
+sentence = "Harry Potter and Hermione Granger invented a new spell".split()
+y_sentence = np.array([1, 1, 0, 1, 1, 0, 0, 0, 0])             # is word t part of a name?
+vocab = sorted(set(sentence))
+X_sentence = np.eye(len(vocab))[[vocab.index(w) for w in sentence]][None]   # (1, 9, 9): one sequence
+print(f"vocabulary: {vocab}")
+print(f"X.shape = {X_sentence.shape}")
+
+params = initialize_parameters(n_x=9, n_a=5, n_y=1)
+A, Zy = forward(X_sentence, params)
+print(f"A.shape = {A.shape}, Zy.shape = {Zy.shape}")
+print(f"untrained y_hat: {sigmoid(Zy[0, :, 0])}")
+```
+
+The untrained network outputs probabilities between about $0.4$ and $0.6$ for every word, whatever the label. Training (below) moves them towards the labels.
+
+## Reproducing `nn.RNN`
+
+The lecture states how PyTorch's notation translates into ours: $\mathbf W_{ih} = \mathbf W_{ax}$, $\mathbf W_{hh} = \mathbf W_{aa}$, and the two bias vectors add up to $\mathbf b_a$. We check this with the example of the lecture, $n_x = 4$ and $n_a = 3$. We convert the layer to double precision with `.double()`, so that both computations work with the same 16 significant digits:
+
+```{python}
+torch.manual_seed(0)
+rnn = nn.RNN(input_size=4, hidden_size=3, batch_first=True).double()   # n_x = 4, n_a = 3, tanh
+x = torch.randn(2, 5, 4, dtype=torch.float64)                            # (N, T, n_x)
+out, h_n = rnn(x)
+print({k: tuple(v.shape) for k, v in rnn.named_parameters()})
+
+copied = {'Wax': rnn.weight_ih_l0.detach().numpy(),
+          'Waa': rnn.weight_hh_l0.detach().numpy(),
+          'ba': (rnn.bias_ih_l0 + rnn.bias_hh_l0).detach().numpy()}
+A_ours = rnn_forward(x.numpy(), copied)
+out, h_n = out.detach().numpy(), h_n.detach().numpy()
+print(f"out: shape {out.shape}, largest difference {np.max(np.abs(out - A_ours)):.1e}")
+print(f"h_n: shape {h_n.shape}, largest difference {np.max(np.abs(h_n[0] - A_ours[:, -1])):.1e}")
+```
+
+The differences are at the level of rounding errors: our loop computes exactly what `nn.RNN` computes. `out` holds $\mathbf a^{\langle t\rangle}$ for all time steps, and `h_n` only the last one, $\mathbf a^{\langle T_x\rangle}$, with an extra leading axis for the number of layers (part 8c).
+
+## Counting parameters
+
+The recurrent part has $n_a^2$ entries in $\mathbf W_{aa}$, $n_a n_x$ in $\mathbf W_{ax}$ and $n_a$ in $\mathbf b_a$. PyTorch stores two bias vectors, so `nn.RNN` has $n_a$ more parameters than our formula, although they act like a single bias.
+
+```{python}
+def rnn_parameter_count(n_x, n_a):
+    """Parameters of the recurrent part: W_aa, W_ax and b_a."""
+    return n_a * n_a + n_a * n_x + n_a
+
+for n_x, n_a in [(4, 3), (5000, 128)]:
+    n_torch = sum(p.numel() for p in nn.RNN(n_x, n_a).parameters())
+    n_formula = rnn_parameter_count(n_x, n_a)
+    print(f"n_x = {n_x:4d}, n_a = {n_a:3d}: formula {n_formula:7,d}, nn.RNN {n_torch:7,d}")
+```
+
+The second line answers question 1 of "Check your understanding: part 8a": $128^2 + 128 \cdot 5000 + 128 = 656{,}512$. Almost all of these parameters sit in $\mathbf W_{ax}$, which is multiplied by a one-hot vector: the product $\mathbf W_{ax}\mathbf x^{\langle t\rangle}$ simply picks the column of $\mathbf W_{ax}$ that belongs to word $t$.
+
+None of the counts contains $T_x$: the same weights are used at every time step. The layer above therefore accepts sequences of any length:
+
+```{python}
+for T in [5, 50, 500]:
+    print(f"T = {T:3d}: out.shape = {tuple(rnn(torch.randn(2, T, 4, dtype=torch.float64))[0].shape)}")
+```
+
+## Backpropagation through time
+
+We now derive the gradients for the setting of the lecture's named-entity example: one sigmoid output per time step ($n_y = 1$), a binary cross-entropy loss $L^{\langle t\rangle}$ per step, the loss of a sequence $L = \sum_t L^{\langle t\rangle}$, and the cost $J = \frac1m\sum_i L^{(i)}$ averaged over the $m = N$ sequences of the batch. As in Lab 5.1, we compute the cost from the output scores with `np.logaddexp`:
+
+```{python}
+def compute_cost(Zy, Y):
+    """Binary cross-entropy, summed over the time steps, averaged over the sequences. Zy, Y: (N, T, 1)."""
+    return np.sum(Y * np.logaddexp(0, -Zy) + (1 - Y) * np.logaddexp(0, Zy)) / len(Y)
+```
+
+### The equations
+
+Let $\mathbf z^{\langle t\rangle} = \mathbf W_{aa}\mathbf a^{\langle t-1\rangle} + \mathbf W_{ax}\mathbf x^{\langle t\rangle} + \mathbf b_a$ be the argument of $\tanh$ and $\boldsymbol\delta^{\langle t\rangle} = \partial J/\partial\mathbf z^{\langle t\rangle}$, as on the slide "Backpropagation through time". For the whole batch (rows = sequences), going backwards from $t = T_x$ to $t = 1$:
+
+1. **Output layer.** Sigmoid and cross-entropy give, exactly as in Lab 5.1, $d\mathbf Z_y^{\langle t\rangle} = \frac1m\big(\hat{\mathbf Y}^{\langle t\rangle} - \mathbf Y^{\langle t\rangle}\big)$.
+2. **Two paths into $\mathbf a^{\langle t\rangle}$.** The activation influences $J$ through its own output $\hat{\mathbf y}^{\langle t\rangle}$ and through the next activation $\mathbf a^{\langle t+1\rangle}$:
+$$
+d\mathbf A^{\langle t\rangle} = d\mathbf Z_y^{\langle t\rangle}\,\mathbf W_{ya} + \boldsymbol\Delta^{\langle t+1\rangle}\,\mathbf W_{aa},
+\qquad \boldsymbol\Delta^{\langle T_x+1\rangle} = \mathbf 0 .
+$$
+3. **Back through $\tanh$**, whose derivative is $1 - \tanh^2$: $\ \boldsymbol\Delta^{\langle t\rangle} = d\mathbf A^{\langle t\rangle} \odot \big(1 - \big(\mathbf A^{\langle t\rangle}\big)^2\big)$. Row $i$ of $\boldsymbol\Delta^{\langle t\rangle}$ is $\boldsymbol\delta^{\langle t\rangle}$ of sequence $i$.
+4. **Shared weights: sum over the time steps.** Each step contributes "error times input", as in Lecture 5:
+$$
+\frac{\partial J}{\partial\mathbf W_{aa}} = \sum_{t}\big(\boldsymbol\Delta^{\langle t\rangle}\big)^{\top}\mathbf A^{\langle t-1\rangle},\quad
+\frac{\partial J}{\partial\mathbf W_{ax}} = \sum_{t}\big(\boldsymbol\Delta^{\langle t\rangle}\big)^{\top}\mathbf X^{\langle t\rangle},\quad
+\frac{\partial J}{\partial\mathbf W_{ya}} = \sum_{t}\big(d\mathbf Z_y^{\langle t\rangle}\big)^{\top}\mathbf A^{\langle t\rangle},
+$$
+and the bias gradients are the sums of all rows of $\boldsymbol\Delta^{\langle t\rangle}$ and $d\mathbf Z_y^{\langle t\rangle}$ over all $t$.
+
+The first formula is the lecture's $\nabla_{\mathbf W_{aa}}L = \sum_t\boldsymbol\delta^{\langle t\rangle}\big(\mathbf a^{\langle t-1\rangle}\big)^{\top}$, written for a batch. Only step 2 is new compared with Lecture 5: the error of step $t + 1$ flows back into step $t$, and this is what makes it backpropagation **through time**.
+
+```{python}
+def backward(X, Y, params, A, Zy):
+    """Backpropagation through time. Returns the gradients of the cost with respect to all parameters."""
+    N, T, _ = X.shape
+    dZy = (sigmoid(Zy) - Y) / N                               # step 1 for all t at once: (N, T, 1)
+    A_prev = np.concatenate([np.zeros_like(A[:, :1]), A[:, :-1]], axis=1)   # a<t-1>, with a<0> = 0
+    Delta = np.zeros_like(A)                                  # one delta per time step: (N, T, n_a)
+    dA_next = np.zeros_like(A[:, 0])                          # Delta<t+1> W_aa: zero at the end
+    for t in reversed(range(T)):                              # backwards through time
+        dA = dZy[:, t] @ params['Wya'] + dA_next              # both paths into a<t>
+        Delta[:, t] = dA * (1 - A[:, t] ** 2)                 # back through tanh
+        dA_next = Delta[:, t] @ params['Waa']                 # passed on to step t - 1
+    # shared weights: sum over all sequences n and all time steps t
+    return {'Waa': np.einsum('nti,ntj->ij', Delta, A_prev),
+            'Wax': np.einsum('nti,ntj->ij', Delta, X),
+            'ba':  Delta.sum(axis=(0, 1)),
+            'Wya': np.einsum('nti,ntj->ij', dZy, A),
+            'by':  dZy.sum(axis=(0, 1))}
+```
+
+`np.einsum('nti,ntj->ij', Delta, A_prev)` multiplies `Delta[n, t, i]` by `A_prev[n, t, j]` and sums over $n$ and $t$: this is $\sum_t (\boldsymbol\Delta^{\langle t\rangle})^{\top}\mathbf A^{\langle t-1\rangle}$ in one call.
+
+### Check 1: finite differences
+
+We compare every partial derivative with a central difference, with the helper of Lab 7.1, on a batch of $3$ random sequences of length $6$:
+
+```{python}
+def numerical_gradient(cost, x, eps=1e-6):
+    """Central differences of cost() with respect to every entry of x (changed in place, then restored)."""
+    grad = np.zeros_like(x)
+    for idx in np.ndindex(x.shape):
+        original = x[idx]
+        x[idx] = original + eps
+        J_plus = cost()
+        x[idx] = original - eps
+        J_minus = cost()
+        x[idx] = original
+        grad[idx] = (J_plus - J_minus) / (2 * eps)
+    return grad
+
+rng = np.random.default_rng(1)
+X_chk = rng.normal(size=(3, 6, 4))                            # N = 3, T = 6, n_x = 4
+Y_chk = rng.integers(0, 2, size=(3, 6, 1)).astype(float)
+p_chk = initialize_parameters(n_x=4, n_a=5, n_y=1, seed=1)
+p_chk['ba'], p_chk['by'] = rng.normal(size=5), rng.normal(size=1)
+
+def cost_chk():
+    return compute_cost(forward(X_chk, p_chk)[1], Y_chk)
+
+grads = backward(X_chk, Y_chk, p_chk, *forward(X_chk, p_chk))
+for name in p_chk:
+    difference = np.max(np.abs(grads[name] - numerical_gradient(cost_chk, p_chk[name])))
+    print(f"{name}: largest difference {difference:.1e}")
+```
+
+All differences are below $10^{-9}$, the accuracy of central differences with $\varepsilon = 10^{-6}$.
+
+### Check 2: autograd
+
+PyTorch computes the same gradients with autograd. We copy our parameters into an `nn.RNN` and an `nn.Linear` (putting all of $\mathbf b_a$ into `bias_ih` and zero into `bias_hh`), compute the same cost and call `backward()`:
+
+```{python}
+rnn = nn.RNN(4, 5, batch_first=True).double()
+linear = nn.Linear(5, 1).double()
+with torch.no_grad():                                         # copy our parameters into the layers
+    rnn.weight_ih_l0.copy_(torch.from_numpy(p_chk['Wax']))
+    rnn.weight_hh_l0.copy_(torch.from_numpy(p_chk['Waa']))
+    rnn.bias_ih_l0.copy_(torch.from_numpy(p_chk['ba']))
+    rnn.bias_hh_l0.zero_()
+    linear.weight.copy_(torch.from_numpy(p_chk['Wya']))
+    linear.bias.copy_(torch.from_numpy(p_chk['by']))
+
+out, _ = rnn(torch.from_numpy(X_chk))
+logits = linear(out)                                          # (N, T, 1)
+J = nn.BCEWithLogitsLoss(reduction='sum')(logits, torch.from_numpy(Y_chk)) / len(Y_chk)
+J.backward()
+print(f"cost: ours {cost_chk():.10f}, PyTorch {J.item():.10f}")
+for ours, theirs, tensor in [('Waa', 'weight_hh_l0', rnn.weight_hh_l0), ('Wax', 'weight_ih_l0', rnn.weight_ih_l0),
+                             ('ba', 'bias_ih_l0', rnn.bias_ih_l0), ('ba', 'bias_hh_l0', rnn.bias_hh_l0),
+                             ('Wya', 'linear.weight', linear.weight), ('by', 'linear.bias', linear.bias)]:
+    difference = np.max(np.abs(grads[ours] - tensor.grad.numpy()))
+    print(f"{ours:3s} vs {theirs:13s}: largest difference {difference:.1e}")
+```
+
+The costs agree to all ten printed decimals and the gradients to rounding errors, so `backward` computes what autograd computes. Both bias vectors of PyTorch receive the gradient of $\mathbf b_a$: they enter the formula only through their sum.
+
+## A task that needs memory
+
+We train the RNN on a task that no network without a memory can solve. The input is a random sequence of bits, $x^{\langle t\rangle} \in \{0, 1\}$ ($n_x = 1$), and the network must output the bit it saw $d$ steps earlier:
+$$
+y^{\langle t\rangle} = x^{\langle t-d\rangle} \quad\text{for } t > d, \qquad y^{\langle t\rangle} = 0 \quad\text{for } t \le d .
+$$
+The current input $x^{\langle t\rangle}$ says nothing about $y^{\langle t\rangle}$: the information must be carried along in $\mathbf a^{\langle t\rangle}$ for $d$ steps. We use $d = 3$ and sequences of length $T_x = 20$.
+
+```{python}
+def make_delay_data(N, T, d, rng):
+    """N random bit sequences of length T; target at step t: the input at step t - d (0 for t <= d)."""
+    X = rng.integers(0, 2, size=(N, T, 1)).astype(float)
+    Y = np.zeros_like(X)
+    Y[:, d:] = X[:, :T - d]
+    return X, Y
+
+d = 3
+rng = np.random.default_rng(0)
+X_train, Y_train = make_delay_data(256, 20, d, rng)
+X_test, Y_test = make_delay_data(1000, 20, d, rng)
+print(f"x: {X_train[0, :, 0].astype(int)}")
+print(f"y: {Y_train[0, :, 0].astype(int)}")
+```
+
+Training is batch gradient descent, as in Lab 5.1. To see that the memory matters, we also train the same network with $\mathbf W_{aa}$ fixed at zero: then $\mathbf a^{\langle t\rangle}$ depends only on $\mathbf x^{\langle t\rangle}$, and the network has no memory.
+
+```{python}
+def train(X, Y, n_a, alpha=0.05, n_iters=300, frozen=(), seed=0):
+    """Batch gradient descent for the RNN; parameters named in `frozen` stay at zero."""
+    params = initialize_parameters(X.shape[2], n_a, Y.shape[2], seed)
+    for name in frozen:
+        params[name][:] = 0.0
+    J_history = []
+    for _ in range(n_iters):
+        A, Zy = forward(X, params)
+        J_history.append(compute_cost(Zy, Y))
+        grads = backward(X, Y, params, A, Zy)
+        for name in params:
+            if name not in frozen:
+                params[name] -= alpha * grads[name]
+    return params, J_history
+
+def accuracy_per_step(X, Y, params):
+    """Fraction of correct predictions (threshold 0.5) at every time step."""
+    _, Zy = forward(X, params)
+    return np.mean((Zy > 0) == (Y == 1), axis=(0, 2))
+
+params_rnn, J_rnn = train(X_train, Y_train, n_a=8)
+params_mem0, J_mem0 = train(X_train, Y_train, n_a=8, frozen=('Waa',))
+for label, p in [('RNN', params_rnn), ('without memory (W_aa = 0)', params_mem0)]:
+    print(f"{label:26s}: test accuracy {np.mean(accuracy_per_step(X_test, Y_test, p)):.3f}")
+```
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.6), constrained_layout=True)
+ax[0].plot(np.array(J_rnn) / 20, label='RNN')
+ax[0].plot(np.array(J_mem0) / 20, label='without memory')
+ax[0].set(xlabel='iteration', ylabel='cost per time step', title='learning curves')
+ax[0].legend()
+ax[0].grid(True)
+steps = np.arange(1, 21)
+ax[1].plot(steps, accuracy_per_step(X_test, Y_test, params_rnn), 'o-', label='RNN')
+ax[1].plot(steps, accuracy_per_step(X_test, Y_test, params_mem0), 's-', label='without memory')
+ax[1].set(xlabel='time step $t$', ylabel='test accuracy', title=f'delay $d = {d}$',
+          ylim=(0.4, 1.02), xticks=steps[1::2])
+ax[1].legend()
+ax[1].grid(True)
+plt.show()
+```
+
+With $8$ units and $300$ steps of gradient descent, the RNN predicts all $20{,}000$ test outputs ($1000$ new sequences of $20$ steps) correctly. Without $\mathbf W_{aa}$, the network is right at the first $d = 3$ steps, where the target is always $0$, and at chance level afterwards: from the current bit alone, the bit of three steps ago cannot be guessed. Hence its accuracy of $0.575 \approx (3 \cdot 1 + 17 \cdot 0.5)/20$. Finally, one test sequence, with the predicted probabilities of the trained RNN:
+
+```{python}
+_, Zy = forward(X_test[:1], params_rnn)
+fig, ax = plt.subplots(2, 1, figsize=(9, 3.6), sharex=True, constrained_layout=True)
+ax[0].bar(steps, X_test[0, :, 0], color='k', width=0.3)
+ax[0].set(ylabel='input $x^{\\langle t\\rangle}$', yticks=[0, 1])
+ax[1].bar(steps, Y_test[0, :, 0], color='tab:blue', alpha=0.4, label='target $y^{\\langle t\\rangle}$')
+ax[1].plot(steps, sigmoid(Zy[0, :, 0]), 'ro', label='prediction $\\hat y^{\\langle t\\rangle}$')
+ax[1].set(xlabel='time step $t$', yticks=[0, 1], xticks=steps)
+ax[1].legend(loc='center left', fontsize=9, bbox_to_anchor=(1.01, 0.5))
+plt.show()
+```
+
+Every bit reappears at the output exactly three steps after it entered the network.
+
+## Challenges
+
+1. Replace $\tanh$ by ReLU in `rnn_forward` and `backward` ($g_1'(z) = [z > 0]$). Check your gradients with finite differences, and train on the delay task again. Compare with `nn.RNN(..., nonlinearity='relu')`.
+2. Train on the delay task with $d = 5, 10, 15$ (keep $T_x = 20$). How does the test accuracy change? Plot the norms of the rows of $\boldsymbol\Delta^{\langle t\rangle}$ against $t$ for a trained network. (Lab 8.3 explains what you see.)
+3. Turn the network into a **many-to-one** RNN: only the last step has a loss, and the target is $1$ if the sequence contains an odd number of ones (the parity). Which lines of `backward` change? How long can the sequences be before training fails?
+4. Write the forward pass with the compact notation of the lecture, $\mathbf W_a = [\,\mathbf W_{aa} \mid \mathbf W_{ax}\,]$ and the stacked vector $[\mathbf a^{\langle t-1\rangle}, \mathbf x^{\langle t\rangle}]$ (`np.concatenate`), and check that it gives the same activations.
+5. Train `nn.RNN(1, 8, batch_first=True)` with an `nn.Linear(8, 1)` and Adam on the delay task, and compare the number of iterations it needs with our gradient descent.
+
+## Summary
+
+- Forward propagation loops over time: $\mathbf a^{\langle t\rangle} = \tanh(\mathbf W_{aa}\mathbf a^{\langle t-1\rangle} + \mathbf W_{ax}\mathbf x^{\langle t\rangle} + \mathbf b_a)$, with $\mathbf a^{\langle 0\rangle} = \mathbf 0$; the output layer can then be applied to all steps at once. For a batch, the sequences are rows and the arrays have shape $(N, T_x, \cdot)$.
+- `nn.RNN` computes exactly this, with $\mathbf W_{ih} = \mathbf W_{ax}$, $\mathbf W_{hh} = \mathbf W_{aa}$ and $\mathbf b_{ih} + \mathbf b_{hh} = \mathbf b_a$.
+- The recurrent part has $n_a^2 + n_a n_x + n_a$ parameters, independent of the sequence length; PyTorch adds a second bias vector.
+- Backpropagation through time runs backwards from $t = T_x$; the error reaching $\mathbf a^{\langle t\rangle}$ comes from its own output and from $\mathbf a^{\langle t+1\rangle}$, and the gradients of the shared weights are sums over all time steps.
+- Finite differences and autograd confirm the hand-written gradients. Trained on a task that needs a memory, the RNN succeeds, whereas the same network without $\mathbf W_{aa}$ cannot do better than guessing.
+
+**Next (Lab 8.2):** an RNN language model that learns to spell dinosaur names, one character at a time, and invents new ones.

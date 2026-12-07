@@ -1,0 +1,361 @@
+---
+title: "Self-study Lab 8.3: Vanishing Gradients, GRU and LSTM"
+subtitle: "Lecture 8: Recurrent neural networks, Part 8c"
+---
+
+## Objectives
+
+Part 8c of the lecture explained why plain RNNs forget, and how gated cells remember. In this lab you will
+
+- measure vanishing and exploding gradients in a plain RNN, and reproduce the numbers of the lecture;
+- see how the forget gate of an LSTM keeps the gradient alive over many steps;
+- clip a gradient by hand and compare with `clip_grad_norm_`;
+- write a GRU cell and an LSTM cell by hand that reproduce `nn.GRUCell` and `nn.LSTMCell` exactly;
+- count the parameters of RNN, GRU and LSTM layers;
+- train an RNN, a GRU and an LSTM on a task with a long-range dependency, and see the plain RNN fail.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+
+torch.set_num_threads(1)                           # small networks: one CPU thread is enough (and fastest)
+```
+
+As in the lecture, everything runs on the CPU, with a single thread (see Lab 8.2).
+
+## Vanishing and exploding gradients
+
+### A plain RNN
+
+For $\mathbf a^{\langle t\rangle} = \tanh\big(\mathbf W_{aa}\mathbf a^{\langle t-1\rangle} + \mathbf W_{ax}\mathbf x^{\langle t\rangle} + \mathbf b_a\big)$, one step back in time multiplies the gradient by the Jacobian
+$$
+\frac{\partial\mathbf a^{\langle t\rangle}}{\partial\mathbf a^{\langle t-1\rangle}} = \operatorname{diag}\Big(1 - \big(\mathbf a^{\langle t\rangle}\big)^2\Big)\,\mathbf W_{aa},
+$$
+so the gradient that reaches $\mathbf a^{\langle t-k\rangle}$ has passed through $k$ such matrices. Their size is governed by the **spectral radius** $\rho$ of $\mathbf W_{aa}$, the largest absolute value of its eigenvalues, and by the factors $1 - (\mathbf a^{\langle t\rangle})^2 \le 1$.
+
+We repeat the experiment of the lecture with its code and seeds: $n_a = 32$ units, $T = 60$ steps, small random inputs (they play the role of $\mathbf W_{ax}\mathbf x^{\langle t\rangle}$), and a random $\mathbf W_{aa}$ rescaled to $\rho = 0.5$, $0.9$ and $1.5$. The loss is a random linear function of $\mathbf a^{\langle T\rangle}$, $L = \mathbf v^{\top}\mathbf a^{\langle T\rangle}$. `torch.autograd.grad` returns $\partial L/\partial\mathbf a^{\langle t\rangle}$ for every step at once, because we keep the activations of all steps in a list:
+
+```{python}
+torch.manual_seed(0)
+n_a, T = 32, 60
+W0 = torch.randn(n_a, n_a)
+W0 = W0 / torch.linalg.eigvals(W0).abs().max()          # spectral radius 1
+x = 0.1 * torch.randn(T, n_a)                            # the inputs W_ax x<t>
+grad_norms = {}
+for rho in (0.5, 0.9, 1.5):
+    W = rho * W0
+    a = torch.zeros(n_a)
+    states = []
+    for t in range(T):
+        a = a.detach().requires_grad_(True) if t == 0 else a
+        states.append(a)                                 # a<t> before step t + 1
+        a = torch.tanh(W @ a + x[t])
+    v = torch.randn(n_a)
+    grads = torch.autograd.grad((a * v).sum(), states)   # dL/da<t> for every t
+    grad_norms[rho] = np.array([g.norm().item() for g in grads])
+
+for rho, g in grad_norms.items():
+    print(f"rho = {rho}: 1 step back {g[-1]:.2e}, 20 steps {g[-20]:.2e}, 60 steps {g[0]:.2e}, "
+          f"ratio 60 to 1 {g[0] / g[-1]:.1e}")
+```
+
+```{python}
+fig, ax = plt.subplots(figsize=(6.5, 3.6), constrained_layout=True)
+for rho, g in grad_norms.items():
+    ax.semilogy(T - np.arange(T), g, label=f'spectral radius {rho}')
+ax.set(xlabel='number of time steps back, $T - t$',
+       ylabel='$\\|\\partial L/\\partial \\mathbf{a}^{\\langle t\\rangle}\\|$')
+ax.legend()
+ax.grid(True)
+plt.show()
+```
+
+These are the lecture's numbers: over the $59$ steps from one to $60$ steps back, the gradient shrinks by a factor of about $10^{-19}$ for $\rho = 0.5$ and still about $10^{-4}$ for $\rho = 0.9$, and grows about $170$-fold for $\rho = 1.5$. The growth is far less than $1.5^{59}$: as the activations grow, $\tanh$ saturates, and the factors $1 - (\mathbf a^{\langle t\rangle})^2$ become small. With vanishing gradients, the inputs of early steps have practically no influence on the weight updates.
+
+### An LSTM
+
+In an LSTM, $\mathbf c^{\langle t\rangle} = \Gamma_u \odot \tilde{\mathbf c}^{\langle t\rangle} + \Gamma_f \odot \mathbf c^{\langle t-1\rangle}$, so along the cell state $\partial\mathbf c^{\langle t\rangle}/\partial\mathbf c^{\langle t-1\rangle} \approx \operatorname{diag}(\Gamma_f)$. We reproduce the lecture's second experiment: an `nn.LSTMCell` with $32$ units, whose forget gates are set to about $0.5$ or about $0.99$ through the bias.
+
+`nn.LSTMCell` stores the weights of its four gates in one matrix, stacked in the order $(\Gamma_u, \Gamma_f, \tilde{\mathbf c}, \Gamma_o)$, which PyTorch calls $(i, f, g, o)$. Rows $n_a$ to $2n_a - 1$ of `weight_ih`, `weight_hh`, `bias_ih` and `bias_hh` therefore belong to the forget gate. A bias of $5$ gives $\Gamma_f \approx \sigma(5) \approx 0.99$. We also record the forget gates themselves, computed from these rows:
+
+```{python}
+n_x, n_a, T = 8, 32, 60
+torch.manual_seed(1)
+x = torch.randn(T, 1, n_x)
+lstm_norms = {}
+for f_bias in (0.0, 5.0):
+    torch.manual_seed(0)
+    cell = nn.LSTMCell(n_x, n_a)
+    with torch.no_grad():
+        cell.bias_ih[n_a:2 * n_a] = f_bias                 # gates are stacked (i, f, g, o)
+        cell.bias_hh[n_a:2 * n_a] = 0.0
+    h, c = torch.zeros(1, n_a), torch.zeros(1, n_a)
+    cs, forget = [], []
+    for t in range(T):
+        c = c.detach().requires_grad_(True) if t == 0 else c
+        cs.append(c)
+        rows = slice(n_a, 2 * n_a)                         # the forget gate
+        forget.append(torch.sigmoid(x[t] @ cell.weight_ih[rows].T + cell.bias_ih[rows]
+                                    + h @ cell.weight_hh[rows].T + cell.bias_hh[rows]).mean().item())
+        h, c = cell(x[t], (h, c))
+    grads = torch.autograd.grad(h.sum(), cs)               # dL/dc<t> for every t
+    lstm_norms[f_bias] = g = np.array([gr.norm().item() for gr in grads])
+    print(f"forget-gate bias {f_bias}: mean forget gate {np.mean(forget):.3f}; "
+          f"1 step back {g[-1]:.2e}, 60 steps {g[0]:.2e}, ratio 60 to 1 {g[0] / g[-1]:.1e}")
+```
+
+```{python}
+fig, ax = plt.subplots(figsize=(6.5, 3.6), constrained_layout=True)
+for f_bias, label in [(0.0, 'forget gate $\\approx 0.5$'), (5.0, 'forget gate $\\approx 0.99$')]:
+    ax.semilogy(T - np.arange(T), lstm_norms[f_bias], label=label)
+ax.set(xlabel='number of time steps back, $T - t$',
+       ylabel='$\\|\\partial L/\\partial \\mathbf{c}^{\\langle t\\rangle}\\|$')
+ax.legend()
+ax.grid(True)
+plt.show()
+```
+
+Again the lecture's numbers: with forget gates of about $0.5$, the gradient shrinks by a factor of about $10^{-14}$ over $59$ steps; with forget gates of about $0.99$, it keeps $0.8$ of its size. An LSTM can **learn** to open its forget gates for as long as it needs to remember.
+
+## Gradient clipping
+
+Exploding gradients are treated by clipping: if the norm of the whole gradient, all parameters together, exceeds a threshold $c$, the gradient is scaled down to norm $c$,
+$$
+\mathbf g \leftarrow \frac{c}{\|\mathbf g\|}\,\mathbf g \qquad\text{if } \|\mathbf g\| > c .
+$$
+We provoke a large gradient with an `nn.RNN` whose recurrent weights have spectral radius $1.5$, clip it by hand, and compare with `clip_grad_norm_`:
+
+```{python}
+torch.manual_seed(0)
+rnn = nn.RNN(4, 32, batch_first=True)
+with torch.no_grad():
+    rnn.weight_hh_l0 *= 1.5 / torch.linalg.eigvals(rnn.weight_hh_l0).abs().max()   # spectral radius 1.5
+out, _ = rnn(torch.randn(8, 60, 4))
+out[:, -1].sum().backward()
+
+grads = [p.grad.clone() for p in rnn.parameters()]
+norm = torch.sqrt(sum((g ** 2).sum() for g in grads))   # norm of all gradients together
+max_norm = 5.0
+factor = min(1.0, max_norm / (norm.item() + 1e-6))       # PyTorch adds 1e-6 to avoid dividing by 0
+clipped = [factor * g for g in grads]
+
+norm_torch = nn.utils.clip_grad_norm_(rnn.parameters(), max_norm=max_norm)   # clips the .grad in place
+print(f"gradient norm: by hand {norm:.4f}, clip_grad_norm_ returns {norm_torch:.4f}")
+print(f"norm after clipping: {torch.sqrt(sum((p.grad ** 2).sum() for p in rnn.parameters())):.4f}")
+difference = max((p.grad - g).abs().max().item() for p, g in zip(rnn.parameters(), clipped))
+print(f"largest difference to our clipped gradient: {difference:.1e}")
+```
+
+The gradient has a norm of about $2600$. After clipping, its norm is $5$, and `clip_grad_norm_` gives exactly our result: only the length of the gradient changes, not its direction. In a training loop, clipping goes between `loss.backward()` and `optimizer.step()`, as in Lab 8.2.
+
+## GRU and LSTM cells by hand
+
+### The GRU
+
+The PyTorch documentation writes the GRU as
+$$
+r_t = \sigma(W_{ir}x_t + b_{ir} + W_{hr}h_{t-1} + b_{hr}),\quad
+z_t = \sigma(W_{iz}x_t + b_{iz} + W_{hz}h_{t-1} + b_{hz}),
+$$
+$$
+n_t = \tanh\big(W_{in}x_t + b_{in} + r_t \odot (W_{hn}h_{t-1} + b_{hn})\big),\quad
+h_t = (1 - z_t) \odot n_t + z_t \odot h_{t-1}.
+$$
+In the lecture's notation, $h_t = \mathbf c^{\langle t\rangle} = \mathbf a^{\langle t\rangle}$, $r_t = \Gamma_r$, $n_t = \tilde{\mathbf c}^{\langle t\rangle}$, and, careful, $z_t = 1 - \Gamma_u$: PyTorch's $z_t$ is the fraction that is **kept**. The three weight matrices of each kind are stacked in the order $(r, z, n)$, so `weight_ih` has shape $(3n_a, n_x)$ and `chunk(3)` splits it again:
+
+```{python}
+def gru_cell(x, c_prev, cell):
+    """One GRU step in the lecture's notation, with the parameters of an nn.GRUCell.
+    x: (N, n_x), c_prev: (N, n_a)."""
+    # input parts and recurrent parts of the three rows (r, z, n), each (N, n_a)
+    gx_r, gx_u, gx_c = (x @ cell.weight_ih.T + cell.bias_ih).chunk(3, dim=1)
+    gh_r, gh_u, gh_c = (c_prev @ cell.weight_hh.T + cell.bias_hh).chunk(3, dim=1)
+    Gamma_r = torch.sigmoid(gx_r + gh_r)                  # reset gate r_t
+    Gamma_u = 1 - torch.sigmoid(gx_u + gh_u)              # update gate: Gamma_u = 1 - z_t
+    c_tilde = torch.tanh(gx_c + Gamma_r * gh_c)           # n_t: reset after the matrix product
+    return Gamma_u * c_tilde + (1 - Gamma_u) * c_prev
+
+torch.manual_seed(0)
+gru = nn.GRUCell(5, 4).double()                          # n_x = 5, n_a = 4
+x, c_prev = torch.randn(3, 5, dtype=torch.float64), torch.randn(3, 4, dtype=torch.float64)
+with torch.no_grad():
+    difference = (gru_cell(x, c_prev, gru) - gru(x, c_prev)).abs().max()
+print(f"largest difference to nn.GRUCell: {difference:.1e}")
+```
+
+The original GRU of the lecture (Cho et al., 2014) resets *before* the matrix product, $\tilde{\mathbf c}^{\langle t\rangle} = \tanh\big(\mathbf W_c[\Gamma_r \odot \mathbf c^{\langle t-1\rangle}, \mathbf x^{\langle t\rangle}] + \mathbf b_c\big)$. With the same weights, it computes a different result:
+
+```{python}
+with torch.no_grad():
+    gx_r, gx_u, gx_c = (x @ gru.weight_ih.T + gru.bias_ih).chunk(3, dim=1)
+    gh_r, gh_u, _ = (c_prev @ gru.weight_hh.T + gru.bias_hh).chunk(3, dim=1)
+    W_hc, b_hc = gru.weight_hh.chunk(3)[2], gru.bias_hh.chunk(3)[2]   # the rows of n_t
+    Gamma_r, Gamma_u = torch.sigmoid(gx_r + gh_r), 1 - torch.sigmoid(gx_u + gh_u)
+    c_tilde = torch.tanh(gx_c + (Gamma_r * c_prev) @ W_hc.T + b_hc)       # reset before the product
+    c_original = Gamma_u * c_tilde + (1 - Gamma_u) * c_prev
+    difference = (c_original - gru(x, c_prev)).abs().max()
+print(f"largest difference between the two variants: {difference:.2f}")
+```
+
+The two variants differ by up to $0.26$ here. In practice, both work similarly well, but to reproduce a library exactly, you must use its convention.
+
+### The LSTM
+
+For the LSTM, PyTorch's $i_t, f_t, g_t, o_t$ are the lecture's $\Gamma_u, \Gamma_f, \tilde{\mathbf c}^{\langle t\rangle}, \Gamma_o$, stacked in this order, and $h_t = \mathbf a^{\langle t\rangle}$, $c_t = \mathbf c^{\langle t\rangle}$. All four gates see $[\mathbf a^{\langle t-1\rangle}, \mathbf x^{\langle t\rangle}]$, so one matrix product computes all of them:
+
+```{python}
+def lstm_cell(x, a_prev, c_prev, cell):
+    """One LSTM step in the lecture's notation, with the parameters of an nn.LSTMCell. Returns a<t>, c<t>."""
+    gates = x @ cell.weight_ih.T + cell.bias_ih + a_prev @ cell.weight_hh.T + cell.bias_hh    # (N, 4 n_a)
+    z_u, z_f, z_c, z_o = gates.chunk(4, dim=1)            # stacked (i, f, g, o)
+    Gamma_u, Gamma_f, Gamma_o = torch.sigmoid(z_u), torch.sigmoid(z_f), torch.sigmoid(z_o)
+    c_tilde = torch.tanh(z_c)
+    c = Gamma_u * c_tilde + Gamma_f * c_prev              # cell state
+    a = Gamma_o * torch.tanh(c)                           # activation
+    return a, c
+
+torch.manual_seed(0)
+lstm_c = nn.LSTMCell(5, 4).double()
+a_prev = torch.randn(3, 4, dtype=torch.float64)
+with torch.no_grad():
+    a_ours, c_ours = lstm_cell(x, a_prev, c_prev, lstm_c)
+    a_torch, c_torch = lstm_c(x, (a_prev, c_prev))
+print(f"largest differences to nn.LSTMCell: a {(a_ours - a_torch).abs().max():.1e}, "
+      f"c {(c_ours - c_torch).abs().max():.1e}")
+```
+
+A layer `nn.LSTM` runs this cell over a whole sequence. We give an `nn.LSTM` the parameters of our cell (they only differ in their names, by the suffix `_l0`) and compare with a loop over $t$:
+
+```{python}
+lstm = nn.LSTM(5, 4, batch_first=True).double()
+lstm.load_state_dict({f"{name}_l0": p for name, p in lstm_c.state_dict().items()})
+X_seq = torch.randn(3, 7, 5, dtype=torch.float64)       # (N, T, n_x)
+with torch.no_grad():
+    out, (h_n, c_n) = lstm(X_seq)
+    a, c = torch.zeros(3, 4, dtype=torch.float64), torch.zeros(3, 4, dtype=torch.float64)
+    A = []
+    for t in range(7):
+        a, c = lstm_cell(X_seq[:, t], a, c, lstm_c)
+        A.append(a)
+print(f"out: largest difference {(torch.stack(A, dim=1) - out).abs().max():.1e}; "
+      f"c_n: {(c - c_n[0]).abs().max():.1e}")
+```
+
+## Counting parameters
+
+Each gate, and the candidate $\tilde{\mathbf c}$, has input weights ($n_a n_x$), recurrent weights ($n_a^2$) and, in PyTorch, two bias vectors ($2n_a$). A plain RNN layer has one such block, a GRU three, an LSTM four:
+
+```{python}
+for layer, k in [(nn.RNN(27, 64), 1), (nn.GRU(27, 64), 3), (nn.LSTM(27, 64), 4), (nn.LSTM(100, 50), 4)]:
+    n_a, n_x = layer.hidden_size, layer.input_size
+    formula = k * (n_a * n_x + n_a * n_a + 2 * n_a)
+    n_params = sum(p.numel() for p in layer.parameters())
+    print(f"{type(layer).__name__}({n_x}, {n_a}): {n_params:6,d} parameters, "
+          f"formula {k} x ({n_a}*{n_x} + {n_a}*{n_a} + 2*{n_a}) = {formula:,d}")
+```
+
+The first three are the numbers of the lecture's table "GRU or LSTM?" ($5952$, $17{,}856$, $23{,}808$ for $27$ inputs and $64$ units), and the last answers question 4 of "Check your understanding: part 8c": $30{,}400$.
+
+## A task with a long-range dependency
+
+Now we let the three cells compete. Each input sequence has two features: a random value $\pm 1$ at every step, and a marker that is $1$ at a single, randomly chosen step and $0$ elsewhere. After the last step, the network must say whether the **marked** value was $+1$ or $-1$. This is a many-to-one task: the prediction is computed from $\mathbf a^{\langle T\rangle}$ alone. The network must store the marked value when it appears and keep it, unchanged by all later values, until the end, like the number of "the cat" in "The cat, which ..., was full".
+
+```{python}
+def make_marked_data(N, T, gen):
+    """Inputs (N, T, 2): random values +-1 and a marker at one random step.
+    Labels: 1 if the marked value is +1."""
+    values = torch.randint(0, 2, (N, T), generator=gen).float() * 2 - 1
+    position = torch.randint(0, T, (N,), generator=gen)
+    marker = torch.zeros(N, T)
+    marker[torch.arange(N), position] = 1.0
+    X = torch.stack([values, marker], dim=2)
+    y = (values[torch.arange(N), position] > 0).float()
+    return X, y
+
+class Recall(nn.Module):
+    """A recurrent layer (RNN, GRU or LSTM) and a linear output computed from the last activation."""
+
+    def __init__(self, layer, n_a=32):
+        super().__init__()
+        self.rnn = layer(2, n_a, batch_first=True)
+        self.out = nn.Linear(n_a, 1)
+
+    def forward(self, X):
+        A, _ = self.rnn(X)                                # (N, T, n_a)
+        return self.out(A[:, -1]).squeeze(1)              # logit from a<T>
+
+X_demo, y_demo = make_marked_data(1, 10, torch.Generator().manual_seed(1))
+print(f"values: {X_demo[0, :, 0].int().tolist()}")
+print(f"marker: {X_demo[0, :, 1].int().tolist()}")
+print(f"label:  {int(y_demo)}")
+```
+
+Every iteration draws a fresh batch of $128$ sequences, so there is no overfitting; we train with Adam and clipping, and measure the accuracy on $1000$ test sequences every $25$ iterations. We train each cell on sequences of length $T = 20$ and $T = 50$:
+
+```{python}
+def train_recall(layer, T, n_iters=400, seed=0):
+    """Train a Recall model on fresh batches; return the test accuracy every 25 iterations."""
+    torch.manual_seed(seed)
+    model = Recall(layer)
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss_fn = nn.BCEWithLogitsLoss()
+    gen = torch.Generator().manual_seed(seed)
+    X_test, y_test = make_marked_data(1000, T, torch.Generator().manual_seed(1000 + seed))
+    accuracy = []
+    for i in range(n_iters):
+        X, y = make_marked_data(128, T, gen)
+        loss = loss_fn(model(X), y)
+        optimizer.zero_grad()
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        optimizer.step()
+        if (i + 1) % 25 == 0:
+            with torch.no_grad():
+                accuracy.append(((model(X_test) > 0).float() == y_test).float().mean().item())
+    return np.array(accuracy)
+
+results = {}
+for T in (20, 50):
+    for layer in (nn.RNN, nn.GRU, nn.LSTM):
+        results[T, layer.__name__] = acc = train_recall(layer, T)
+        first = (f"above 0.95 after {25 * (np.argmax(acc > 0.95) + 1)} iterations"
+                 if acc.max() > 0.95 else "never above 0.95")
+        print(f"T = {T}, {layer.__name__:4s}: final test accuracy {acc[-1]:.3f}, {first}")
+```
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True, constrained_layout=True)
+for a, T in zip(ax, (20, 50)):
+    for name in ('RNN', 'GRU', 'LSTM'):
+        a.plot(25 * np.arange(1, len(results[T, name]) + 1), results[T, name], label=name)
+    a.set(xlabel='iteration', title=f'sequences of length $T = {T}$')
+    a.grid(True)
+ax[0].set_ylabel('test accuracy')
+ax[0].legend()
+plt.show()
+```
+
+For $T = 20$, all three cells learn the task: the GRU and the LSTM exceed $95\,\%$ test accuracy after $75$ iterations, the plain RNN only after $300$. For $T = 50$, the plain RNN stays at chance level ($0.53$ after $400$ iterations): the marked value is on average about $25$ steps away from the end, and the gradient that would teach the RNN to store it vanishes on the way back. The GRU and the LSTM exceed $95\,\%$ after $100$ and $150$ iterations and end at $100\,\%$. Their gates let them write the marked value into the memory when the marker appears and then keep it, so the gradient passes the intermediate steps nearly unchanged.
+
+## Challenges
+
+1. Compute the gradient norms of the plain-RNN experiment without autograd, with the backward recursion of Lab 8.1: $\partial L/\partial\mathbf a^{\langle t-1\rangle} = \big(\partial L/\partial\mathbf a^{\langle t\rangle} \odot (1 - (\mathbf a^{\langle t\rangle})^2)\big)\mathbf W_{aa}$ (in row form), starting from $\mathbf v$. Check that you get the same numbers.
+2. Repeat the gradient experiment with $\rho = 1.0$ and $\rho = 1.1$. Where is the boundary between vanishing and exploding gradients for this network?
+3. Train the three cells on the marked task with $T = 100$. Then initialise the forget-gate biases of the LSTM to $1$ (rows $n_a$ to $2n_a - 1$ of both bias vectors, as above) and compare how fast it learns.
+4. Implement the original GRU of the lecture (reset before the product) as an `nn.Module` with a loop over time, using `nn.Linear` layers for $\mathbf W_r$, $\mathbf W_u$ and $\mathbf W_c$. Train it on the marked task with $T = 50$ and compare with `nn.GRU`.
+5. After training a GRU on the marked task, record $\Gamma_u = 1 - z_t$ for a test sequence (with your `gru_cell` and `nn.GRUCell` initialised from the layer's weights). What do the update gates do at the marked step and afterwards?
+
+## Summary
+
+- Backpropagation through time multiplies one Jacobian $\operatorname{diag}(1 - (\mathbf a^{\langle t\rangle})^2)\mathbf W_{aa}$ per step. For a spectral radius of $0.5$ the gradient shrinks by $10^{-19}$ over $59$ steps; for $1.5$ it grows about $170$-fold, as in the lecture.
+- Along the cell state of an LSTM, the factor per step is about $\Gamma_f$: with forget gates near $1$ the gradient survives $59$ steps almost unchanged.
+- Gradient clipping rescales the whole gradient to norm $c$ when it is longer; `clip_grad_norm_` does exactly this and returns the norm before clipping.
+- `nn.GRUCell` and `nn.LSTMCell` stack the weights of their gates, $(r, z, n)$ and $(i, f, g, o)$. Hand-written cells reproduce them exactly, with $\Gamma_u = 1 - z_t$ for the GRU and the reset gate applied after the matrix product.
+- An RNN, GRU and LSTM layer has $1$, $3$ and $4$ times $n_a n_x + n_a^2 + 2n_a$ parameters.
+- On a task where a value must be remembered for many steps, the plain RNN fails once the sequences are long, while the GRU and the LSTM learn it.
+
+**Next (Lab 8.4):** recurrent networks for a real signal: classifying ECG heartbeats with GRUs and LSTMs, bidirectional and deep.

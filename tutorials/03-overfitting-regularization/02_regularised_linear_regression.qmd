@@ -1,0 +1,331 @@
+---
+title: "Self-study Lab 3.2: Regularised Linear Regression"
+subtitle: "Lecture 3: Overfitting, regularisation and model selection"
+---
+
+## Objectives
+
+In this lab you will
+
+- implement the regularised cost and its gradient, and check the gradient with finite differences;
+- train with gradient descent and see the weight decay at work;
+- solve the regularised normal equation;
+- confirm the lecture's claim that gradient descent, the normal equation and scikit-learn's `Ridge` agree;
+- see how $\lambda$ controls the degree-10 model of Lab 3.1;
+- see why regularisation makes the normal equation solvable, and why the features must be scaled first.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+
+np.set_printoptions(precision=4, suppress=True)   # print arrays with 4 decimals, no e-notation
+
+def true_f(x):
+    """The function behind the regression data (Lab 3.1)."""
+    return 1.0 + 2.2 * x - 1.6 * x ** 2
+
+NOISE = 0.1
+
+def make_regression_data(m, seed, grid=False):
+    """m examples y = true_f(x) + noise, as in the lecture (Lab 3.1)."""
+    rng = np.random.default_rng(seed)
+    if grid:
+        x = np.linspace(0.05, 1.0, m) + rng.uniform(-0.02, 0.02, m)
+    else:
+        x = np.sort(rng.uniform(0.02, 1.0, m))
+    return x, true_f(x) + rng.normal(0, NOISE, m)
+
+def poly_features(x, degree):
+    """The features x, x^2, ..., x^degree as the columns of a matrix of shape (m, degree)."""
+    return np.column_stack([x ** j for j in range(1, degree + 1)])
+
+def standardise(X):
+    """Z-score normalisation of every column (Lab 1.4); returns X_scaled, mu, sigma."""
+    mu, sigma = X.mean(axis=0), X.std(axis=0)
+    return (X - mu) / sigma, mu, sigma
+```
+
+We work with the 11-point training set of Lecture 3 and Lab 3.1, and, as on the slide "Vectorised implementation", with the standardised features $x, x^2, x^3, x^4$:
+
+```{python}
+x_train, y_train = make_regression_data(11, seed=5, grid=True)
+X, mu, sigma = standardise(poly_features(x_train, 4))   # shape (11, 4)
+m, n = X.shape
+print(f"m = {m}, n = {n}")
+```
+
+## The regularised cost
+
+The cost of Lecture 3 adds a penalty on the size of the weights to the squared error of Lecture 1:
+$$
+J(\mathbf w, b) = \frac{1}{2m}\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)^2 + \frac{\lambda}{2m}\sum_{j=1}^{n} w_j^2,
+\qquad f_{\mathbf w,b}(\mathbf x) = \mathbf w\cdot\mathbf x + b .
+$$
+The bias $b$ is not penalised: it only shifts the prediction up or down and does not make the model more wiggly.
+
+```{python}
+def compute_cost_reg(X, y, w, b, lam):
+    """Regularised cost J(w, b); b is not penalised."""
+    m = len(y)
+    err = X @ w + b - y                              # (m,) errors
+    return (err @ err + lam * (w @ w)) / (2 * m)
+
+w_test, b_test = np.array([0.5, -1.0, 2.0, 0.3]), 1.2
+for lam in [0, 1, 10]:
+    print(f"lambda = {lam:2d}: J = {compute_cost_reg(X, y_train, w_test, b_test, lam):.4f}")
+```
+
+For these weights, $\|\mathbf w\|^2 = 5.34$, so the penalty is $\frac{\lambda}{2m}\|\mathbf w\|^2 = 5.34\,\lambda/22 \approx 0.243\,\lambda$: $J$ grows linearly with $\lambda$.
+
+## The gradient
+
+Only the penalty is new, and $\frac{\partial}{\partial w_j}\frac{\lambda}{2m}w_j^2 = \frac{\lambda}{m}w_j$. So
+$$
+\frac{\partial J}{\partial w_j} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)\,x_j^{(i)} + \frac{\lambda}{m}\,w_j,
+\qquad
+\frac{\partial J}{\partial b} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big).
+$$
+
+```{python}
+def compute_gradient_reg(X, y, w, b, lam):
+    """Gradient of the regularised cost: dJ/dw (shape (n,)) and dJ/db."""
+    m = len(y)
+    err = X @ w + b - y                              # (m,)
+    return X.T @ err / m + lam / m * w, err.mean()
+```
+
+As in Labs 1.2 and 2.3, we check it with central finite differences, one parameter at a time:
+
+```{python}
+eps, lam = 1e-6, 1.0
+dJ_dw, dJ_db = compute_gradient_reg(X, y_train, w_test, b_test, lam)
+fd_w = np.array([(compute_cost_reg(X, y_train, w_test + e, b_test, lam)
+                  - compute_cost_reg(X, y_train, w_test - e, b_test, lam)) / (2 * eps)
+                 for e in eps * np.eye(n)])          # rows of eps * np.eye(n): eps * e_j
+fd_b = (compute_cost_reg(X, y_train, w_test, b_test + eps, lam)
+        - compute_cost_reg(X, y_train, w_test, b_test - eps, lam)) / (2 * eps)
+print(f"compute_gradient_reg: dJ/dw = {dJ_dw}, dJ/db = {dJ_db:.6f}")
+print(f"finite differences:   dJ/dw = {fd_w}, dJ/db = {fd_b:.6f}")
+```
+
+The two agree to many digits.
+
+## Gradient descent and weight decay
+
+This is the lecture's `gradient_descent_reg`, extended to record the cost and the size $\|\mathbf w\|$ of the weights. Compared with Lab 1.3, only the term `lam / m * w` is new.
+
+```{python}
+def gradient_descent_reg(X, y, lam, alpha=0.1, n_iters=1000):
+    """Gradient descent for regularised linear regression from w = 0, b = 0."""
+    m, n = X.shape
+    w, b = np.zeros(n), 0.0
+    J_history, w_norm = np.zeros(n_iters), np.zeros(n_iters)
+    for t in range(n_iters):
+        J_history[t] = compute_cost_reg(X, y, w, b, lam)
+        w_norm[t] = np.linalg.norm(w)
+        err = X @ w + b - y                          # (m,)
+        dJ_dw = X.T @ err / m + lam / m * w
+        dJ_db = err.mean()
+        w = w - alpha * dJ_dw                        # simultaneous
+        b = b - alpha * dJ_db                        # update
+    return w, b, J_history, w_norm
+```
+
+Rearranged, the update of $w_j$ reads
+$$
+w_j \leftarrow w_j\Big(1 - \alpha\frac{\lambda}{m}\Big) - \alpha\,\frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)\,x_j^{(i)} :
+$$
+every iteration first shrinks each weight by the factor $1 - \alpha\lambda/m$, then takes the usual step. Hence the name **weight decay**.
+
+```{python}
+for alpha_, lam_, m_ in [(0.1, 1, 11), (0.1, 1, 1000), (0.1, 10, 11)]:
+    print(f"alpha = {alpha_}, lambda = {lam_:2d}, m = {m_:4d}: 1 - alpha*lambda/m = {1 - alpha_ * lam_ / m_:.5f}")
+```
+
+The second line is the lecture's example: each iteration shrinks the weights by $0.01\%$. The shrinkage is tiny per step, but it acts at every step, against the pull of the data. We run gradient descent for three values of $\lambda$:
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.8), constrained_layout=True)
+for lam in [0, 1, 10]:
+    w_gd, b_gd, J_hist, w_norm = gradient_descent_reg(X, y_train, lam, alpha=0.1, n_iters=1000)
+    print(f"lambda = {lam:2d}: w = {w_gd}, b = {b_gd:.4f}, |w| = {w_norm[-1]:.4f}")
+    ax[0].loglog(np.arange(1, 1001), J_hist, lw=2, label=f'$\\lambda = {lam}$')
+    ax[1].semilogx(np.arange(1, 1001), w_norm, lw=2, label=f'$\\lambda = {lam}$')
+ax[0].set(xlabel='iteration (log scale)', ylabel='$J(\\mathbf{w}, b)$ (log scale)', title='learning curves')
+ax[1].set(xlabel='iteration (log scale)', ylabel='$\\|\\mathbf{w}\\|$', title='size of the weights')
+for a in ax:
+    a.grid(True)
+    a.legend()
+plt.show()
+```
+
+With $\lambda = 1$ and $\lambda = 10$, the weights settle within a few hundred iterations, and the larger $\lambda$, the smaller they are. With $\lambda = 0$ nothing holds them back: they are still growing after $1000$ iterations, towards the unregularised solution. The intercept $b$ ends at the same value, $1.5279$, for all three $\lambda$; we come back to this in @sec-lambda.
+
+## The regularised normal equation
+
+With $\boldsymbol\theta = (b, w_1, \dots, w_n)$ and $\tilde{\mathbf X} = [\,\mathbf 1\ \ \mathbf X\,]$ as in Lab 1.5, setting the gradient to zero gives
+$$
+\big(\tilde{\mathbf X}^{\top}\tilde{\mathbf X} + \lambda\,\mathbf D\big)\,\boldsymbol\theta = \tilde{\mathbf X}^{\top}\mathbf y,
+\qquad \mathbf D = \operatorname{diag}(0, 1, \dots, 1).
+$$
+The $0$ in the top-left corner of $\mathbf D$ leaves $b$ unpenalised.
+
+```{python}
+def normal_equation_reg(X, y, lam):
+    """Solve (X~^T X~ + lam D) theta = X~^T y; returns w, b."""
+    m, n = X.shape
+    X_tilde = np.column_stack([np.ones(m), X])       # (m, n + 1): [1, X]
+    D = np.eye(n + 1)
+    D[0, 0] = 0.0                                    # b is not penalised
+    theta = np.linalg.solve(X_tilde.T @ X_tilde + lam * D, X_tilde.T @ y)
+    return theta[1:], theta[0]
+```
+
+### Three methods, one answer
+
+The lecture claims that, on this data set with $\lambda = 1$, gradient descent with $\alpha = 0.1$ and $1000$ iterations, the normal equation and scikit-learn's `Ridge(alpha=1)` agree to four decimals. `Ridge(alpha=lam)` minimises $\sum_i\big(f(\mathbf x^{(i)}) - y^{(i)}\big)^2 + \lambda\sum_j w_j^2$, which is $2m\cdot J$, so it has the same minimiser.
+
+```{python}
+lam = 1.0
+w_gd, b_gd, _, _ = gradient_descent_reg(X, y_train, lam, alpha=0.1, n_iters=1000)
+w_ne, b_ne = normal_equation_reg(X, y_train, lam)
+ridge = Ridge(alpha=lam).fit(X, y_train)
+pipe = make_pipeline(PolynomialFeatures(4, include_bias=False), StandardScaler(),
+                     Ridge(alpha=lam)).fit(x_train.reshape(-1, 1), y_train)
+
+for name, w_, b_ in [("gradient descent", w_gd, b_gd), ("normal equation", w_ne, b_ne),
+                     ("Ridge", ridge.coef_, ridge.intercept_),
+                     ("Ridge pipeline", pipe[-1].coef_, pipe[-1].intercept_)]:
+    print(f"{name:17s} b = {b_:.4f}, w = {w_}")
+print(f"largest difference, gradient descent vs normal equation: "
+      f"{np.max(np.abs(np.r_[b_gd - b_ne, w_gd - w_ne])):.1e}")
+```
+
+All four agree to four decimals, as the lecture states; gradient descent is within $2.4 \times 10^{-6}$ of the exact solution. The pipeline gives the same result because `StandardScaler` computes the same $\mu_j$ and $\sigma_j$ as our `standardise`.
+
+## The role of $\lambda$ {#sec-lambda}
+
+We return to the degree-10 model of Lab 3.1 and fit it for the three values of $\lambda$ on the lecture's slide. For $\lambda = 0$, $\tilde{\mathbf X}^{\top}\tilde{\mathbf X}$ is numerically singular (@sec-singular), so we use `np.linalg.lstsq` (Lab 1.5) instead.
+
+```{python}
+X10, mu10, sigma10 = standardise(poly_features(x_train, 10))      # (11, 10)
+x_plot = np.linspace(0, 1.05, 400)
+X10_plot = (poly_features(x_plot, 10) - mu10) / sigma10          # same scaling as the training data
+
+def fit_ridge(X, y, lam):
+    """Regularised least squares; for lam = 0 plain least squares with np.linalg.lstsq."""
+    if lam > 0:
+        return normal_equation_reg(X, y, lam)
+    theta, *_ = np.linalg.lstsq(np.column_stack([np.ones(len(y)), X]), y, rcond=None)
+    return theta[1:], theta[0]
+
+fig, ax = plt.subplots(1, 3, figsize=(13, 3.6), constrained_layout=True)
+for a, lam in zip(ax, [0, 0.05, 1e4]):
+    w10, b10 = fit_ridge(X10, y_train, lam)
+    train_mse = np.mean((X10 @ w10 + b10 - y_train) ** 2)
+    print(f"lambda = {lam:g}: largest |w_j| = {np.abs(w10).max():.3g}, b = {b10:.4f}, "
+          f"training MSE = {train_mse:.4f}")
+    a.plot(x_plot, X10_plot @ w10 + b10, 'b-', lw=2)
+    a.plot(x_plot, true_f(x_plot), 'k--', lw=1)
+    a.scatter(x_train, y_train, marker='x', c='r', s=40, zorder=3)
+    a.set(xlabel='$x$', ylabel='$y$', ylim=(0.6, 2.25), title=f'degree 10, $\\lambda = {lam:g}$')
+ax[2].axhline(y_train.mean(), color='g', ls=':', label='$\\bar y$')
+ax[2].legend()
+plt.show()
+print(f"mean of the targets: {y_train.mean():.4f}")
+```
+
+- $\lambda = 0$: the interpolating curve of Lab 3.1, with weights up to about $10^6$.
+- $\lambda = 0.05$: a smooth curve close to the true function; all weights are below $0.53$, consistent with the lecture's "below $0.6$".
+- $\lambda = 10^4$: all weights are below $2 \times 10^{-4}$, and the model is almost the constant $b = \bar y$: it underfits.
+
+Notice that $b = 1.5279 = \bar y$ for **every** $\lambda$. Standardised features have mean $0$ over the training set, so the first row of the normal equation reads $m\,b + \sum_i \mathbf x^{(i)}\cdot\mathbf w = m\,b = \sum_i y^{(i)}$. With standardised features, the regularisation only shrinks the weights, and for $\lambda \to \infty$ the model tends to $f = \bar y$, as the lecture says.
+
+The **regularisation path** shows how all ten weights shrink as $\lambda$ grows:
+
+```{python}
+lams = np.logspace(-4, 4, 81)
+W_path = np.array([fit_ridge(X10, y_train, lam)[0] for lam in lams])   # (81, 10)
+
+fig, ax = plt.subplots(figsize=(7, 4), constrained_layout=True)
+ax.semilogx(lams, W_path, lw=1.5)
+ax.axvline(0.05, color='k', ls=':', lw=1)
+ax.set(xlabel='$\\lambda$ (log scale)', ylabel='$w_j$', title='regularisation path, degree 10')
+ax.grid(True)
+plt.show()
+```
+
+For small $\lambda$ the weights are large and of alternating sign; as $\lambda$ grows they shrink smoothly towards $0$. The dotted line marks $\lambda = 0.05$.
+
+## More features than examples {#sec-singular}
+
+In Lab 1.5 we saw that $\tilde{\mathbf X}^{\top}\tilde{\mathbf X}$ is singular when there are fewer examples than parameters. With degree $15$, the 11-point data set has $n = 15$ features and $16$ parameters:
+
+```{python}
+X15, _, _ = standardise(poly_features(x_train, 15))              # (11, 15)
+X15_tilde = np.column_stack([np.ones(m), X15])                   # (11, 16)
+A = X15_tilde.T @ X15_tilde                                      # (16, 16)
+D = np.eye(16)
+D[0, 0] = 0.0
+print(f"X~^T X~:            shape {A.shape}, rank {np.linalg.matrix_rank(A)}")
+for lam in [0.05, 1]:
+    B = A + lam * D
+    print(f"X~^T X~ + {lam:4g} D: rank {np.linalg.matrix_rank(B)}, "
+          f"smallest eigenvalue {np.linalg.eigvalsh(B).min():.4f}")
+```
+
+Without regularisation, the rank is only $11$: infinitely many parameter vectors fit the data exactly. With $\lambda > 0$, the matrix has full rank $16$. The reason: for any $\boldsymbol\theta = (b, \mathbf w) \ne \mathbf 0$,
+$$
+\boldsymbol\theta^{\top}\big(\tilde{\mathbf X}^{\top}\tilde{\mathbf X} + \lambda\mathbf D\big)\boldsymbol\theta = \|\tilde{\mathbf X}\boldsymbol\theta\|^2 + \lambda\|\mathbf w\|^2 > 0 ,
+$$
+because the second term is positive if $\mathbf w \ne \mathbf 0$, and if $\mathbf w = \mathbf 0$ then $\tilde{\mathbf X}\boldsymbol\theta = b\,\mathbf 1 \ne \mathbf 0$. So the matrix is positive definite and invertible, and the regularised problem has exactly one solution:
+
+```{python}
+w15, b15 = normal_equation_reg(X15, y_train, 0.05)
+ridge15 = Ridge(alpha=0.05).fit(X15, y_train)
+print(f"largest difference from Ridge: {np.max(np.abs(np.r_[b15 - ridge15.intercept_, w15 - ridge15.coef_])):.1e}")
+```
+
+## Why the features must be scaled
+
+The penalty $\lambda\sum_j w_j^2$ treats all weights alike. But the size of a weight depends on the units of its feature. Suppose we measure $x$ in centimetres instead of metres, so all $x$ are $100$ times larger and $x^4$ is $10^8$ times larger. We fit the degree-4 model in both units, with and without regularisation and scaling, and compare the predictions at five points:
+
+```{python}
+x_check = np.array([0.05, 0.3, 0.55, 0.8, 1.0])                  # in metres
+models = {"no regularisation": lambda: LinearRegression(tol=0),        # tol=0: exact (Lab 3.1)
+          "lambda = 1, raw features": lambda: Ridge(alpha=1.0),
+          "lambda = 1, standardised": lambda: make_pipeline(StandardScaler(), Ridge(alpha=1.0))}
+for name, make in models.items():
+    for unit, factor in [("m", 1), ("cm", 100)]:
+        model = make().fit(poly_features(factor * x_train, 4), y_train)
+        print(f"{name:25s} ({unit:2s}): {model.predict(poly_features(factor * x_check, 4))}")
+```
+
+- Without regularisation, the units do not matter: the weights simply rescale and the predictions are identical.
+- With regularisation on the raw features, the predictions change with the units. In metres, all features lie between $0$ and $1$, so the weights must be fairly large to bend the curve, and the penalty shrinks them strongly. In centimetres, the same curve needs weights $100$, $100^2$, $100^3$ and $100^4$ times smaller; the penalty hardly notices them, and the fit is almost the unregularised one. The amount of regularisation depends on an arbitrary choice of units.
+- After standardisation, every feature has mean $0$ and standard deviation $1$ whatever its units, and the penalty treats all of them fairly. Always scale the features before regularising.
+
+## Challenges
+
+1. Penalise $b$ as well, by adding $\frac{\lambda}{2m}b^2$ to the cost and changing $\mathbf D$ to the identity. Fit the degree-10 model with $\lambda = 10^4$. What is $b$ now, and why is this worse?
+2. Run `gradient_descent_reg` with $\lambda = 1$ and $\alpha = 0.6$. What happens? Compute the largest eigenvalue $s_{\max}$ of $(\tilde{\mathbf X}^{\top}\tilde{\mathbf X} + \lambda\mathbf D)/m$ and compare $\alpha$ with $2/s_{\max}$.
+3. Run `gradient_descent_reg` on the degree-10 features with $\lambda = 0.05$. How many iterations does it need to agree with `normal_equation_reg` to four decimals? Why does it need so many more than for degree 4?
+4. Plot the training MSE and $\max_j |w_j|$ of the degree-10 model against $\lambda$ from $10^{-6}$ to $10^4$ on log-log axes. Where does the training error begin to rise quickly?
+5. Append a copy of the first column to the degree-4 features, so that $x$ appears twice. What is the rank of $\tilde{\mathbf X}^{\top}\tilde{\mathbf X}$, and of $\tilde{\mathbf X}^{\top}\tilde{\mathbf X} + \mathbf D$? How does `Ridge(alpha=1)` share the weight between the two copies?
+
+## Summary
+
+- Regularised cost: $J(\mathbf w, b) = \frac{1}{2m}\sum_i(f - y)^2 + \frac{\lambda}{2m}\sum_j w_j^2$; the bias $b$ is not penalised.
+- Gradient: add $\frac{\lambda}{m}w_j$ to $\partial J/\partial w_j$; in code, `lam / m * w`. Check it with finite differences.
+- Gradient descent shrinks every weight by $1 - \alpha\lambda/m$ at each step: weight decay.
+- Regularised normal equation: $(\tilde{\mathbf X}^{\top}\tilde{\mathbf X} + \lambda\mathbf D)\boldsymbol\theta = \tilde{\mathbf X}^{\top}\mathbf y$, with $\mathbf D = \operatorname{diag}(0, 1, \dots, 1)$. For $\lambda > 0$ the matrix is always invertible.
+- Gradient descent, the normal equation and `Ridge(alpha=lam)` give the same parameters.
+- $\lambda = 0$ overfits, a moderate $\lambda$ gives a smooth fit, and a very large $\lambda$ gives $f \approx \bar y$. With standardised features, $b = \bar y$ for every $\lambda$.
+- Scale the features before regularising; otherwise the model depends on the units.
+
+**Next (Lab 3.3):** the same regularisation for logistic regression.

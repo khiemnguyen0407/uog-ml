@@ -1,0 +1,289 @@
+---
+title: "Self-study Lab 3.1: Underfitting and Overfitting"
+subtitle: "Lecture 3: Overfitting, regularisation and model selection"
+---
+
+## Objectives
+
+In this lab you will
+
+- fit polynomials of degree 1, 2 and 10 to the lecture's 11-point data set, and recognise underfitting and overfitting;
+- compare the training error with the error on many new examples;
+- estimate the bias and the variance of a model by refitting it on many training sets;
+- see that more data tames an overfitting model, and that overfitted models have huge weights;
+- see the same effects in classification with polynomial features of degree 1, 2 and 8.
+
+## Tools
+
+The data generators are those of the lecture's figures, with the same random seeds, so we get the same data and the same numbers as on the slides.
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+
+np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
+
+def true_f(x):
+    """The function behind the regression data (unknown in practice)."""
+    return 1.0 + 2.2 * x - 1.6 * x ** 2
+
+NOISE = 0.1                                       # standard deviation of the noise
+
+def make_regression_data(m, seed, grid=False):
+    """m examples y = true_f(x) + noise; with grid=True the x are roughly evenly spaced."""
+    rng = np.random.default_rng(seed)
+    if grid:
+        x = np.linspace(0.05, 1.0, m) + rng.uniform(-0.02, 0.02, m)
+    else:
+        x = np.sort(rng.uniform(0.02, 1.0, m))
+    return x, true_f(x) + rng.normal(0, NOISE, m)
+
+def poly_model(degree):
+    """Polynomial features x, ..., x^degree -> standardisation -> least squares."""
+    return make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(),
+                         LinearRegression(tol=0))  # tol=0: exact least squares (see the note below)
+
+def mse(model, x, y):
+    """Mean squared error of a fitted model on the examples (x, y), with x of shape (m,)."""
+    return np.mean((model.predict(x.reshape(-1, 1)) - y) ** 2)
+```
+
+As in Lab 1.5, the pipeline creates the features $x, x^2, \dots, x^d$, standardises them (Lab 1.4) and fits $f_{\mathbf w,b}(x) = w_1x + w_2x^2 + \dots + w_dx^d + b$ by least squares. We measure errors with the mean squared error (MSE), which is twice the cost $J$ of Lecture 1.
+
+## The data
+
+The training set of the lecture has $m = 11$ examples, with $x$ roughly evenly spaced between $0$ and $1$. The targets are a quadratic function plus noise with standard deviation $0.1$.
+
+```{python}
+x_train, y_train = make_regression_data(11, seed=5, grid=True)
+print(f"x_train.shape = {x_train.shape}, y_train.shape = {y_train.shape}")
+
+x_plot = np.linspace(0, 1.05, 400)
+
+def plot_fit(model, x, y, ax, title=None):
+    """Training data (red crosses), true function (dashed) and the model's curve."""
+    ax.plot(x_plot, true_f(x_plot), 'k--', lw=1, label='true function')
+    if model is not None:
+        ax.plot(x_plot, model.predict(x_plot.reshape(-1, 1)), 'b-', lw=2, label='model')
+    ax.scatter(x, y, marker='x', c='r', s=40, zorder=3, label='data')
+    ax.set(xlabel='$x$', ylabel='$y$', ylim=(0.6, 2.25), title=title)
+
+fig, ax = plt.subplots(figsize=(5, 3.5), constrained_layout=True)
+plot_fit(None, x_train, y_train, ax)
+ax.legend()
+plt.show()
+```
+
+In practice we never see the dashed curve. The goal is not to fit these 11 points as closely as possible, but to predict well for new $x$: to **generalise**.
+
+## Three polynomial models
+
+We fit the three models of the lecture: degree 1 (a straight line), degree 2 and degree 10.
+
+```{python}
+models = {d: poly_model(d).fit(x_train.reshape(-1, 1), y_train) for d in [1, 2, 10]}
+
+fig, ax = plt.subplots(1, 3, figsize=(13, 3.6), constrained_layout=True)
+for a, (d, label) in zip(ax, [(1, 'underfit'), (2, 'just right'), (10, 'overfit')]):
+    plot_fit(models[d], x_train, y_train, a,
+             title=f'degree {d} ({label}): training MSE {mse(models[d], x_train, y_train):.4f}')
+plt.show()
+```
+
+- **Degree 1** misses the bend of the data. It does not even fit the training set well: **underfitting**, or **high bias**.
+- **Degree 10** has $11$ parameters for $11$ examples, so it passes exactly through every point, noise included. Its training MSE is $0$ up to round-off, but the curve swings wildly between the points and near the ends: **overfitting**, or **high variance**.
+- **Degree 2** follows the trend and ignores the noise.
+
+## Training error versus error on new data
+
+The training error measures how well a model fits the data it was trained on. What we care about is the error on **new** data. We draw $400$ new examples from the same source; Lab 3.4 uses the same points as a validation set.
+
+```{python}
+x_new, y_new = make_regression_data(400, seed=32)
+
+print(f"noise variance: {NOISE ** 2:.4f}")
+for d, model in models.items():
+    print(f"degree {d:2d}: training MSE {mse(model, x_train, y_train):.4f}, "
+          f"MSE on new data {mse(model, x_new, y_new):.4f}")
+```
+
+The noise variance $0.1^2 = 0.01$ is the best that any model can achieve on new data, since the noise cannot be predicted.
+
+- Degree 1: both errors are about twice the noise level, and close to each other. The model is too simple.
+- Degree 2: the error on new data, $0.0112$, is close to the noise level.
+- Degree 10: the training error is $0$, yet the error on new data is $0.5723$, more than fifty times the noise level. A small training error says nothing about the error on new data.
+
+## Bias and variance
+
+Why "bias" and "variance"? Imagine collecting many different training sets of $11$ points from the same source and fitting the same model to each. As on the slide, we take six training sets:
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.8), constrained_layout=True)
+for a, d in zip(ax, [1, 10]):
+    for seed in range(20, 26):                           # six training sets
+        x_s, y_s = make_regression_data(11, seed=seed, grid=True)
+        model_s = poly_model(d).fit(x_s.reshape(-1, 1), y_s)
+        a.plot(x_plot, model_s.predict(x_plot.reshape(-1, 1)), lw=1.5)
+    a.plot(x_plot, true_f(x_plot), 'k--', lw=2)
+    a.set(xlabel='$x$', ylabel='$y$', ylim=(0.6, 2.25), title=f'degree {d} on six training sets')
+plt.show()
+```
+
+The straight lines all miss the true curve in the same way: a systematic error, the **bias**. The degree-10 curves change completely from one training set to the next: they react to the noise, and their spread is the **variance**.
+
+### A numerical estimate
+
+Let $f_D(x)$ be the prediction of a model trained on the training set $D$, and $\bar f(x)$ its average over many training sets. For a new example $(x, y)$ with $y = f_{\text{true}}(x) + \text{noise}$, where $f_{\text{true}}$ is the function `true_f` and the noise has variance $\sigma^2$, the expected squared error splits into three parts:
+$$
+\mathbb E\big[(f_D(x) - y)^2\big] = \underbrace{\big(\bar f(x) - f_{\text{true}}(x)\big)^2}_{\text{bias}^2} + \underbrace{\mathbb E\big[(f_D(x) - \bar f(x))^2\big]}_{\text{variance}} + \underbrace{\sigma^2}_{\text{noise}} .
+$$
+We estimate each part with $500$ training sets, averaged over $200$ values of $x$ in the range of the data, and also measure the error on new noisy targets directly:
+
+```{python}
+x_grid = np.linspace(0.05, 1.0, 200)
+rng = np.random.default_rng(0)
+
+for d in [1, 2, 10]:
+    preds = np.zeros((500, len(x_grid)))                 # one row per training set
+    for k in range(500):
+        x_s, y_s = make_regression_data(11, seed=1000 + k, grid=True)
+        preds[k] = poly_model(d).fit(x_s.reshape(-1, 1), y_s).predict(x_grid.reshape(-1, 1))
+    f_bar = preds.mean(axis=0)                           # average model, shape (200,)
+    bias2 = np.mean((f_bar - true_f(x_grid)) ** 2)
+    variance = np.mean(preds.var(axis=0))
+    y_fresh = true_f(x_grid) + rng.normal(0, NOISE, preds.shape)   # new noisy targets
+    measured = np.mean((preds - y_fresh) ** 2)
+    print(f"degree {d:2d}: bias^2 {bias2:.4f}, variance {variance:.4f}, "
+          f"sum + noise {bias2 + variance + NOISE ** 2:.4f}, measured {measured:.4f}")
+```
+
+- Degree 1: the bias dominates ($0.0125$ against a variance of $0.0017$).
+- Degree 2: the bias is almost $0$ and the variance is small: the best total.
+- Degree 10: the bias is small, but the variance, $0.24$, is huge. Most of it comes from the wild swings near the ends of the interval.
+
+In each row, $\text{bias}^2$ + variance + noise agrees with the directly measured error up to sampling noise. A more flexible model trades bias for variance; the best model balances the two.
+
+## More data tames overfitting
+
+The first remedy in the lecture is to collect more data. We fit the same degree-10 model to $120$ examples:
+
+```{python}
+x_big, y_big = make_regression_data(120, seed=9)
+model_big = poly_model(10).fit(x_big.reshape(-1, 1), y_big)
+print(f"m = 120: training MSE {mse(model_big, x_big, y_big):.4f}, "
+      f"MSE on new data {mse(model_big, x_new, y_new):.4f}")
+
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.8), constrained_layout=True)
+plot_fit(models[10], x_train, y_train, ax[0], title='degree 10, $m = 11$')
+plot_fit(model_big, x_big, y_big, ax[1], title='degree 10, $m = 120$')
+plt.show()
+```
+
+With $120$ examples the curve cannot pass through every point, so it follows the trend instead. Both errors are now close to the noise level ($0.0084$ and $0.0093$).
+
+## Overfitted models have huge weights
+
+The third remedy, regularisation, is motivated by the size of the weights. Compare the weights of the degree-2 and the degree-10 models:
+
+```{python}
+print(f"degree 2:  w = {models[2][-1].coef_}")
+print(f"degree 10: w = {models[10][-1].coef_}")
+print(f"largest |w_j| for degree 10: {np.abs(models[10][-1].coef_).max():.3g}")
+```
+
+The largest weight of the degree-10 model is about $1.06 \times 10^6$, the "about $10^6$" of the lecture, although all features are standardised and all targets lie between $1$ and $1.7$. The weights almost cancel each other. At $x = 0.5$, for example:
+
+```{python}
+x_tilde = models[10][:-1].transform([[0.5]])[0]           # the 10 standardised features at x = 0.5
+terms = models[10][-1].coef_ * x_tilde                    # the terms w_j * x_j, shape (10,)
+print(f"terms w_j x_j: {terms}")
+print(f"their sum plus b: {terms.sum() + models[10][-1].intercept_:.3f}")
+```
+
+Terms of size up to $5.6 \times 10^5$ add up to a prediction of about $1.67$. A tiny change in $x$ changes the terms a little, and since they no longer cancel, the prediction jumps. Small weights mean a smoother model; this is the idea of regularisation (Lab 3.2).
+
+::: {.callout-note title="scikit-learn 1.9 and `LinearRegression(tol=0)`"}
+The degree-10 problem is extremely ill-conditioned: the standardised features $x, \dots, x^{10}$ are almost linearly dependent. Since version 1.9, `LinearRegression()` treats directions with singular values below `tol` $= 10^{-6}$ times the largest as zero. For this problem the default therefore gives a different, non-interpolating solution:
+
+```{python}
+default = make_pipeline(PolynomialFeatures(10, include_bias=False), StandardScaler(),
+                        LinearRegression()).fit(x_train.reshape(-1, 1), y_train)
+print(f"default tol: training MSE {mse(default, x_train, y_train):.4f}, "
+      f"largest |w_j| {np.abs(default[-1].coef_).max():.0f}")
+```
+
+Older versions of scikit-learn, and `np.linalg.lstsq` (Lab 1.5), return the exact least-squares solution, which is what the lecture describes. We use `tol=0` to get it.
+:::
+
+## Overfitting in classification
+
+The same happens in classification. The lecture's data set has $70$ points in the square $[-1, 1]^2$; $y = 1$ outside a tilted ellipse, $y = 0$ inside, and $8\%$ of the labels flipped at random (noise).
+
+```{python}
+def make_classification_data(m=70, seed=3, flip=0.08):
+    """m points in [-1, 1]^2; y = 1 outside an ellipse, with a fraction `flip` of the labels flipped."""
+    rng = np.random.default_rng(seed)
+    X = rng.uniform(-1, 1, size=(m, 2))
+    y = ((X[:, 0] + 0.3) ** 2 + 1.4 * (X[:, 1] + 0.25) ** 2 > 0.45).astype(int)
+    noisy = rng.random(m) < flip
+    y[noisy] = 1 - y[noisy]
+    return X, y
+
+def plot_classifier(model, X, y, ax, title=None):
+    """Decision regions (blue: 0, red: 1), the boundary (green) and the data."""
+    g1, g2 = np.meshgrid(np.linspace(-1.05, 1.05, 300), np.linspace(-1.05, 1.05, 300))
+    z = model.decision_function(np.column_stack([g1.ravel(), g2.ravel()])).reshape(g1.shape)
+    ax.contourf(g1, g2, (z >= 0).astype(float), levels=[-0.5, 0.5, 1.5],
+                colors=['tab:blue', 'tab:red'], alpha=0.15)
+    ax.contour(g1, g2, z, levels=[0], colors='g', linewidths=2)
+    ax.scatter(X[y == 1, 0], X[y == 1, 1], marker='x', c='r', s=30)
+    ax.scatter(X[y == 0, 0], X[y == 0, 1], marker='o', facecolor='none', edgecolor='b', s=30)
+    ax.set(xlabel='$x_1$', ylabel='$x_2$', aspect='equal', title=title)
+
+X_c, y_c = make_classification_data()
+X_c_new, y_c_new = make_classification_data(m=1000, seed=4)     # new data from the same source
+```
+
+With two inputs, `PolynomialFeatures(d)` creates all monomials $x_1^px_2^q$ with $1 \le p + q \le d$. There are $(d + 1)(d + 2)/2 - 1$ of them: $2$ for degree 1, $5$ for degree 2 and $44$ for degree 8. As in the lecture, we use $C = 10^6$, i.e. practically no regularisation.
+
+```{python}
+fig, ax = plt.subplots(1, 3, figsize=(13, 4.4), constrained_layout=True)
+for a, d in zip(ax, [1, 2, 8]):
+    clf = make_pipeline(PolynomialFeatures(d, include_bias=False), StandardScaler(),
+                        LogisticRegression(C=1e6, max_iter=20000)).fit(X_c, y_c)
+    n_features = clf[0].n_output_features_
+    print(f"degree {d}: {n_features:2d} features, training accuracy {clf.score(X_c, y_c):.3f}, "
+          f"accuracy on new data {clf.score(X_c_new, y_c_new):.3f}")
+    plot_classifier(clf, X_c, y_c, a, title=f'degree {d}: {n_features} features')
+plt.show()
+```
+
+The training accuracies $70\%$, $84\%$ and $97\%$ are those of the lecture.
+
+- Degree 1: a straight boundary cannot enclose the ellipse (underfitting).
+- Degree 2: a smooth, ellipse-like boundary.
+- Degree 8: the boundary bends around single noisy points and creates islands. The training accuracy rises to $97\%$, but on $1000$ new points the accuracy is $83.5\%$, no better than the $84\%$ of degree 2.
+
+Since $8\%$ of the labels are flipped, even the true ellipse would classify only about $92\%$ of new points correctly. A training accuracy above that is a warning sign.
+
+## Challenges
+
+1. Fit all degrees from $0$ to $10$ to the 11-point training set and plot the training MSE and the MSE on the new data against the degree, both on a log scale. Which degree is best? (Lab 3.4 does this properly, with a validation set.)
+2. Repeat the bias-variance estimate for degrees $3$ and $5$. Where do they lie between degree 2 and degree 10?
+3. Print the weights of the degree-10 model fitted to the $120$ examples. Are they small? What does this tell you about using the size of the weights alone to diagnose overfitting?
+4. Change `NOISE` to $0.3$ and compare degrees 1, 2 and 10 again on training and new data. What changes, and why?
+5. Fit the degree-8 classifier to $700$ training points, `make_classification_data(m=700, seed=5)`. Do the islands remain? What are the training accuracy and the accuracy on new data?
+
+## Summary
+
+- **Underfitting** (high bias): the model is too simple and does poorly even on the training set. **Overfitting** (high variance): the model fits the noise; its training error is small but its error on new data is large.
+- The training error is not the goal: always measure the error on data the model has not seen. The noise level is the best achievable error.
+- Expected error on new data = $\text{bias}^2$ + variance + noise. More flexible models have less bias and more variance.
+- More data reduces the variance: the same degree-10 model fits well with $120$ examples.
+- Overfitted models have huge weights that almost cancel (largest about $10^6$ here).
+- In classification, many polynomial features give boundaries with islands around single points; the training accuracy rises, the accuracy on new data does not.
+
+**Next (Lab 3.2):** regularisation, which keeps all ten features but stops the weights from becoming large.

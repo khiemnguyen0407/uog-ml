@@ -89,15 +89,15 @@ Throughout the course we learn not only the tools, but also **how and when to us
 
 | lecture | topic |
 |:---|:---|
-| 1 | introduction: supervised learning, regression and classification |
-| 2 | linear regression: (a) one feature, (b) many features and feature scaling; gradient descent |
-| 3 | logistic regression: (a) binary classification, (b) multiclass classification (softmax) |
-| 4 | overfitting, regularisation and model selection |
-| 5 | support vector machines |
+| 0 | introduction: supervised learning, regression and classification |
+| 1 | linear regression: (a) one feature, (b) many features and feature scaling; gradient descent |
+| 2 | logistic regression: (a) binary classification, (b) multiclass classification (softmax) |
+| 3 | overfitting, regularisation and model selection |
+| 4 | support vector machines |
+| 5 | neural networks and backpropagation |
 | 6 | PyTorch: the tool for the rest of the course |
-| 7 | neural networks and backpropagation |
-| 8 | convolutional neural networks (images) |
-| 9 | recurrent neural networks (sequences) |
+| 7 | convolutional neural networks (images) |
+| 8 | recurrent neural networks (sequences) |
 
 : {tbl-colwidths="[12,88]"}
 

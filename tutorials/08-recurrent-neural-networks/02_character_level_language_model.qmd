@@ -1,0 +1,316 @@
+---
+title: "Self-study Lab 8.2: A Character-Level Language Model"
+subtitle: "Lecture 8: Recurrent neural networks, Part 8b"
+---
+
+## Objectives
+
+Part 8b of the lecture trained a character-level RNN on $292$ dinosaur names and let it invent new ones. In this lab you reproduce that experiment step by step and look at it more closely. You will
+
+- build a vocabulary of characters and encode the names for teacher forcing: inputs shifted by one step, targets padded with $-100$;
+- train the lecture's `CharRNN` with a validation set, gradient clipping and early stopping, and reproduce the lecture's loss curve and generated names;
+- compute the probability of a name as $e^{-L}$, for real and for invented names;
+- sample names at different temperatures;
+- measure how many generated names are new, for the early-stopped and for the overfitted model.
+
+## Tools
+
+```{python}
+import copy
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+
+torch.set_num_threads(1)                           # small networks: one CPU thread is enough (and fastest)
+```
+
+All models in this lab are small, so everything runs on the CPU, as for the lecture's figures. Small recurrent networks gain nothing from several CPU threads; on some machines, several threads even slow them down a lot. We therefore use a single thread, which also makes the rounding errors, and hence the results, exactly the same in every run.
+
+## The data
+
+The file `data/dinosaurs.txt` contains one dinosaur genus name per line. We read the names exactly as the lecture does, in lower case:
+
+```{python}
+names = [w.strip().lower() for w in open("data/dinosaurs.txt").read().split() if w.strip()]
+lengths = np.array([len(n) for n in names])
+print(f"{len(names)} names, e.g. {names[:5]}")
+print(f"length: {lengths.min()} to {lengths.max()} characters, {lengths.mean():.1f} on average")
+for ending in ["saurus", "raptor"]:
+    print(f"ending in '{ending}': {sum(n.endswith(ending) for n in names)}")
+```
+
+More than half of the names end in "saurus" (Greek for lizard). A good model should learn this, and much more.
+
+### Vocabulary and encoding
+
+The vocabulary consists of the $26$ letters and the newline character `"\n"`, which marks the end of a name: it is the $\langle\text{EOS}\rangle$ token of part 8b. We give it the index $0$.
+
+```{python}
+chars = ["\n"] + sorted(set("".join(names)))       # index 0 = end of name
+char_to_ix = {c: i for i, c in enumerate(chars)}
+V = len(chars)
+print(f"V = {V} symbols: {chars[1:]}")
+```
+
+The language model is trained with **teacher forcing** (part 8b): the target at step $t$ is character $t$ of the name (or $\langle\text{EOS}\rangle$ after the last character), and the input at step $t$ is the true previous character, $\mathbf x^{\langle t\rangle} = \mathbf y^{\langle t-1\rangle}$, with $\mathbf x^{\langle 1\rangle} = \mathbf 0$. All names are stored in one array of length $T = 19 + 1 = 20$, the longest name plus $\langle\text{EOS}\rangle$. Shorter names are padded: their inputs are zero vectors, and their targets are $-100$, the value that `nn.CrossEntropyLoss` ignores by default.
+
+```{python}
+def encode(names, T):
+    """One-hot inputs X (N, T, V), shifted by one step (x<1> = 0); target indices Y (N, T), -100 = padding."""
+    X = torch.zeros(len(names), T, V)
+    Y = torch.full((len(names), T), -100, dtype=torch.long)
+    for i, name in enumerate(names):
+        seq = [char_to_ix[c] for c in name] + [0]  # the characters, then end of name
+        for t, k in enumerate(seq):
+            Y[i, t] = k                            # target at step t: character t
+            if t + 1 < T:
+                X[i, t + 1, k] = 1.0               # input at step t + 1: the same character
+    return X, Y
+
+T = lengths.max() + 1
+X, Y = encode(names, T)
+print(f"X.shape = {tuple(X.shape)}, Y.shape = {tuple(Y.shape)}")
+
+i = names.index("tyrannosaurus")
+def show(k):
+    """An index as text: '--' for an ignored target (-100), 'EOS' for 0, otherwise the character."""
+    return "--" if k == -100 else ("EOS" if k == 0 else chars[k])
+
+inputs = ["0" if X[i, t].sum() == 0 else show(int(X[i, t].argmax())) for t in range(T)]
+targets = [show(k) for k in Y[i].tolist()]
+print("step   " + " ".join(f"{t + 1:>3d}" for t in range(T)))
+print("input  " + " ".join(f"{c:>3s}" for c in inputs))
+print("target " + " ".join(f"{c:>3s}" for c in targets))
+```
+
+The input row is the target row shifted one step to the right. After the target $\langle\text{EOS}\rangle$ at step $14$, all targets are ignored (`--`), so the inputs there do not matter: $\langle\text{EOS}\rangle$ once, then zero vectors.
+
+### Training and validation names
+
+We keep $20\,\%$ of the names for validation, with the lecture's random permutation:
+
+```{python}
+perm = np.random.default_rng(0).permutation(len(names))
+n_val = len(names) // 5
+iv, it = perm[:n_val], perm[n_val:]                # validation and training indices
+train_names = {names[k] for k in it}
+val_names = {names[k] for k in iv}
+print(f"{len(it)} training names, {len(iv)} validation names, e.g. {sorted(val_names)[:5]}")
+```
+
+## The model
+
+The model of the lecture: an `nn.RNN` with $n_a = 64$ units reads the one-hot characters, and an `nn.Linear` layer turns every activation $\mathbf a^{\langle t\rangle}$ into $V = 27$ scores (logits). The softmax is left to the loss function.
+
+```{python}
+class CharRNN(nn.Module):
+    """A character-level RNN language model: one-hot input -> nn.RNN -> linear layer (logits)."""
+
+    def __init__(self, V, n_a=64):
+        super().__init__()
+        self.rnn = nn.RNN(V, n_a, batch_first=True)
+        self.out = nn.Linear(n_a, V)
+
+    def forward(self, X, h=None):
+        A, h = self.rnn(X, h)                      # A: (N, T, n_a), all activations
+        return self.out(A), h                      # logits (N, T, V) and the last activation
+
+torch.manual_seed(0)
+model = CharRNN(V)
+for name, p in model.named_parameters():
+    print(f"{name:14s} {str(tuple(p.shape)):10s} {p.numel():5d}")
+print(f"total: {sum(p.numel() for p in model.parameters())} parameters")
+```
+
+The recurrent part has $64 \cdot 27 + 64 \cdot 64 + 2 \cdot 64 = 5952$ parameters, the number quoted for a plain RNN in part 8c. Before training, every character is about equally likely, so the loss is close to that of random guessing, $\log 27$:
+
+```{python}
+loss_fn = nn.CrossEntropyLoss()                    # mean over all targets that are not -100
+
+def mean_loss(model, idx):
+    """Average cross-entropy per character on the names with indices idx."""
+    with torch.no_grad():
+        logits, _ = model(X[idx])
+        return loss_fn(logits.reshape(-1, V), Y[idx].reshape(-1)).item()
+
+print(f"untrained: {mean_loss(model, it):.3f} per character, log 27 = {np.log(27):.3f}")
+```
+
+## Training with validation and early stopping
+
+The training loop of the lecture uses the whole training set in every iteration (full batch), Adam with learning rate $0.005$, and **gradient clipping** with threshold $5$ between `backward()` and `step()`. `clip_grad_norm_` returns the norm of the gradient *before* clipping, so we can record how often clipping was needed. After every iteration we evaluate the validation loss and keep a copy of the parameters with the lowest one.
+
+```{python}
+optimizer = torch.optim.Adam(model.parameters(), lr=0.005)
+history, grad_norms = [], []
+best_loss, best_iter, best_state = np.inf, 0, None
+for i in range(600):
+    logits, _ = model(X[it])
+    loss = loss_fn(logits.reshape(-1, V), Y[it].reshape(-1))
+    optimizer.zero_grad()
+    loss.backward()
+    grad_norms.append(nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0).item())
+    optimizer.step()
+    val_loss = mean_loss(model, iv)
+    history.append((loss.item(), val_loss))
+    if val_loss < best_loss:                       # early stopping: remember the best parameters
+        best_loss, best_iter, best_state = val_loss, i + 1, copy.deepcopy(model.state_dict())
+
+final_model = copy.deepcopy(model)                 # after 600 iterations
+best_model = CharRNN(V)
+best_model.load_state_dict(best_state)
+history = np.array(history)
+print(f"best: iteration {best_iter}, "
+      f"training loss {history[best_iter - 1, 0]:.3f}, validation loss {best_loss:.3f}")
+print(f"after 600 iterations: "
+      f"training loss {history[-1, 0]:.3f}, validation loss {history[-1, 1]:.3f}")
+print(f"gradient clipped in iterations {np.flatnonzero(np.array(grad_norms) > 5.0) + 1}")
+```
+
+```{python}
+fig, ax = plt.subplots(figsize=(6.5, 3.6), constrained_layout=True)
+ax.plot(np.arange(1, 601), history[:, 0], label='training names')
+ax.plot(np.arange(1, 601), history[:, 1], label='validation names')
+ax.axvline(best_iter, color='grey', ls=':')
+ax.axhline(np.log(27), color='grey', lw=0.8)
+ax.text(best_iter + 10, 4.3, f'best validation loss\n(iteration {best_iter})', color='grey')
+ax.set(xlabel='iteration (full batch)', ylabel='cross-entropy per character', ylim=(0, 5))
+ax.legend(loc='lower left')
+ax.grid(True)
+plt.show()
+```
+
+This is the lecture's figure, with the same numbers: the validation loss is lowest after $86$ iterations, $1.79$ per character, far below $\log 27 = 3.30$ (thin grey line). Afterwards the training loss keeps falling while the validation loss rises: the model starts to memorise the training names. The parameters of iteration $86$ are kept (**early stopping**). The gradient norm exceeded the threshold $5$ in only four iterations ($251$, $252$, $421$ and $423$), where both curves show spikes: clipping rarely acts, but it keeps such steps from throwing the parameters far away.
+
+## Generating names
+
+To generate a name, we start with $\mathbf a^{\langle 0\rangle} = \mathbf 0$ and $\mathbf x^{\langle 1\rangle} = \mathbf 0$, draw a character from the softmax of the logits divided by the temperature $\tau$, feed it back in as the next input, and stop at $\langle\text{EOS}\rangle$. The network is called one step at a time, and its last activation `h` is passed back in, so that it does not have to read the name from the beginning again.
+
+```{python}
+def sample(model, tau=1.0, max_len=25, gen=None):
+    """Generate one name by sampling at temperature tau (stops at the end of name or after max_len)."""
+    x = torch.zeros(1, 1, V)                       # x<1> = 0
+    h, name = None, ""                             # h = None means a<0> = 0
+    with torch.no_grad():
+        for _ in range(max_len):
+            logits, h = model(x, h)                # one step: logits (1, 1, V)
+            p = torch.softmax(logits[0, -1] / tau, dim=0)
+            k = torch.multinomial(p, 1, generator=gen).item()
+            if k == 0:                             # end of name
+                break
+            name += chars[k]
+            x = torch.zeros(1, 1, V)
+            x[0, 0, k] = 1.0                       # the drawn character is the next input
+    return name
+
+for label, m in [("best (iteration 86)", best_model), ("after 600 iterations", final_model)]:
+    gen = torch.Generator().manual_seed(4)
+    samples = [sample(m, 0.7, gen=gen) for _ in range(12)]
+    n_new = sum(s not in names for s in samples)
+    print(f"{label}: {n_new} of 12 are new\n  {', '.join(s.capitalize() for s in samples)}")
+```
+
+The twelve names of the early-stopped model are exactly those on the lecture's slide "Generated names", and all twelve are new. The overfitted model agrees with the slide only in its first name, Mussaurus, although, as on the slide, only $4$ of its $12$ names are new (and Haplocanthosaurus even appears twice). The reason is rounding. The result of a sum of floating-point numbers depends slightly on the order of the additions, and this order depends on details such as the processor and the number of CPU threads (the slides were made with several threads). Over $600$ iterations these tiny differences grow, and a sampled name changes as soon as one random draw falls on the other side of a boundary between two characters. On your computer, the second list may differ again. The early-stopped model, after only $86$ iterations, is not affected, and the message is the same everywhere: the overfitted model mostly reproduces training names.
+
+## The probability of a name
+
+By the chain rule of probability, the model assigns every string a probability, $P(\text{name}) = \prod_t \hat y^{\langle t\rangle}_{\,y^{\langle t\rangle}} = e^{-L}$, where $L$ is the *sum* of the cross-entropies of all characters, including $\langle\text{EOS}\rangle$ (part 8b).
+
+```{python}
+def name_loss(model, name):
+    """L = sum of the cross-entropies of the characters of name and of the end of name."""
+    Xn, Yn = encode([name], len(name) + 1)
+    with torch.no_grad():
+        logits, _ = model(Xn)
+    return nn.functional.cross_entropy(logits[0], Yn[0], reduction='sum').item()
+
+print(f"{'name':15s} {'in list':10s} {'P, best model':>14s} {'P, overfitted':>14s}")
+for name in ["tyrannosaurus", "velociraptor", "lesothosaurus", "compsognathus", "musurus", "tensaurus",
+             "glasgowsaurus", "saurustyranno", "xqzkvw"]:
+    where = "training" if name in train_names else ("validation" if name in val_names else "-")
+    P_best, P_final = np.exp(-name_loss(best_model, name)), np.exp(-name_loss(final_model, name))
+    print(f"{name:15s} {where:10s} {P_best:14.1e} {P_final:14.1e}")
+```
+
+- Every probability is small, because it is a product of one factor per character, each below $1$; long or unusual names get smaller ones.
+- For the best model, its own inventions *Musurus* and *Tensaurus* (two of its samples above) are the most likely names in the table, about $10^{-5}$, more likely than any of the real names ($2 \times 10^{-14}$ to $5 \times 10^{-8}$). It has learned typical patterns, and these names consist of nothing else. *Glasgowsaurus* and the scrambled *Saurustyranno* contain unusual letter pairs and are much less likely; the random string *Xqzkvw*, although only six letters long, is the least likely of all.
+- The overfitted model gives its training names *Tyrannosaurus* and *Velociraptor* probabilities of about $4 \times 10^{-3}$ and $2 \times 10^{-3}$: about one in $240$ names sampled at $\tau = 1$ is *Tyrannosaurus*. But it gives the validation names *Lesothosaurus* and *Compsognathus*, real dinosaurs it has not seen, probabilities below $10^{-15}$, many orders of magnitude below the best model for *Lesothosaurus*. This is overfitting, seen through probabilities.
+
+The same comparison for all names of each set, with the loss $L$ of a name averaged over the set:
+
+```{python}
+for label, m in [("best", best_model), ("overfitted", final_model)]:
+    L_train = np.mean([name_loss(m, names[k]) for k in it])
+    L_val = np.mean([name_loss(m, names[k]) for k in iv])
+    print(f"{label:10s}: average L of a training name {L_train:5.2f}, of a validation name {L_val:.2f}")
+```
+
+For the best model, training and validation names have almost the same average loss ($20.6$ and $22.6$): it has learned what dinosaur names look like in general. For the overfitted model, a typical training name has a loss of $6.6$, a typical validation name $48.4$: by a factor of $e^{41.8} \approx 10^{18}$, it prefers the names it has seen.
+
+## Temperature
+
+The temperature $\tau$ divides the logits before the softmax. For the very first character, the best model gives these probabilities:
+
+```{python}
+with torch.no_grad():
+    logits_1, _ = best_model(torch.zeros(1, 1, V))   # step 1: x<1> = 0, a<0> = 0
+fig, ax = plt.subplots(figsize=(9, 3), constrained_layout=True)
+for j, tau in enumerate([0.5, 1.0, 2.0]):
+    p = torch.softmax(logits_1[0, 0] / tau, dim=0).numpy()
+    ax.bar(np.arange(1, V) + 0.27 * (j - 1), p[1:], width=0.27, label=f'$\\tau = {tau}$')
+ax.set(xticks=np.arange(1, V), xticklabels=chars[1:], xlabel='first character', ylabel='probability')
+ax.legend()
+plt.show()
+```
+
+At $\tau = 0.5$ the likely first letters become even more likely; at $\tau = 2$ the distribution is flatter, and rare letters get a real chance. A few names at each temperature, and the fraction of new names among $200$ samples:
+
+```{python}
+gen = torch.Generator().manual_seed(0)
+for tau in [0.3, 0.7, 1.0, 1.5]:
+    samples = [sample(best_model, tau, gen=gen) for _ in range(200)]
+    n_new = sum(s not in names for s in samples)
+    n_distinct = len(set(samples))
+    examples = ', '.join(s.capitalize() for s in samples[:5])
+    print(f"tau = {tau}: {n_new} new, {n_distinct} distinct, e.g. {examples}")
+```
+
+- At $\tau = 0.3$, the model plays it safe: the names look typical (*Saurusaurus*, *Anitosaurus*), and only $115$ of the $200$ names are distinct, so the same names appear again and again.
+- At $\tau = 0.7$, the temperature of the lecture, $189$ of $200$ names are distinct, and still plausible.
+- At $\tau = 1$ and $1.5$, all names are different, but many are long and unpronounceable (*Agtepaalrosaurupepsomaens*, *Buchtopsszurus*).
+- At every temperature, almost all names are new; at $\tau = 0.3$ and $0.7$, a few real names from the list appear.
+
+## New names or copies?
+
+Twelve samples are a small basis for a conclusion. We draw $1000$ names at $\tau = 0.7$ from each model and count how many are new, how many are training names, and how many are validation names:
+
+```{python}
+for label, m in [("best", best_model), ("overfitted", final_model)]:
+    gen = torch.Generator().manual_seed(1)
+    samples = [sample(m, 0.7, gen=gen) for _ in range(1000)]
+    n_train = sum(s in train_names for s in samples)
+    n_val = sum(s in val_names for s in samples)
+    n_new = 1000 - n_train - n_val
+    print(f"{label:10s}: {n_new:4d} new, {n_train:4d} training names, {n_val:2d} validation names")
+```
+
+The best model produces $997$ new names in $1000$. The overfitted model produces training names in $670$ of $1000$ samples: it mostly copies what it has memorised. Neither model produces a single validation name. For the overfitted model this is expected from the probabilities above: real dinosaurs that it has not seen are extremely unlikely under it. Low training loss is not the goal; generalisation is.
+
+## Challenges
+
+1. Replace `nn.RNN` by `nn.GRU` or `nn.LSTM` (Lab 8.3; for the LSTM, `h` becomes a pair `(h, c)`). Does the best validation loss improve?
+2. Train with $n_a = 16$, $32$ and $128$ units. How do the best validation loss and the iteration at which it is reached change?
+3. **Greedy decoding**: always choose the most likely character instead of sampling (the limit $\tau \to 0$). Which name do you get, and why always the same one?
+4. Let the model complete a name: feed in a given beginning, e.g. "glas", one character at a time, then continue by sampling. Which endings does the best model propose?
+5. Without early stopping, add **regularisation** instead: weight decay in Adam (`weight_decay=1e-3`) or dropout on the activations before the linear layer (`nn.Dropout(0.3)`). Can you prevent the rise of the validation loss?
+6. Train the model on another list of names, for example the names of Scottish towns or of your classmates' home towns, written into a text file with one name per line.
+
+## Summary
+
+- A character-level language model needs a vocabulary of characters plus an end-of-name token. With teacher forcing, the inputs are the targets shifted by one step ($\mathbf x^{\langle 1\rangle} = \mathbf 0$), and padded targets are set to $-100$ so that `nn.CrossEntropyLoss` ignores them.
+- The lecture's `CharRNN` (an `nn.RNN` with $64$ units and an `nn.Linear` layer, $7707$ parameters) reaches its lowest validation loss, $1.79$ per character, after $86$ iterations; later, the training loss keeps falling while the validation loss rises. Early stopping keeps the best parameters.
+- Sampling feeds every drawn character back in as the next input; the temperature $\tau$ trades safe, repetitive names ($\tau < 1$) for diverse but erratic ones ($\tau > 1$).
+- The probability of a name is $e^{-L}$, with $L$ the summed cross-entropy. The overfitted model gives its training names high probabilities and real but unseen names low ones, and mostly copies its training names when it samples.
+
+**Next (Lab 8.3):** why plain RNNs forget over long sequences, and how GRU and LSTM cells remember.

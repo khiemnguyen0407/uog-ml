@@ -1,0 +1,248 @@
+---
+title: "Self-study Lab 3.3: Regularised Logistic Regression"
+subtitle: "Lecture 3: Overfitting, regularisation and model selection"
+---
+
+## Objectives
+
+In this lab you will
+
+- build the $44$ polynomial features of degree 8 for the lecture's two-dimensional classification data;
+- implement the regularised logistic cost and its gradient, and check the gradient with finite differences;
+- train with gradient descent for several values of $\lambda$, and compare the decision boundaries and the sizes of the weights;
+- see that without regularisation the cost has no minimum on these data;
+- show why scikit-learn's `LogisticRegression(C=...)` uses $C = 1/\lambda$, and check that it agrees with our gradient descent;
+- regularise softmax regression in the same way.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+
+np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
+
+def sigmoid(z):
+    """Sigmoid function g(z) = 1 / (1 + exp(-z)), element by element (Lab 2.1)."""
+    return 1.0 / (1.0 + np.exp(-z))
+
+def make_classification_data(m=70, seed=3, flip=0.08):
+    """m points in [-1, 1]^2; y = 1 outside an ellipse, with a fraction `flip` of the labels flipped (Lab 3.1)."""
+    rng = np.random.default_rng(seed)
+    X = rng.uniform(-1, 1, size=(m, 2))
+    y = ((X[:, 0] + 0.3) ** 2 + 1.4 * (X[:, 1] + 0.25) ** 2 > 0.45).astype(int)
+    noisy = rng.random(m) < flip
+    y[noisy] = 1 - y[noisy]
+    return X, y
+
+def plot_boundary(z_fn, X, y, ax, title=None):
+    """Decision regions of z = z_fn(X) >= 0 (blue: 0, red: 1), the boundary z = 0 (green) and the data."""
+    g1, g2 = np.meshgrid(np.linspace(-1.05, 1.05, 300), np.linspace(-1.05, 1.05, 300))
+    z = z_fn(np.column_stack([g1.ravel(), g2.ravel()])).reshape(g1.shape)
+    ax.contourf(g1, g2, (z >= 0).astype(float), levels=[-0.5, 0.5, 1.5],
+                colors=['tab:blue', 'tab:red'], alpha=0.15)
+    ax.contour(g1, g2, z, levels=[0], colors='g', linewidths=2)
+    ax.scatter(X[y == 1, 0], X[y == 1, 1], marker='x', c='r', s=30)
+    ax.scatter(X[y == 0, 0], X[y == 0, 1], marker='o', facecolor='none', edgecolor='b', s=30)
+    ax.set(xlabel='$x_1$', ylabel='$x_2$', aspect='equal', title=title)
+```
+
+## The data and the features
+
+We use the lecture's $70$ training points (Lab 3.1) and $1000$ new points from the same source, to see how well each model generalises.
+
+```{python}
+X_train, y_train = make_classification_data()
+X_new, y_new = make_classification_data(m=1000, seed=4)
+
+poly = PolynomialFeatures(8, include_bias=False).fit(X_train)
+scaler = StandardScaler().fit(poly.transform(X_train))      # scaling statistics of the training set
+
+def features(X):
+    """The 44 standardised monomials of degree 1 to 8 of the two inputs, shape (m, 44)."""
+    return scaler.transform(poly.transform(X))
+
+F_train, F_new = features(X_train), features(X_new)
+names = poly.get_feature_names_out(['x1', 'x2'])
+print(f"F_train.shape = {F_train.shape}")
+print(f"first features: {names[:5]}, ..., last: {names[-1]}")
+```
+
+The model is the lecture's
+$$
+z = w_1x_1 + w_2x_2 + w_3x_1^2 + \dots + w_{44}x_2^8 + b, \qquad f_{\mathbf w,b}(\mathbf x) = g(z),
+$$
+with standardised features. As for linear regression (Lab 3.2), the features must be scaled before we regularise: $x_1^8$ is tiny for most points in $[-1, 1]^2$, and its weight would otherwise be penalised unfairly.
+
+## The regularised cost and its gradient
+
+The regularised cost is the logistic cost of Lecture 2 plus the same penalty as for linear regression:
+$$
+J(\mathbf w, b) = -\frac1m\sum_{i=1}^{m}\Big[y^{(i)}\log f_{\mathbf w,b}(\mathbf x^{(i)}) + \big(1 - y^{(i)}\big)\log\big(1 - f_{\mathbf w,b}(\mathbf x^{(i)})\big)\Big] + \frac{\lambda}{2m}\sum_{j=1}^{n} w_j^2 .
+$$
+Its gradient has exactly the form of Lab 3.2, but with $f_{\mathbf w,b}(\mathbf x) = g(\mathbf w\cdot\mathbf x + b)$:
+$$
+\frac{\partial J}{\partial w_j} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big)\,x_j^{(i)} + \frac{\lambda}{m}\,w_j,
+\qquad
+\frac{\partial J}{\partial b} = \frac1m\sum_{i=1}^{m}\big(f_{\mathbf w,b}(\mathbf x^{(i)}) - y^{(i)}\big).
+$$
+We compute the cost stably from $z$ with `np.logaddexp`, as in Lab 2.2.
+
+```{python}
+def compute_cost_reg(X, y, w, b, lam):
+    """Regularised logistic cost; b is not penalised."""
+    z = X @ w + b                                         # (m,)
+    data_term = np.mean(y * np.logaddexp(0, -z) + (1 - y) * np.logaddexp(0, z))
+    return data_term + lam / (2 * len(y)) * (w @ w)
+
+def compute_gradient_reg(X, y, w, b, lam):
+    """Gradient of the regularised logistic cost: dJ/dw (shape (n,)) and dJ/db."""
+    err = sigmoid(X @ w + b) - y                          # (m,) errors f - y
+    return X.T @ err / len(y) + lam / len(y) * w, err.mean()
+```
+
+We check all $45$ partial derivatives with central finite differences, at random parameters and $\lambda = 1$:
+
+```{python}
+rng = np.random.default_rng(0)
+n = F_train.shape[1]
+w_test, b_test, lam, eps = rng.normal(0, 0.5, n), 0.3, 1.0, 1e-6
+
+dJ_dw, dJ_db = compute_gradient_reg(F_train, y_train, w_test, b_test, lam)
+fd_w = np.array([(compute_cost_reg(F_train, y_train, w_test + e, b_test, lam)
+                  - compute_cost_reg(F_train, y_train, w_test - e, b_test, lam)) / (2 * eps)
+                 for e in eps * np.eye(n)])               # one row per weight
+fd_b = (compute_cost_reg(F_train, y_train, w_test, b_test + eps, lam)
+        - compute_cost_reg(F_train, y_train, w_test, b_test - eps, lam)) / (2 * eps)
+print(f"largest difference in dJ/dw: {np.max(np.abs(dJ_dw - fd_w)):.1e}")
+print(f"difference in dJ/db:         {abs(dJ_db - fd_b):.1e}")
+```
+
+The differences are at the level of rounding errors, so the gradient is correct.
+
+## Gradient descent for several values of $\lambda$
+
+Gradient descent is that of Lab 2.3 with the extra term `lam / m * w`:
+
+```{python}
+def gradient_descent_reg(X, y, lam, alpha=0.3, n_iters=50_000):
+    """Gradient descent for regularised logistic regression from w = 0, b = 0."""
+    m, n = X.shape
+    w, b = np.zeros(n), 0.0
+    for _ in range(n_iters):
+        err = sigmoid(X @ w + b) - y                      # (m,) errors
+        w = w - alpha * (X.T @ err / m + lam / m * w)     # simultaneous
+        b = b - alpha * err.mean()                        # update
+    return w, b
+```
+
+We train four models, from weak to strong regularisation. For each, we report the training accuracy, the accuracy on the $1000$ new points, the cross-entropy (the cost without penalty) on the new points, and the largest weight.
+
+```{python}
+lams = [0.1, 1, 10, 100]
+params = {}
+fig, ax = plt.subplots(2, 2, figsize=(8.5, 8.5), constrained_layout=True)
+print("lambda   training acc.   acc. on new data   cross-entropy on new data   largest |w_j|")
+for a, lam in zip(ax.ravel(), lams):
+    w, b = gradient_descent_reg(F_train, y_train, lam)
+    params[lam] = (w, b)
+    acc_train = np.mean((F_train @ w + b >= 0) == y_train)
+    acc_new = np.mean((F_new @ w + b >= 0) == y_new)
+    ce_new = compute_cost_reg(F_new, y_new, w, b, lam=0)  # cross-entropy on new data, no penalty
+    print(f"{lam:6g}   {acc_train:12.3f}   {acc_new:16.3f}   {ce_new:25.3f}   {np.abs(w).max():13.3f}")
+    plot_boundary(lambda X: features(X) @ w + b, X_train, y_train, a, title=f'$\\lambda = {lam:g}$')
+plt.show()
+```
+
+- $\lambda = 0.1$: the boundary still bends towards single points, and the training accuracy ($90\%$) is the highest of the four.
+- $\lambda = 1$: the lecture's value. The islands have gone and the boundary is a smooth, ellipse-like curve.
+- $\lambda = 10$ and $\lambda = 100$: the boundary becomes simpler and simpler, and the training accuracy falls to $81\%$. For $\lambda = 100$ the blue region shrinks: as $\mathbf w \to \mathbf 0$, the model tends to the constant $g(b)$ and predicts the majority class $y = 1$ everywhere (underfitting).
+- The largest weight shrinks from $3.76$ to $0.10$ as $\lambda$ grows from $0.1$ to $100$.
+
+On the new data, the accuracies lie between $82\%$ and $87\%$ without a clear trend: the accuracy only counts on which side of the boundary each point falls. The cross-entropy also punishes confident wrong predictions. It is largest for $\lambda = 0.1$ ($0.733$) and smallest for $\lambda = 10$ ($0.475$), closely followed by $\lambda = 1$ ($0.493$). How to choose $\lambda$ properly is the topic of Lab 3.4.
+
+## Without regularisation
+
+What happens for $\lambda = 0$? With $44$ features, a boundary can wind around every one of the $70$ training points, so the classes are **separable**. As in Lab 2.3, the cost then has no minimum: scaling $\mathbf w$ and $b$ up makes every prediction more confident and $J$ smaller, so gradient descent never stops.
+
+```{python}
+for n_iters in [1_000, 10_000, 100_000]:
+    w0, b0 = gradient_descent_reg(F_train, y_train, lam=0, n_iters=n_iters)
+    print(f"{n_iters:7,d} iterations: J = {compute_cost_reg(F_train, y_train, w0, b0, 0):.4f}, "
+          f"largest |w_j| = {np.abs(w0).max():5.1f}, "
+          f"training accuracy {np.mean((F_train @ w0 + b0 >= 0) == y_train):.3f}")
+```
+
+The cost keeps falling and the weights keep growing; after $100\,000$ iterations, $98.6\%$ of the training points are classified correctly. The "unregularised" model of the lecture, `LogisticRegression(C=1e6)`, is simply where the solver stops:
+
+```{python}
+for tol in [1e-4, 1e-10]:
+    clf = LogisticRegression(C=1e6, tol=tol, max_iter=20_000).fit(F_train, y_train)
+    print(f"C = 1e6, tol = {tol:g}: training accuracy {clf.score(F_train, y_train):.3f}, "
+          f"largest |w_j| {np.abs(clf.coef_).max():.0f}")
+```
+
+With the default tolerance `tol=1e-4`, the solver stops at the lecture's $97\%$ training accuracy. With a tighter tolerance it classifies all $70$ points correctly, with even larger weights. Neither model is meaningful. With $\lambda > 0$, in contrast, the cost has a unique minimum, and every solver finds the same model. The lecture's figure compares the two:
+
+```{python}
+clf0 = LogisticRegression(C=1e6, max_iter=20_000).fit(F_train, y_train)   # as in the lecture
+w1, b1 = params[1]
+fig, ax = plt.subplots(1, 2, figsize=(9, 4.2), constrained_layout=True)
+plot_boundary(lambda X: clf0.decision_function(features(X)), X_train, y_train, ax[0],
+              title='degree 8, $\\lambda \\approx 0$')
+plot_boundary(lambda X: features(X) @ w1 + b1, X_train, y_train, ax[1], title='degree 8, $\\lambda = 1$')
+plt.show()
+```
+
+## scikit-learn: $C = 1/\lambda$
+
+scikit-learn's `LogisticRegression` minimises
+$$
+\frac12\|\mathbf w\|^2 + C\sum_{i=1}^{m} L^{(i)}, \qquad L^{(i)} = -y^{(i)}\log f^{(i)} - \big(1 - y^{(i)}\big)\log\big(1 - f^{(i)}\big),
+$$
+with a sum (not a mean) over the examples and the parameter $C$ in front of the data term. Multiplying our cost by the positive constant $m/\lambda$ does not change its minimiser:
+$$
+\frac{m}{\lambda}\,J(\mathbf w, b) = \frac{1}{\lambda}\sum_{i=1}^{m} L^{(i)} + \frac12\|\mathbf w\|^2 .
+$$
+This is scikit-learn's objective with $C = 1/\lambda$. A **smaller** $C$ means **more** regularisation, and the default $C = 1$ is $\lambda = 1$. Like us, scikit-learn does not penalise the intercept. We compare with our gradient descent, using a tight tolerance so that scikit-learn converges fully:
+
+```{python}
+for lam in lams:
+    w, b = params[lam]
+    clf = LogisticRegression(C=1 / lam, tol=1e-10, max_iter=10_000).fit(F_train, y_train)
+    diff = np.max(np.abs(np.r_[clf.intercept_ - b, clf.coef_[0] - w]))
+    print(f"lambda = {lam:5g}, C = {1 / lam:5g}: largest difference in the parameters {diff:.1e}")
+```
+
+For every $\lambda$, gradient descent and scikit-learn find the same $45$ parameters to at least five decimals. (With the default `tol=1e-4`, the agreement is only to about two decimals; see Challenge 2.)
+
+## Softmax regression
+
+Softmax regression (Lab 2.4) is regularised in the same way. With one weight vector $\mathbf w_k$ and one bias $b_k$ per class,
+$$
+J(\mathbf W, \mathbf b) = -\frac1m\sum_{i=1}^{m}\log p^{(i)}_{y^{(i)}} + \frac{\lambda}{2m}\sum_{k=1}^{K}\|\mathbf w_k\|^2,
+\qquad
+\nabla_{\mathbf W}J = \frac1m(\mathbf P - \mathbf Y)^{\top}\mathbf X + \frac{\lambda}{m}\mathbf W ,
+$$
+and the biases $b_k$ are again not penalised. You have already used this: the `gradient_descent` of Lab 2.4 contains the term `lam / m * W`, and with `lam=1.0` it reproduced scikit-learn's default model, which has $C = 1$. For more than two classes, `LogisticRegression(C=1/lam)` regularises softmax regression with the same $\lambda$.
+
+## Challenges
+
+1. Run `gradient_descent_reg` with $\lambda = 100$ and $\alpha = 1$. What happens, and why does $\alpha = 1$ work for $\lambda = 1$ but not for $\lambda = 100$? (*Hint:* with strong regularisation the weights stay small, so every $f^{(i)}$ stays near $0.5$, where the logistic cost is most curved; the penalty adds another $\lambda/m$ to the curvature.)
+2. For $\lambda = 1$, compare our parameters with `LogisticRegression(C=1)` at the default tolerance and at `tol=1e-6`. How many decimals agree in each case?
+3. Train with $\lambda = 1$ on the raw monomials, without `StandardScaler`. How do the boundary and the training accuracy change? Explain with Lab 3.2.
+4. Use the $5$ features of degree 2 instead of degree 8, with $\lambda = 0$, $1$ and $100$. Does regularisation matter much here? Why?
+5. Plot the training accuracy and the cross-entropy on the new data against $\lambda$ for $\lambda = 10^{-2}, 10^{-1.5}, \dots, 10^{3}$, using `LogisticRegression(C=1/lam)`. Which $\lambda$ would you choose?
+
+## Summary
+
+- Regularised logistic cost: the logistic cost plus $\frac{\lambda}{2m}\sum_j w_j^2$; $b$ is not penalised. Scale the features first.
+- The gradient has the same form as for linear regression: error times input, plus $\frac{\lambda}{m}w_j$. In code, add `lam / m * w`, and check it with finite differences.
+- Small $\lambda$: wiggly boundaries with islands and large weights. Large $\lambda$: simple boundaries and small weights. The lecture's $\lambda = 1$ gives a smooth, ellipse-like boundary.
+- With many features the classes become separable, and without regularisation the cost has no minimum: the weights grow for ever, and the result depends on when the solver stops. With $\lambda > 0$ the minimum exists and is unique.
+- scikit-learn minimises $\frac12\|\mathbf w\|^2 + C\sum_i L^{(i)}$, which has the same minimiser as our $J$ when $C = 1/\lambda$. Smaller $C$ means more regularisation.
+- Softmax regression is regularised in the same way, with $\frac{\lambda}{2m}\sum_k\|\mathbf w_k\|^2$.
+
+**Next (Lab 3.4):** choosing $\lambda$ and the model complexity honestly, with a validation set and cross-validation.

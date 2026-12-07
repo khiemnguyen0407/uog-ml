@@ -856,15 +856,15 @@ with $\mathbf a^{[0]\langle t\rangle} = \mathbf x^{\langle t\rangle}$.
 
 | lecture | the main idea |
 |:---|:---|
-| 1 | learning from examples: regression and classification |
-| 2 | a model, a cost function, and gradient descent to minimise it |
-| 3 | probabilities for classes: sigmoid, softmax, cross-entropy |
-| 4 | generalisation: regularisation and honest model selection |
-| 5 | maximum margin and constrained optimisation: SVMs, KKT, kernels |
+| 0 | learning from examples: regression and classification |
+| 1 | a model, a cost function, and gradient descent to minimise it |
+| 2 | probabilities for classes: sigmoid, softmax, cross-entropy |
+| 3 | generalisation: regularisation and honest model selection |
+| 4 | maximum margin and constrained optimisation: SVMs, KKT, kernels |
+| 5 | neural networks: layers, backpropagation, deep networks |
 | 6 | PyTorch: tensors, autograd, the training loop |
-| 7 | neural networks: layers, backpropagation, deep networks |
-| 8 | convolutional networks: shared filters for images |
-| 9 | recurrent networks: shared weights over time for sequences |
+| 7 | convolutional networks: shared filters for images |
+| 8 | recurrent networks: shared weights over time for sequences |
 
 : {tbl-colwidths="[12,88]"}
 

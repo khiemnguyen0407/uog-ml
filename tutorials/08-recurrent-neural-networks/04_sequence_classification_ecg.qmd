@@ -1,0 +1,286 @@
+---
+title: "Self-study Lab 8.4: Classifying ECG Signals with Recurrent Networks"
+subtitle: "Lecture 8: Recurrent neural networks, Part 8c"
+---
+
+## Objectives
+
+In Lab 6.4 you classified heartbeats from electrocardiograms (ECGs) as normal or abnormal with logistic regression. Logistic regression treats the $140$ samples of a heartbeat as $140$ separate features, with one weight each. A recurrent network reads the signal as what it is: a sequence, one sample after the other, with the same weights at every step. In this lab you will
+
+- prepare the ECG data as sequences, with a training, a validation and a test set;
+- build a many-to-one GRU classifier and train it with early stopping;
+- compare it with the logistic regression of Lab 6.4;
+- build a bidirectional and a two-layer variant, and count their parameters;
+- see what happens when the heartbeats are not aligned in time;
+- look at the heartbeats that the models get wrong.
+
+## Tools
+
+```{python}
+import copy
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+from sklearn.model_selection import train_test_split
+
+torch.set_num_threads(1)                           # small networks: one CPU thread is enough (Lab 8.2)
+```
+
+## The data
+
+The file `data/ecg/ecg.csv` is the one of Lab 6.4: one heartbeat per row, $140$ samples followed by the label, $1$ for a normal and $0$ for an abnormal heartbeat.
+
+```{python}
+data = np.loadtxt("data/ecg/ecg.csv", delimiter=",")
+X_all = data[:, :-1].astype(np.float32)            # (4998, 140)
+y_all = data[:, -1].astype(np.float32)
+print(f"{X_all.shape[0]} heartbeats of {X_all.shape[1]} samples")
+print(f"fraction of normal beats: {y_all.mean():.3f}")
+
+fig, ax = plt.subplots(figsize=(6.5, 3.2), constrained_layout=True)
+for label, name, colour in [(1, 'normal', 'tab:blue'), (0, 'abnormal', 'tab:red')]:
+    mean, std = X_all[y_all == label].mean(axis=0), X_all[y_all == label].std(axis=0)
+    ax.plot(mean, color=colour, label=f'{name} (mean $\\pm$ std)')
+    ax.fill_between(np.arange(140), mean - std, mean + std, color=colour, alpha=0.2)
+ax.set(xlabel='time step $t$', ylabel='signal')
+ax.legend()
+ax.grid(True)
+plt.show()
+```
+
+A classifier that always answers "normal" is right for $58\,\%$ of the heartbeats: this is the baseline. All heartbeats have been cut out of longer ECG recordings and aligned, so that the large first deflection of every beat lies at the very start. Normal and abnormal beats differ at several places, for example in the depth of this first deflection, and most clearly in the last $40$ samples.
+
+### Training, validation and test sets
+
+Lab 6.4 used a training and a test set. We also need a **validation** set, to choose the epoch at which to stop (early stopping, as in Lab 8.2) and to compare models, so that the test set is used only once, for the final evaluation. We split $60/20/20$, stratified by label:
+
+```{python}
+idx = np.arange(len(y_all))
+idx_train, idx_test = train_test_split(idx, test_size=0.2, stratify=y_all, random_state=0)
+idx_train, idx_val = train_test_split(idx_train, test_size=0.25, stratify=y_all[idx_train], random_state=0)
+X, y = torch.from_numpy(X_all), torch.from_numpy(y_all)
+print(f"training {len(idx_train)}, validation {len(idx_val)}, test {len(idx_test)} heartbeats")
+```
+
+## Training and evaluation
+
+Every model in this lab outputs one **logit** per heartbeat, so we use `nn.BCEWithLogitsLoss`, the stable variant recommended in Lab 6.4. The training loop is that of Lab 6.4, with three additions: gradient clipping (part 8c), the validation accuracy after every epoch, and a copy of the parameters with the best validation accuracy.
+
+```{python}
+def accuracy(model, X, y):
+    """Fraction of correct predictions (logit > 0 means 'normal')."""
+    model.eval()
+    with torch.no_grad():
+        return ((model(X) > 0).float() == y).float().mean().item()
+
+def fit(model, X, y, epochs=15, lr=0.01, batch_size=128):
+    """Adam with clipping; keeps the parameters of the best validation accuracy. Returns the history."""
+    loader = DataLoader(TensorDataset(X[idx_train], y[idx_train]), batch_size=batch_size, shuffle=True,
+                        generator=torch.Generator().manual_seed(0))
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    loss_fn = nn.BCEWithLogitsLoss()
+    history, best_acc, best_state = [], -1.0, None
+    for epoch in range(epochs):
+        model.train()
+        for X_batch, y_batch in loader:
+            loss = loss_fn(model(X_batch), y_batch)
+            optimizer.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step()
+        val_acc = accuracy(model, X[idx_val], y[idx_val])
+        history.append(val_acc)
+        if val_acc > best_acc:
+            best_acc, best_state = val_acc, copy.deepcopy(model.state_dict())
+    model.load_state_dict(best_state)                  # early stopping: the best epoch
+    return history
+
+results = {}                       # name: (parameters, validation accuracy, test accuracy, time)
+
+def run(name, model, X, y, **kwargs):
+    """Train a model, store and print its results."""
+    t0 = time.perf_counter()
+    history = fit(model, X, y, **kwargs)
+    n_params = sum(p.numel() for p in model.parameters())
+    test_acc = accuracy(model, X[idx_test], y[idx_test])
+    results[name] = (n_params, max(history), test_acc, time.perf_counter() - t0)
+    print(f"{name}: {n_params} parameters, best validation accuracy {max(history):.3f} "
+          f"(epoch {np.argmax(history) + 1}), test accuracy {test_acc:.3f}")
+    return history
+```
+
+## Logistic regression, as in Lab 6.4
+
+Logistic regression is a single linear layer with $140$ weights and a bias. Without the sigmoid, which is part of the loss, it outputs the logit:
+
+```{python}
+class LogisticRegression(nn.Module):
+    def __init__(self, n_features):
+        super().__init__()
+        self.lin = nn.Linear(n_features, 1)
+
+    def forward(self, X):
+        return self.lin(X).squeeze(1)                  # (N,) logits
+
+torch.manual_seed(0)
+log_reg = LogisticRegression(140)
+_ = run("logistic regression", log_reg, X, y, epochs=30, lr=0.01)
+```
+
+As in Lab 6.4, logistic regression is far better than the baseline. This is the model to beat.
+
+## A many-to-one GRU
+
+For the GRU, each heartbeat is a sequence of $T_x = 140$ inputs with a single feature each, $n_x = 1$. The input of shape $(N, 140)$ therefore becomes $(N, 140, 1)$. The GRU reads the beat from left to right, and the prediction is computed from its last activation $\mathbf a^{\langle T_x\rangle}$ by a linear layer: a **many-to-one** RNN (part 8a).
+
+`h_n` holds the last activation of every layer and direction, with shape $(\text{layers} \cdot \text{directions}, N, n_a)$. For one layer and one direction, `h_n[-1]` is $\mathbf a^{\langle T_x\rangle}$. For a bidirectional layer, `h_n[-2]` and `h_n[-1]` are the final activations of the forward and the backward direction: $\overrightarrow{\mathbf a}^{\langle T_x\rangle}$, after reading the beat from left to right, and $\overleftarrow{\mathbf a}^{\langle 1\rangle}$, after reading it from right to left. We concatenate them, as in the lecture's formula for $\hat{\mathbf y}^{\langle t\rangle}$.
+
+```{python}
+class ECGClassifier(nn.Module):
+    """A recurrent layer (nn.GRU or nn.LSTM) reads the beat; a linear layer turns
+    the final activation into a logit."""
+
+    def __init__(self, layer=nn.GRU, n_a=32, num_layers=1, bidirectional=False):
+        super().__init__()
+        self.rnn = layer(1, n_a, num_layers=num_layers, bidirectional=bidirectional, batch_first=True)
+        self.bidirectional = bidirectional
+        self.out = nn.Linear(2 * n_a if bidirectional else n_a, 1)
+
+    def forward(self, X):
+        _, h_n = self.rnn(X.unsqueeze(2))              # (N, 140) -> (N, 140, 1)
+        # h_n: (layers * directions, N, n_a)
+        if isinstance(h_n, tuple):                     # nn.LSTM returns (h_n, c_n)
+            h_n = h_n[0]
+        a = torch.cat([h_n[-2], h_n[-1]], dim=1) if self.bidirectional else h_n[-1]
+        return self.out(a).squeeze(1)
+
+torch.manual_seed(0)
+gru = ECGClassifier()
+history_gru = run("GRU", gru, X, y)
+```
+
+The GRU has $3\,(32 \cdot 1 + 32^2 + 2 \cdot 32) = 3360$ parameters (Lab 8.3), and the linear layer $33$.
+
+## Bidirectional and deep variants
+
+Both variants of part 8c take a single argument:
+
+- `bidirectional=True` adds a second GRU with its own weights that reads the beat from right to left; the prediction uses both final activations, $2n_a = 64$ numbers.
+- `num_layers=2` stacks a second GRU on top of the first; it reads the activations $\mathbf a^{[1]\langle t\rangle}$ of the first layer as its inputs, so its $n_x$ is $32$.
+
+```{python}
+torch.manual_seed(0)
+history_bi = run("bidirectional GRU", ECGClassifier(bidirectional=True), X, y)
+torch.manual_seed(0)
+history_deep = run("two-layer GRU", ECGClassifier(num_layers=2), X, y)
+```
+
+```{python}
+fig, ax = plt.subplots(figsize=(6.5, 3.4), constrained_layout=True)
+histories = {"GRU": history_gru, "bidirectional GRU": history_bi, "two-layer GRU": history_deep}
+for name, history in histories.items():
+    ax.plot(np.arange(1, len(history) + 1), history, 'o-', label=name)
+ax.axhline(results["logistic regression"][1], color='grey', ls='--', label='logistic regression (best)')
+ax.set(xlabel='epoch', ylabel='validation accuracy')
+ax.legend()
+ax.grid(True)
+plt.show()
+
+print(f"{'model':22s} {'parameters':>10s} {'validation':>11s} {'test':>7s} {'time':>6s}")
+for name, (n_params, val_acc, test_acc, seconds) in results.items():
+    print(f"{name:22s} {n_params:10,d} {val_acc:11.3f} {test_acc:7.3f} {seconds:5.0f}s")
+```
+
+- All four models classify about $98$ to $99\,\%$ of the test beats correctly, far above the baseline of $58\,\%$.
+- On these aligned beats, the recurrent networks are **not** better than logistic regression. Logistic regression misclassifies $11$ of the $1000$ test beats, the GRU $20$, the bidirectional GRU $7$ and the two-layer GRU $13$. Differences of a few beats depend on the random initialisation and the split, and should not be over-interpreted (Challenge 6).
+- By validation accuracy, which is what we may use to choose a model, the two-layer GRU is best ($0.994$). Its test accuracy, $0.987$, is the honest estimate of how well the chosen model works on new beats.
+- The bidirectional and the two-layer GRU have about two and three times as many parameters as the GRU, and take about twice as long to train.
+- The validation accuracy of the GRUs jumps from epoch to epoch; the plain GRU falls to $0.957$ in its last epoch. Early stopping keeps the parameters of the best epoch, here epoch $11$.
+
+## When the heartbeats are not aligned
+
+In this data set, every heartbeat starts at the same phase of the beat, so time step $t$ means the same thing in every row, and each weight of logistic regression can specialise on one phase of the beat. Real recordings are not always cut so precisely. We simulate this: from every beat we cut a window of $120$ samples that starts at a random position between $0$ and $20$:
+
+```{python}
+rng = np.random.default_rng(0)
+offset = rng.integers(0, 21, size=len(y_all))       # where the window of each beat starts
+windows = np.stack([X_all[i, o:o + 120] for i, o in enumerate(offset)])   # (4998, 120)
+X_shift = torch.from_numpy(windows)
+
+fig, ax = plt.subplots(1, 2, figsize=(10, 3), sharey=True, constrained_layout=True)
+examples = np.flatnonzero(y_all == 1)[:5]           # five normal beats
+ax[0].plot(X_all[examples].T)
+ax[0].set(title='aligned (as recorded in the file)', xlabel='time step $t$')
+ax[1].plot(X_shift[examples].numpy().T)
+ax[1].set(title='windows starting at a random position', xlabel='time step $t$')
+plt.show()
+```
+
+We train logistic regression (now with $120$ inputs) and the GRU on these windows, with the same split:
+
+```{python}
+torch.manual_seed(0)
+_ = run("logistic regression, shifted", LogisticRegression(120), X_shift, y, epochs=30, lr=0.01)
+torch.manual_seed(0)
+_ = run("GRU, shifted", ECGClassifier(), X_shift, y)
+```
+
+Logistic regression falls from $0.989$ to $0.938$ test accuracy: the weight that belonged to, say, the peak around sample $100$ now sees a different part of the beat in every row. The GRU keeps $0.974$. It applies the same weights at every time step, so it processes a pattern in the same way wherever it occurs; what counts is the order of the samples, not their position. This is the advantage that convolutional networks have over fully connected networks for shifted images (Lab 7.1, Challenge 4), here for sequences.
+
+## What the models get wrong
+
+We return to the aligned beats and compare the mistakes of logistic regression and of the GRU on the $1000$ test beats:
+
+```{python}
+y_test = y_all[idx_test]
+with torch.no_grad():
+    p_normal = {"logistic regression": torch.sigmoid(log_reg(X[idx_test])).numpy(),
+                "GRU": torch.sigmoid(gru(X[idx_test])).numpy()}     # P(normal) of every test beat
+wrong = {}
+for name, p in p_normal.items():
+    wrong[name] = np.flatnonzero((p > 0.5) != y_test)
+    n_abnormal_missed = np.sum((p > 0.5) & (y_test == 0))
+    n_false_alarms = np.sum((p <= 0.5) & (y_test == 1))
+    print(f"{name:20s}: {len(wrong[name])} errors: {n_abnormal_missed} abnormal beats called normal, "
+          f"{n_false_alarms} normal beats called abnormal")
+both = np.intersect1d(wrong["logistic regression"], wrong["GRU"])
+print(f"misclassified by both models: {len(both)}")
+```
+
+```{python}
+mean_normal, mean_abnormal = X_all[y_all == 1].mean(axis=0), X_all[y_all == 0].mean(axis=0)
+fig, ax = plt.subplots(2, 4, figsize=(11, 4.4), sharex=True, sharey=True, constrained_layout=True)
+for a, k in zip(ax.flat, wrong["GRU"][:8]):
+    a.plot(mean_normal, color='tab:blue', lw=0.8, alpha=0.6)
+    a.plot(mean_abnormal, color='tab:red', lw=0.8, alpha=0.6)
+    a.plot(X_all[idx_test[k]], color='k')
+    truth = 'normal' if y_test[k] == 1 else 'abnormal'
+    a.set_title(f'true: {truth}\nGRU: P(normal) = {p_normal["GRU"][k]:.2f}', fontsize=9)
+fig.supxlabel('time step $t$ (black: the beat; blue and red: average normal and abnormal beat)',
+              fontsize=10)
+plt.show()
+```
+
+Both models make mostly one kind of mistake: abnormal beats classified as normal ($9$ of the $11$ errors of logistic regression, $16$ of the $20$ of the GRU). For a screening test, this is the more dangerous mistake (Challenge 4). Six beats are misclassified by both models. Several of the beats above are unusual for their class. The three normal beats that the GRU calls abnormal all fall well below zero after about sample $115$, where the average abnormal beat has its dip and the average normal beat its last peak; two of them also start with a large positive value before the first deflection. Some of the abnormal beats called normal, on the other hand, look like normal ones over most of their length. With real data, we cannot even be sure that every label is correct.
+
+## Challenges
+
+1. Replace the GRU by an LSTM (`ECGClassifier(layer=nn.LSTM)`). Compare the number of parameters and the accuracy.
+2. Instead of the last activation, use the average of all activations, `out.mean(dim=1)`, where `out` is the first output of the recurrent layer. Does the GRU learn faster?
+3. A convolutional network for sequences (Lecture 7 in one dimension): `nn.Conv1d(1, 16, kernel_size=7)`, ReLU, `nn.MaxPool1d(2)`, twice, then a linear layer. Compare it with the GRU on aligned and on shifted beats.
+4. For a medical screening test, missing an abnormal beat is worse than a false alarm. Compute the fraction of abnormal test beats that the GRU detects (the recall of class $0$). How can you raise it by changing the threshold of the logit, and what does it cost?
+5. Train the GRU on shifted beats with a *new* random offset for every beat in every epoch (data augmentation, Lab 7.4), and evaluate it on the fixed shifted test set.
+6. Train the GRU and logistic regression with five different seeds (`torch.manual_seed`) and compute the mean and the standard deviation of their test accuracies. Which differences in the table of this lab are larger than this spread?
+
+## Summary
+
+- An ECG heartbeat is a sequence of $T_x = 140$ samples with $n_x = 1$. A many-to-one GRU reads it and classifies it from its final activation $\mathbf a^{\langle T_x\rangle}$ with a linear layer and `nn.BCEWithLogitsLoss`.
+- The validation set chooses the epoch (early stopping) and the model; the test set is used only for the final estimate.
+- `bidirectional=True` adds a second GRU that reads from right to left, and the classifier uses both final activations ($2n_a$ numbers); `num_layers=2` stacks a GRU on the activations of the first. The three GRUs have $3393$, $6785$ and $9729$ parameters.
+- On the aligned heartbeats, all models reach $98$ to $99\,\%$, and logistic regression is as good as the recurrent networks. When the beats are not aligned, logistic regression falls to $0.938$ while the GRU keeps $0.974$: weights shared over time make it robust to shifts.
+- Most mistakes are abnormal beats classified as normal, and several of the misclassified beats are unusual for their class.
+
+**Where to go from here.** This was the last lab of the course. The outlook of part 8c points the way on: **word embeddings** (`nn.Embedding`) replace one-hot vectors by learned dense vectors; **attention** lets a model look back at all positions of a sequence instead of squeezing it into one activation; and **transformers**, built from attention without recurrence, are the basis of today's large language models, which are language models in exactly the sense of Lab 8.2. The recipe stays the one of every lab in this course: choose a model, define a cost, minimise it with gradients, and check honestly, on data the model has not seen, that it generalises.

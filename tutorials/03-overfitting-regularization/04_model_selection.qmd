@@ -1,0 +1,358 @@
+---
+title: "Self-study Lab 3.4: Model Selection and Cross-Validation"
+subtitle: "Lecture 3: Overfitting, regularisation and model selection"
+---
+
+## Objectives
+
+In this lab you will
+
+- split data into training, validation and test sets;
+- choose the polynomial degree and $\lambda$ with a validation set, and reproduce the lecture's curves;
+- diagnose high bias and high variance from the training and validation errors, and with learning curves;
+- implement $k$-fold cross-validation by hand and compare it with scikit-learn's `cross_val_score`;
+- use `GridSearchCV`, `RidgeCV` and `LogisticRegressionCV`;
+- choose a model for the diabetes data by cross-validation and evaluate it once on a test set.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression, LogisticRegressionCV, Ridge, RidgeCV
+from sklearn.metrics import mean_squared_error, root_mean_squared_error
+from sklearn.model_selection import GridSearchCV, KFold, cross_val_score, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+
+np.set_printoptions(precision=4, suppress=True)   # print arrays with 4 decimals, no e-notation
+
+def true_f(x):
+    """The function behind the regression data (Lab 3.1)."""
+    return 1.0 + 2.2 * x - 1.6 * x ** 2
+
+NOISE = 0.1
+
+def make_regression_data(m, seed, grid=False):
+    """m examples y = true_f(x) + noise, as in the lecture (Lab 3.1)."""
+    rng = np.random.default_rng(seed)
+    if grid:
+        x = np.linspace(0.05, 1.0, m) + rng.uniform(-0.02, 0.02, m)
+    else:
+        x = np.sort(rng.uniform(0.02, 1.0, m))
+    return x, true_f(x) + rng.normal(0, NOISE, m)
+
+def make_classification_data(m=70, seed=3, flip=0.08):
+    """m points in [-1, 1]^2; y = 1 outside an ellipse, with a fraction `flip` of the labels flipped (Lab 3.1)."""
+    rng = np.random.default_rng(seed)
+    X = rng.uniform(-1, 1, size=(m, 2))
+    y = ((X[:, 0] + 0.3) ** 2 + 1.4 * (X[:, 1] + 0.25) ** 2 > 0.45).astype(int)
+    noisy = rng.random(m) < flip
+    y[noisy] = 1 - y[noisy]
+    return X, y
+
+def poly_model(degree, lam=0.0):
+    """Polynomial features -> standardisation -> least squares (lam = 0) or Ridge(alpha=lam)."""
+    reg = LinearRegression(tol=0) if lam == 0 else Ridge(alpha=lam)   # tol=0: exact (Lab 3.1)
+    return make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(), reg)
+
+def mse(model, x, y):
+    """Mean squared error of a fitted model on the examples (x, y), with x of shape (m,)."""
+    return np.mean((model.predict(x.reshape(-1, 1)) - y) ** 2)
+```
+
+## Training, validation and test sets
+
+The degree and $\lambda$ are **hyperparameters**: we choose them, gradient descent does not. To choose them fairly, the lecture splits the data into three parts: a **training set** (about $60\%$) to learn $\mathbf w$ and $b$ for each candidate, a **validation set** ($20\%$) to compare the candidates, and a **test set** ($20\%$) to measure the final model **once**, at the very end. With `train_test_split` (Lab 1.5) this takes two steps:
+
+```{python}
+x_all, y_all = make_regression_data(100, seed=7)
+x_rest, x_te, y_rest, y_te = train_test_split(x_all, y_all, test_size=0.2, random_state=0)
+x_tr, x_va, y_tr, y_va = train_test_split(x_rest, y_rest, test_size=0.25, random_state=0)  # 0.25 * 80 = 20
+print(f"training {len(x_tr)}, validation {len(x_va)}, test {len(x_te)} examples")
+```
+
+With synthetic data we can afford more: in the rest of this lab, as in the lecture, the training sets are small and the validation and test sets have $400$ examples each, so that their errors are accurate.
+
+```{python}
+x_train, y_train = make_regression_data(11, seed=5, grid=True)   # the 11-point training set
+x_val, y_val = make_regression_data(400, seed=32)                # validation set
+x_test, y_test = make_regression_data(400, seed=33)              # test set: used once, at the end
+```
+
+## Choosing the degree and $\lambda$
+
+### The polynomial degree
+
+As on the lecture's slide, we fit polynomials of degree $1$ to $12$ to $15$ training examples, without regularisation, and compare the training error with the validation error.
+
+```{python}
+x_train15, y_train15 = make_regression_data(15, seed=31)
+degrees = np.arange(1, 13)
+train_err_d, val_err_d = [], []
+for d in degrees:
+    model = poly_model(d).fit(x_train15.reshape(-1, 1), y_train15)
+    train_err_d.append(mse(model, x_train15, y_train15))
+    val_err_d.append(mse(model, x_val, y_val))
+best_degree = degrees[np.argmin(val_err_d)]
+print(f"best degree: {best_degree}, validation MSE {min(val_err_d):.4f}")
+```
+
+### The regularisation parameter
+
+Then, as on the next slide, we fix degree $10$ and the 11-point training set, and vary $\lambda$ from $10^{-10}$ to $100$:
+
+```{python}
+lams = np.logspace(-10, 2, 49)
+train_err_l, val_err_l = [], []
+for lam in lams:
+    model = poly_model(10, lam).fit(x_train.reshape(-1, 1), y_train)
+    train_err_l.append(mse(model, x_train, y_train))
+    val_err_l.append(mse(model, x_val, y_val))
+best_lam = lams[np.argmin(val_err_l)]
+print(f"best lambda: {best_lam:.3f}, validation MSE {min(val_err_l):.4f}")
+
+fig, ax = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
+ax[0].semilogy(degrees, train_err_d, 'bo-', label='training error')
+ax[0].semilogy(degrees, val_err_d, 'ro-', label='validation error')
+ax[0].axvline(best_degree, color='g', ls='--')
+ax[0].set(xlabel='polynomial degree $d$', xticks=degrees, title='15 training examples, $\\lambda = 0$')
+ax[1].loglog(lams, train_err_l, 'b-', lw=2, label='training error')
+ax[1].loglog(lams, val_err_l, 'r-', lw=2, label='validation error')
+ax[1].axvline(best_lam, color='g', ls='--')
+ax[1].set(xlabel='$\\lambda$ (log scale)', title='degree 10, 11 training examples')
+for a in ax:
+    a.axhline(NOISE ** 2, color='k', ls=':', lw=1)          # noise level
+    a.set_ylabel('MSE (log scale)')
+    a.legend()
+plt.show()
+```
+
+Both results reproduce the lecture: the best degree is $2$, and the best $\lambda$ on this grid is $0.056$, the lecture's "$\lambda \approx 0.05$". Small degrees and large $\lambda$ give high training **and** validation errors (high bias). High degrees and small $\lambda$ give low training errors but high validation errors (high variance). The dotted line is the noise level $0.01$.
+
+### The lecture's coarse grid and the test set
+
+The lecture's scikit-learn example tries six values of $\lambda$, keeps the one with the lowest validation error, and only then computes the test error, once:
+
+```{python}
+X_train, X_val, X_test = x_train.reshape(-1, 1), x_val.reshape(-1, 1), x_test.reshape(-1, 1)
+
+best = None
+for lam in [0.0001, 0.001, 0.01, 0.1, 1, 10]:
+    model = make_pipeline(PolynomialFeatures(10, include_bias=False),
+                          StandardScaler(),                # scale before regularising
+                          Ridge(alpha=lam))                # alpha plays the role of lambda
+    model.fit(X_train, y_train)
+    err = mean_squared_error(y_val, model.predict(X_val))
+    print(f"lambda = {lam:6g}: validation MSE {err:.4f}")
+    if best is None or err < best[1]:
+        best = (lam, err, model)
+
+lam, val_mse, model = best
+test_mse = mean_squared_error(y_test, model.predict(X_test))   # computed once
+print(f"chosen lambda = {lam}, test MSE = {test_mse:.4f}")
+```
+
+This reproduces the lecture: $\lambda = 0.1$ and a test MSE of $0.0127$. The test MSE is an honest estimate of the error on new data, because the test set played no part in any choice. The validation MSE of the chosen model ($0.0120$) is slightly optimistic: of six candidates we kept the one that happened to do best on these particular $400$ points.
+
+## Diagnosing bias and variance
+
+The lecture's table compares the training error with the validation error. We apply it to three models on the 11-point training set:
+
+```{python}
+for d, lam in [(1, 0), (10, 0), (10, 0.05)]:
+    model = poly_model(d, lam).fit(X_train, y_train)
+    print(f"degree {d:2d}, lambda = {lam:4g}: training MSE {mse(model, x_train, y_train):.4f}, "
+          f"validation MSE {mse(model, x_val, y_val):.4f}")
+```
+
+| model | training error | validation error | diagnosis |
+|:--|:-:|:-:|:--|
+| degree 1 | high ($0.0218$) | high, close to training ($0.0243$) | high bias |
+| degree 10, $\lambda = 0$ | $0$ | much higher ($0.5723$) | high variance |
+| degree 10, $\lambda = 0.05$ | low ($0.0077$) | low ($0.0120$) | just right |
+
+"High" means high compared with what is achievable. Here we know the noise level, $0.01$. In practice we compare with human performance, with a simple baseline, or with other models.
+
+### Learning curves
+
+A **learning curve** plots the training and validation errors against the size $m$ of the training set. It tells us whether more data would help. For each size we draw $30$ training sets, fit the model, and take the median of the errors (the median is not thrown off by the occasional wild degree-10 fit). To measure the validation error accurately, we use a large validation set of $5000$ points.
+
+```{python}
+x_big_val, y_big_val = make_regression_data(5000, seed=50)
+sizes = [15, 20, 30, 50, 80, 120, 200]
+
+def learning_curve(degree, n_repeats=30):
+    """Median training and validation MSE over n_repeats training sets of each size."""
+    train_err = np.zeros((n_repeats, len(sizes)))
+    val_err = np.zeros((n_repeats, len(sizes)))
+    for r in range(n_repeats):
+        for k, m in enumerate(sizes):
+            x, y = make_regression_data(m, seed=100 * m + r)      # a new training set of size m
+            model = poly_model(degree).fit(x.reshape(-1, 1), y)
+            train_err[r, k] = mse(model, x, y)
+            val_err[r, k] = mse(model, x_big_val, y_big_val)
+    return np.median(train_err, axis=0), np.median(val_err, axis=0)
+
+fig, ax = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
+for a, degree, title in [(ax[0], 1, 'degree 1: high bias'), (ax[1], 10, 'degree 10: high variance')]:
+    tr, va = learning_curve(degree)
+    print(f"degree {degree:2d}, m = {sizes[-1]}: training MSE {tr[-1]:.4f}, validation MSE {va[-1]:.4f}")
+    a.semilogy(sizes, tr, 'bo-', label='training error')
+    a.semilogy(sizes, va, 'ro-', label='validation error')
+    a.axhline(NOISE ** 2, color='k', ls=':', lw=1)
+    a.set(xlabel='training-set size $m$', ylabel='MSE (log scale)', title=title)
+    a.legend()
+plt.show()
+```
+
+- **High bias** (degree 1): the two curves meet quickly and level off at about $0.023$, more than twice the noise level. More data does not help; a more flexible model does.
+- **High variance** (degree 10): for small $m$ the validation error is many times the training error. The gap closes as $m$ grows, and at $m = 200$ both errors are close to the noise level. More data helps.
+
+## Cross-validation
+
+With little data, setting aside a validation set is expensive. **$k$-fold cross-validation** splits the training data into $k$ parts (folds), uses each fold once as the validation set and the other $k - 1$ folds for training, and averages the $k$ validation errors. Suppose that all we have for training and model selection are $30$ examples; the $400$ test points stay aside.
+
+### By hand
+
+```{python}
+x30, y30 = make_regression_data(30, seed=41)
+k = 5
+folds = np.array_split(np.random.default_rng(0).permutation(30), k)   # k arrays of 6 indices
+
+def cv_mse(model, x, y, folds):
+    """k-fold cross-validation: the average validation MSE when each fold is held out once."""
+    errors = []
+    for i in range(len(folds)):
+        val_idx = folds[i]
+        train_idx = np.concatenate([folds[j] for j in range(len(folds)) if j != i])
+        model.fit(x[train_idx].reshape(-1, 1), y[train_idx])
+        errors.append(mse(model, x[val_idx], y[val_idx]))
+    return np.mean(errors)
+
+cv_errors = [cv_mse(poly_model(d), x30, y30, folds) for d in range(1, 9)]
+for d, err in enumerate(cv_errors, start=1):
+    print(f"degree {d}: 5-fold CV MSE {err:.4f}")
+```
+
+Cross-validation picks degree $2$ (CV MSE $0.0101$), with degree $3$ close behind. Every one of the $30$ examples is used both for training and for validation, but never in the same fit.
+
+### With scikit-learn
+
+`cross_val_score` does the same loop. It accepts our folds as a list of (training indices, validation indices) pairs. scikit-learn always **maximises** a score, so it reports the **negative** MSE:
+
+```{python}
+splits = [(np.concatenate([folds[j] for j in range(k) if j != i]), folds[i]) for i in range(k)]
+scores = cross_val_score(poly_model(2), x30.reshape(-1, 1), y30, cv=splits,
+                         scoring='neg_mean_squared_error')
+print(f"fold scores: {scores}")
+print(f"CV MSE: {-scores.mean():.4f}")
+```
+
+With the same folds we get exactly the same number as by hand. Normally we let `KFold` make the folds; `shuffle=True` with a fixed `random_state` gives reproducible random folds.
+
+`GridSearchCV` runs cross-validation for every combination of hyperparameters in a grid, keeps the best, and refits it on all the training data. We search the degree and $\lambda$ together. Parameters inside a pipeline are named `<step>__<parameter>`.
+
+```{python}
+cv = KFold(n_splits=5, shuffle=True, random_state=0)
+grid = {'polynomialfeatures__degree': [1, 2, 3, 4, 6, 8, 10],
+        'ridge__alpha': [0.0001, 0.001, 0.01, 0.1, 1, 10]}
+pipe = make_pipeline(PolynomialFeatures(include_bias=False), StandardScaler(), Ridge())
+search = GridSearchCV(pipe, grid, cv=cv, scoring='neg_mean_squared_error').fit(x30.reshape(-1, 1), y30)
+print(f"best: {search.best_params_}, CV MSE {-search.best_score_:.4f}")
+print(f"test MSE of the chosen model (computed once): {mse(search.best_estimator_, x_test, y_test):.4f}")
+```
+
+The search chooses degree $2$ with almost no regularisation, as our own cross-validation did. Its test MSE, $0.0103$, is close to the noise level.
+
+For ridge regression with a fixed degree, `RidgeCV` is a fast shortcut: by default it computes the **leave-one-out** error ($k = m$) for all candidates at once, with a formula instead of $m$ separate fits.
+
+```{python}
+ridge_cv = make_pipeline(PolynomialFeatures(10, include_bias=False), StandardScaler(),
+                         RidgeCV(alphas=np.logspace(-4, 2, 25))).fit(x30.reshape(-1, 1), y30)
+print(f"degree 10: lambda chosen by leave-one-out CV = {ridge_cv[-1].alpha_:.3g}")
+```
+
+For logistic regression, `LogisticRegressionCV` searches over $C = 1/\lambda$. We apply it to the degree-8 model of Lab 3.3 and score the candidates with the cross-entropy (`neg_log_loss`). The two extra arguments only silence warnings about changes in scikit-learn 1.10.
+
+```{python}
+X_c, y_c = make_classification_data()
+X_c_new, y_c_new = make_classification_data(m=1000, seed=4)
+clf = make_pipeline(PolynomialFeatures(8, include_bias=False), StandardScaler(),
+                    LogisticRegressionCV(Cs=np.logspace(-3, 3, 13), cv=5, scoring='neg_log_loss',
+                                         max_iter=20_000, l1_ratios=(0.0,), use_legacy_attributes=False))
+clf.fit(X_c, y_c)
+C_best = clf[-1].C_
+print(f"chosen C = {C_best:g}, i.e. lambda = {1 / C_best:g}")
+print(f"accuracy on new data: {np.mean(clf.predict(X_c_new) == y_c_new):.3f}")
+```
+
+Cross-validation chooses $C = 1$, i.e. the lecture's $\lambda = 1$. The accuracy on new data, $85.0\%$, is practically that of the $\lambda = 1$ model in Lab 3.3.
+
+## Real data: the diabetes data
+
+We finish with the diabetes data of Lecture 1 (Lab 1.5): $442$ patients, $10$ features, and a measure of disease progression after one year. We keep the test set of Lab 1.5 aside and choose the model on the training set by $5$-fold cross-validation. First, polynomial features **without** regularisation:
+
+```{python}
+diabetes = load_diabetes(scaled=False)
+X_tr, X_te, y_tr, y_te = train_test_split(diabetes.data, diabetes.target, test_size=0.2, random_state=1)
+print(f"training set {X_tr.shape}, test set {X_te.shape}")
+
+for degree in [1, 2, 3]:
+    plain = make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(),
+                          LinearRegression())
+    cv_r2 = cross_val_score(plain, X_tr, y_tr, cv=cv, scoring='r2').mean()
+    plain.fit(X_tr, y_tr)
+    print(f"degree {degree}: {plain[0].n_output_features_:3d} features, "
+          f"training R2 {plain.score(X_tr, y_tr):.3f}, CV R2 {cv_r2:.3f}")
+```
+
+More features always raise the training $R^2$, but the cross-validated $R^2$ falls from $0.491$ to $0.314$ for degree 2 ($65$ features) and becomes hugely negative for degree 3 ($285$ features for about $282$ training examples per fold): severe overfitting. Now with `Ridge`, choosing $\lambda$ for each degree by cross-validation:
+
+```{python}
+searches = {}
+for degree in [1, 2, 3]:
+    pipe = make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(), Ridge())
+    s = GridSearchCV(pipe, {'ridge__alpha': np.logspace(-2, 4, 25)}, cv=cv,
+                     scoring='neg_mean_squared_error').fit(X_tr, y_tr)
+    std_err = s.cv_results_['std_test_score'][s.best_index_] / np.sqrt(cv.n_splits)
+    searches[degree] = (s, -s.best_score_, std_err)
+    print(f"degree {degree}: lambda = {s.best_params_['ridge__alpha']:7.3f}, "
+          f"CV MSE {-s.best_score_:6.0f} +- {std_err:.0f}")
+```
+
+Regularisation rescues the polynomial models: their CV MSE is now about as good as that of degree 1. The differences between the three degrees, however, are smaller than the uncertainty of the CV estimates (the standard error over the $5$ folds, shown after $\pm$). With other random folds, a different degree wins (Challenge 5). A common rule in such cases is the **one-standard-error rule**: choose the **simplest** model whose CV error is within one standard error of the best.
+
+```{python}
+best_mse, best_se = min((v[1], v[2]) for v in searches.values())
+chosen = min(d for d, v in searches.items() if v[1] <= best_mse + best_se)
+final = searches[chosen][0].best_estimator_          # refitted on the whole training set
+print(f"chosen: degree {chosen}, lambda = {final[-1].alpha:.3f}")
+
+y_pred = final.predict(X_te)                         # the test set, used once
+print(f"test R2 = {final.score(X_te, y_te):.3f}, test RMSE = {root_mean_squared_error(y_te, y_pred):.1f}, "
+      f"CV RMSE = {np.sqrt(searches[chosen][1]):.1f}")
+```
+
+The rule chooses degree 1 with $\lambda = 17.8$: linear regression with a little regularisation. Its test RMSE ($55.0$) is close to the cross-validated estimate ($54.2$), so the estimate was honest. With $353$ patients and $10$ features, plain linear regression hardly overfits, and the extra polynomial features do not pay off; the test $R^2$ is about the same as in Lab 1.5. That is a useful result too: cross-validation protected us from a more complex model that looks better only on the training data.
+
+## Challenges
+
+1. Repeat the degree selection with $\lambda = 0.05$ for every degree. Which degree is best now, and how flat is the validation curve?
+2. Compute the validation error of the lecture's coarse grid, $\lambda \in \{0.0001, \dots, 10\}$, with $50$ training sets of $11$ points (`grid=True`, seeds $100$ to $149$). How often is $\lambda = 0.1$ chosen?
+3. Plot learning curves for degree 10 with $\lambda = 0.05$. How do they differ from those with $\lambda = 0$?
+4. Implement leave-one-out cross-validation with `cv_mse` (one fold per example) for degree 10 on the $30$ examples, for $\lambda = 0.01, 0.1, 1$. Does your choice agree with `RidgeCV`?
+5. Rerun the diabetes search with `KFold(5, shuffle=True, random_state=r)` for $r = 1, 2, 3$. Which degree has the lowest CV MSE each time? Does the one-standard-error rule still choose degree 1?
+6. You try $100$ values of $\lambda$ and report the lowest **validation** error as the expected error on new data. Why is this optimistic? What should you report instead?
+
+## Summary
+
+- Hyperparameters ($\lambda$, the degree) are chosen on a **validation set** or by **cross-validation**, never on the test set. The test set is used once, at the very end, for an honest estimate.
+- **Validation curves**: the training error always falls as the model becomes more flexible; the validation error has a minimum (here degree $2$ and $\lambda \approx 0.05$, as in the lecture).
+- **Diagnosis**: high training and validation errors mean high bias; a low training error with a much higher validation error means high variance.
+- **Learning curves**: with high bias the curves meet early at a high error, and more data does not help; with high variance there is a gap that closes with more data.
+- **$k$-fold cross-validation** uses every example for training and for validation. In scikit-learn: `cross_val_score`, `GridSearchCV`, `RidgeCV`, `LogisticRegressionCV`. scikit-learn reports negative errors as scores.
+- CV estimates are noisy. When candidates differ by less than about one standard error, prefer the simplest.
+
+**Next (Lecture 4):** support vector machines, a classifier built on the idea of the largest margin, with its own regularisation parameter $C$.

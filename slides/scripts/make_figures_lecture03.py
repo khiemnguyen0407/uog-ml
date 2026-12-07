@@ -172,11 +172,23 @@ def make_regression_data(m, seed, grid=False):
 X_TRAIN, Y_TRAIN = make_regression_data(11, seed=5, grid=True)      # the small training set of the slides
 
 
+def least_squares():
+    """Exact (unregularised) least squares.
+
+    Since scikit-learn 1.9, LinearRegression() discards singular values below tol=1e-6 by default, so the
+    degree-10 fit no longer passes through the 11 training points (largest weight about 2e3 instead of 1e6).
+    tol=0 restores the exact solution; older versions have no tol parameter and are exact anyway."""
+    try:
+        return LinearRegression(tol=0)
+    except TypeError:
+        return LinearRegression()
+
+
 def poly_model(degree, lam=0.0):
     """Polynomial features -> standardisation -> (regularised) least squares.
 
     lam is the lambda of the lecture; Ridge(alpha=lam) minimises the same cost (up to the factor 2m)."""
-    reg = LinearRegression() if lam == 0 else Ridge(alpha=lam)
+    reg = least_squares() if lam == 0 else Ridge(alpha=lam)
     return make_pipeline(PolynomialFeatures(degree, include_bias=False), StandardScaler(), reg)
 
 

@@ -497,7 +497,7 @@ Both are strong baselines. With a moderate number of examples and nonlinear stru
 - **Soft margin**: slack $\xi_i$ with price $C$; box constraints $0 \le \alpha_i \le C$; equivalently **hinge loss + L2 regularisation**, $\lambda = 1/C$.
 - **Kernels**: replace $\mathbf x\cdot\mathbf z$ by $K(\mathbf x, \mathbf z)$; the RBF kernel gives flexible boundaries; tune $C$ and $\gamma$ by cross-validation.
 
-**Next lecture**: PyTorch, the tool for building and training neural networks.
+**Next lecture**: neural networks, which learn their own features in layers and are trained by backpropagation.
 
 ## Check your understanding
 

@@ -1,0 +1,314 @@
+---
+title: "Self-study Lab 4.4: Kernels and SVMs in Practice"
+subtitle: "Lecture 4: Support vector machines"
+---
+
+## Objectives
+
+In this lab you will
+
+- check the kernel trick numerically for the kernels $(\mathbf x\cdot\mathbf z)^2$ and $(1 + xz)^2$;
+- compute the RBF kernel matrix, check it against scikit-learn, and see how $\gamma$ shapes it;
+- solve the kernelised dual on the moons data yourself, and reproduce the decision function of `SVC(kernel="rbf")`;
+- compare the linear and the RBF kernel, and see how $C$ and $\gamma$ shape the decision boundary;
+- choose $C$ and $\gamma$ by cross-validation, with feature scaling in a pipeline;
+- compare SVMs with logistic regression on real data, and measure how the training time grows with $m$.
+
+## Tools
+
+```{python}
+import math
+import time
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.optimize import minimize
+from sklearn.datasets import load_breast_cancer, load_digits, make_moons
+from sklearn.linear_model import LogisticRegression, SGDClassifier
+from sklearn.metrics.pairwise import rbf_kernel
+from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
+
+def plot_regions(ax, decision_fn, X, y, lim_x, lim_y, title=None, margins=False):
+    """Colour the plane by the sign of decision_fn (red: +1, blue: -1) and plot the data."""
+    g1, g2 = np.meshgrid(np.linspace(*lim_x, 250), np.linspace(*lim_y, 250))
+    F = decision_fn(np.column_stack([g1.ravel(), g2.ravel()])).reshape(g1.shape)
+    ax.contourf(g1, g2, F, levels=[-1e9, 0, 1e9], colors=['tab:blue', 'tab:red'], alpha=0.15)
+    ax.contour(g1, g2, F, levels=[-1, 0, 1] if margins else [0], colors='k',
+               linestyles=['--', '-', '--'] if margins else ['-'], linewidths=1)
+    ax.scatter(X[y == 1, 0], X[y == 1, 1], marker='x', c='r', s=20)
+    ax.scatter(X[y == -1, 0], X[y == -1, 1], marker='o', facecolor='none', edgecolor='b', s=20)
+    ax.set(xlim=lim_x, ylim=lim_y, xticks=[], yticks=[])
+    if title:
+        ax.set_title(title, fontsize=10)
+```
+
+`plot_regions` takes any function that returns a score $f(\mathbf x)$ for every row of its input: a model's `decision_function` or our own.
+
+## The kernel trick
+
+The lecture's example: for $\mathbf x, \mathbf z \in \mathbb R^2$, $K(\mathbf x, \mathbf z) = (\mathbf x\cdot\mathbf z)^2$ equals $\Phi(\mathbf x)\cdot\Phi(\mathbf z)$ with $\Phi(\mathbf x) = \big(x_1^2,\ \sqrt2\,x_1x_2,\ x_2^2\big)$. We check it for all pairs of five random points at once: the matrix of kernel values must equal the Gram matrix of the features.
+
+```{python}
+def phi2(X):
+    """Feature map of K(x, z) = (x.z)^2 for every row of X (shape (m, 2)); returns shape (m, 3)."""
+    return np.column_stack([X[:, 0]**2, np.sqrt(2) * X[:, 0] * X[:, 1], X[:, 1]**2])
+
+rng = np.random.default_rng(0)
+P = rng.normal(size=(5, 2))                       # five random points in R^2
+K_trick = (P @ P.T)**2                            # kernel: one dot product, one square
+K_features = phi2(P) @ phi2(P).T                  # dot products of the mapped points
+print(f"largest difference: {np.max(np.abs(K_trick - K_features)):.1e}")
+
+# Question 5 of the lecture: K(x, z) = (1 + x z)^2 for scalars, Phi(x) = (1, sqrt(2) x, x^2)
+x = rng.normal(size=5)
+Phi = np.column_stack([np.ones(5), np.sqrt(2) * x, x**2])          # shape (5, 3)
+print(f"largest difference: {np.max(np.abs((1 + np.outer(x, x))**2 - Phi @ Phi.T)):.1e}")
+print(f"degree-3 monomials of 100 features: {math.comb(102, 3):,}")
+```
+
+Both kernels agree with their feature maps up to rounding. The saving is small in two dimensions, but with $n = 100$ features the cubic kernel $(\mathbf x\cdot\mathbf z)^3$ would need $171{,}700$ features, as on the slide, while the kernel itself costs one dot product of length $100$.
+
+## The moons data
+
+We use the lecture's data: $200$ points in two interleaved half-moons, of which $30\%$ are held back for testing. We convert the labels to $\pm1$.
+
+```{python}
+X, y01 = make_moons(n_samples=200, noise=0.2, random_state=0)
+y = 2 * y01 - 1                                   # labels -1, +1
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+print(f"training set {X_train.shape}, test set {X_test.shape}")
+
+lim_x, lim_y = (-1.6, 2.6), (-1.2, 1.7)
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.8), constrained_layout=True)
+for a, kernel, name in zip(ax, ["linear", "rbf"], ["linear", "RBF"]):
+    model = SVC(kernel=kernel, C=1.0).fit(X_train, y_train)          # default gamma="scale"
+    plot_regions(a, model.decision_function, X_train, y_train, lim_x, lim_y,
+                 title=f'{name} kernel: training accuracy {model.score(X_train, y_train):.1%}, '
+                       f'test {model.score(X_test, y_test):.1%}')
+plt.show()
+```
+
+This reproduces the lecture's figure: the linear kernel cannot follow the moons (test accuracy $85.0\%$), the RBF kernel can ($96.7\%$). Both models use the defaults $C = 1$ and `gamma="scale"`, i.e. $\gamma = 1/(n\cdot\operatorname{Var}(\mathbf X))$ for $n$ features.
+
+The RBF kernel uses distances, so the features should be on similar scales (Lecture 1). From now on we scale them, as on the slides on $C$ and $\gamma$, with statistics from the training data only:
+
+```{python}
+scaler = StandardScaler().fit(X_train)
+Xs_train, Xs_test = scaler.transform(X_train), scaler.transform(X_test)
+```
+
+## The RBF kernel matrix
+
+The Gaussian kernel is $K(\mathbf x, \mathbf z) = \exp\big(-\gamma\|\mathbf x - \mathbf z\|^2\big)$. For all pairs of rows of two matrices, we expand $\|\mathbf a - \mathbf b\|^2 = \|\mathbf a\|^2 + \|\mathbf b\|^2 - 2\,\mathbf a\cdot\mathbf b$, so that one matrix product does most of the work:
+
+```{python}
+def rbf_kernel_matrix(A, B, gamma):
+    """K_ij = exp(-gamma ||a_i - b_j||^2) for the rows of A (shape (m, n)) and B (shape (k, n))."""
+    sq_dist = np.sum(A**2, axis=1)[:, None] + np.sum(B**2, axis=1)[None, :] - 2 * A @ B.T   # (m, k)
+    return np.exp(-gamma * np.maximum(sq_dist, 0))   # clip tiny negative rounding errors
+
+K = rbf_kernel_matrix(Xs_train, Xs_train, gamma=1.0)                  # shape (140, 140)
+print(f"K.shape = {K.shape}, largest difference to scikit-learn: "
+      f"{np.max(np.abs(K - rbf_kernel(Xs_train, Xs_train, gamma=1.0))):.1e}")
+print(f"diagonal all 1: {np.allclose(np.diag(K), 1)}, symmetric: {np.allclose(K, K.T)}, "
+      f"smallest eigenvalue: {np.linalg.eigvalsh(K).min():.1e}")
+```
+
+Every point is perfectly similar to itself ($K_{ii} = 1$), and the matrix is symmetric. Its eigenvalues are non-negative up to rounding: a valid kernel matrix is **positive semidefinite**, like a Gram matrix $\mathbf X\mathbf X^{\top}$, which keeps the dual problem convex.
+
+```{python}
+order = np.lexsort((Xs_train[:, 0], y_train))     # sort by class, then by x1
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.6), constrained_layout=True)
+for a, gamma in zip(ax, [0.1, 1, 10]):
+    im = a.imshow(rbf_kernel_matrix(Xs_train[order], Xs_train[order], gamma), vmin=0, vmax=1,
+                  cmap='viridis')
+    a.set(title=f'$\\gamma = {gamma:g}$', xticks=[], yticks=[])
+fig.colorbar(im, ax=ax, shrink=0.8, label='$K(\\mathbf{x}^{(i)}, \\mathbf{x}^{(j)})$')
+plt.show()
+```
+
+The points are sorted by class, so the two diagonal blocks hold the pairs from the same class. With $\gamma = 0.1$ almost all pairs look similar; with $\gamma = 10$ every point is similar only to itself and its nearest neighbours, and the matrix approaches the identity. The parameter $\gamma$ sets the width of the "bumps" from which the RBF decision function is built.
+
+## The kernelised dual
+
+In the soft-margin dual of Lab 4.3, the data appeared only through the dot products $\mathbf x^{(i)}\cdot\mathbf x^{(j)}$. We replace them by $K(\mathbf x^{(i)}, \mathbf x^{(j)})$: the matrix becomes $Q_{ij} = y^{(i)}y^{(j)}K_{ij}$, and nothing else changes. Without a weight vector $\mathbf w$, the decision function and $b$ are written with the kernel too:
+$$
+f(\mathbf x) = \sum_{i=1}^{m}\alpha_i y^{(i)}K(\mathbf x^{(i)}, \mathbf x) + b,
+\qquad
+b = y^{(s)} - \sum_{i=1}^{m}\alpha_i y^{(i)}K(\mathbf x^{(i)}, \mathbf x^{(s)}) \quad\text{for free support vectors } s .
+$$
+
+```{python}
+def solve_kernel_dual(K, y, C):
+    """Soft-margin dual for a kernel matrix K (shape (m, m)); returns alpha, shape (m,)."""
+    m = len(y)
+    Q = np.outer(y, y) * K                               # Q_ij = y_i y_j K_ij
+    con = {"type": "eq", "fun": lambda a: a @ y, "jac": lambda a: y.astype(float)}
+    res = minimize(lambda a: 0.5 * a @ Q @ a - a.sum(), x0=np.zeros(m),
+                   jac=lambda a: Q @ a - 1, method="SLSQP", bounds=[(0, C)] * m,
+                   constraints=[con], options={"ftol": 1e-12, "maxiter": 1000})
+    return res.x
+
+C, gamma = 1.0, 1.0
+t0 = time.perf_counter()
+alpha = solve_kernel_dual(K, y_train, C)              # 140 unknowns
+print(f"SLSQP time: {time.perf_counter() - t0:.2f} s")
+
+sv = alpha > 1e-5 * C
+free = sv & (alpha < (1 - 1e-5) * C)
+b = np.mean(y_train[free] - K[free] @ (alpha * y_train))
+
+def decision(X_new):
+    """Our decision function f(x) = sum_i alpha_i y_i K(x_i, x) + b, for every row of X_new."""
+    return rbf_kernel_matrix(X_new, Xs_train, gamma) @ (alpha * y_train) + b
+
+svm = SVC(kernel="rbf", C=C, gamma=gamma).fit(Xs_train, y_train)
+print(f"ours:         {sv.sum()} support vectors ({free.sum()} free), b = {b:.4f}")
+print(f"scikit-learn: {len(svm.support_)} support vectors, b = {svm.intercept_[0]:.4f}, "
+      f"same ones: {np.array_equal(np.flatnonzero(sv), np.sort(svm.support_))}")
+print(f"largest difference of f on the test set: "
+      f"{np.max(np.abs(decision(Xs_test) - svm.decision_function(Xs_test))):.1e}")
+print(f"test accuracy: ours {np.mean(np.sign(decision(Xs_test)) == y_test):.3f}, "
+      f"scikit-learn {svm.score(Xs_test, y_test):.3f}")
+```
+
+Our solution has the same $45$ support vectors as `SVC`, the same $b$, and a decision function that agrees to within scikit-learn's tolerance; both reach a test accuracy of $98.3\%$.
+
+```{python}
+fig, ax = plt.subplots(figsize=(5.5, 4.5), constrained_layout=True)
+plot_regions(ax, decision, Xs_train, y_train, (-2.3, 2.5), (-2.4, 2.4), margins=True,
+             title='our RBF SVM: $f = 0$ (solid), $f = \\pm 1$ (dashed)')
+ax.scatter(Xs_train[sv, 0], Xs_train[sv, 1], s=90, facecolor='none', edgecolor='g', lw=1,
+           label=f'{sv.sum()} support vectors')
+ax.legend(loc='lower left', fontsize=9)
+plt.show()
+```
+
+The boundary is curved, but the margins still behave as in Labs 4.2 and 4.3: the support vectors lie on or inside the dashed curves $f = \pm 1$, and all other points lie outside them.
+
+## Choosing $C$ and $\gamma$
+
+The lecture's figure shows six combinations of $C$ and $\gamma$ on the scaled data:
+
+```{python}
+fig, ax = plt.subplots(2, 3, figsize=(11, 6.5), constrained_layout=True)
+for r, C_k in enumerate([0.1, 100]):
+    for c, gamma_k in enumerate([0.1, 1, 10]):
+        model = SVC(kernel="rbf", C=C_k, gamma=gamma_k).fit(Xs_train, y_train)
+        acc_train, acc_test = model.score(Xs_train, y_train), model.score(Xs_test, y_test)
+        print(f"C = {C_k:5g}, gamma = {gamma_k:4g}: training accuracy {acc_train:.3f}, "
+              f"test {acc_test:.3f}, {len(model.support_):3d} support vectors")
+        plot_regions(ax[r, c], model.decision_function, Xs_train, y_train, (-2.3, 2.5), (-2.4, 2.4),
+                     title=f'$C = {C_k:g}$, $\\gamma = {gamma_k:g}$: train {acc_train:.1%}, test {acc_test:.1%}')
+plt.show()
+```
+
+- A small $\gamma$ gives wide bumps and a smooth boundary; with $C = 0.1$ and $\gamma = 0.1$ the model is almost linear and underfits.
+- A large $\gamma$ gives narrow bumps. With $C = 100$ and $\gamma = 10$ the model draws islands around single points: training accuracy $99.3\%$, test $95.0\%$, as on the slide. It overfits.
+- With $C = 0.1$ and $\gamma = 10$, the training accuracy drops to $67.9\%$: narrow bumps with a strong penalty barely move the decision function away from $b$.
+
+We choose both parameters together by 5-fold cross-validation (Lecture 3), as on the slide. The pipeline learns the scaling inside each fold, so the validation folds stay unseen:
+
+```{python}
+model = make_pipeline(StandardScaler(), SVC(kernel="rbf"))
+param_grid = {"svc__C": [0.1, 1, 10, 100], "svc__gamma": [0.01, 0.1, 1, 10]}
+grid = GridSearchCV(model, param_grid, cv=5)
+grid.fit(X_train, y_train)                         # raw features: the pipeline scales them
+
+scores = pd.DataFrame(grid.cv_results_).pivot(index="param_svc__C", columns="param_svc__gamma",
+                                              values="mean_test_score")
+print(f"mean cross-validation accuracy (rows: C, columns: gamma):\n{scores.round(3)}")
+print(f"best parameters: {grid.best_params_}, cross-validation accuracy {grid.best_score_:.3f}")
+print(f"test accuracy of the refitted best model: {grid.score(X_test, y_test):.3f}")
+```
+
+The search reproduces the slide: $C = 1$ and $\gamma = 1$, with a test accuracy of $0.983$. This is exactly the model whose dual we solved ourselves above. The test set is used once, at the very end; the choice itself relies on cross-validation only.
+
+## SVM or logistic regression?
+
+We compare logistic regression (Lecture 2) with a linear and an RBF SVM, all with default parameters and scaled features, on two of scikit-learn's bundled data sets:
+
+- the breast-cancer data with all $30$ features (two classes, as in Lab 2.3, with the same split);
+- the handwritten digits: $8 \times 8$ images with $64$ pixel features and $10$ classes. For more than two classes, `SVC` trains one SVM for every pair of classes.
+
+```{python}
+cancer, digits = load_breast_cancer(), load_digits()
+datasets = {"breast cancer": (cancer.data, 1 - cancer.target),       # 1 = malignant, as in Lab 2.3
+            "digits": (digits.data, digits.target)}
+classifiers = {"logistic regression": LogisticRegression(max_iter=1000),
+               "linear SVM": SVC(kernel="linear"),
+               "RBF SVM": SVC(kernel="rbf")}
+for d_name, (X_d, y_d) in datasets.items():
+    X_tr, X_te, y_tr, y_te = train_test_split(X_d, y_d, test_size=0.25, random_state=0, stratify=y_d)
+    for c_name, clf in classifiers.items():
+        model = make_pipeline(StandardScaler(), clf).fit(X_tr, y_tr)
+        errors = np.sum(model.predict(X_te) != y_te)
+        print(f"{d_name:13s} {c_name:19s}: test accuracy {model.score(X_te, y_te):.3f} "
+              f"({errors:2d} errors in {len(y_te)})")
+```
+
+- On the breast-cancer data, logistic regression reaches $98.6\%$, as in Lab 2.3, and beats both SVMs by a few test examples. The classes are almost linearly separable in $30$ dimensions, so the flexible RBF kernel has nothing to gain.
+- On the digits, the RBF SVM is best ($98.2\%$ against $96.9\%$ for logistic regression): the classes have a nonlinear structure that the kernel can follow.
+- Neither model wins everywhere: both are strong baselines, and only a validation set or cross-validation can tell which one suits a problem. Tuning $C$ and $\gamma$ (Challenge 4) may change the ranking.
+
+## Training time grows with $m$
+
+The dual has one unknown per example, and its matrix $Q$ has $m^2$ entries, so the training time of a kernel SVM grows at least quadratically with $m$. We time `SVC` on larger and larger moons data and compare with `SGDClassifier(loss="hinge")`, the linear SVM trained by stochastic subgradient descent (Lab 4.3):
+
+```{python}
+def fit_time(model, X, y, repeats=5):
+    """Shortest of a few training times, in seconds."""
+    times = []
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        model.fit(X, y)
+        times.append(time.perf_counter() - t0)
+    return min(times)
+
+sizes = [1000, 2000, 4000, 8000]
+t_svc, t_sgd = [], []
+for m in sizes:
+    X_m, y_m = make_moons(n_samples=m, noise=0.3, random_state=0)
+    t_svc.append(fit_time(SVC(kernel="rbf", C=1, gamma=1), X_m, y_m))
+    t_sgd.append(fit_time(SGDClassifier(loss="hinge", random_state=0), X_m, y_m))
+    print(f"m = {m:5d}: SVC (RBF) {1000 * t_svc[-1]:7.1f} ms, SGDClassifier {1000 * t_sgd[-1]:5.1f} ms")
+p_svc = np.polyfit(np.log(sizes), np.log(t_svc), 1)[0]          # slope on the log-log plot
+p_sgd = np.polyfit(np.log(sizes), np.log(t_sgd), 1)[0]
+print(f"fitted exponent p in time ~ m^p: SVC {p_svc:.2f}, SGDClassifier {p_sgd:.2f}")
+
+fig, ax = plt.subplots(figsize=(5.5, 3.8), constrained_layout=True)
+ax.loglog(sizes, t_svc, 'ro-', label='SVC, RBF kernel')
+ax.loglog(sizes, t_sgd, 'bs-', label='SGDClassifier, hinge loss')
+ax.loglog(sizes, t_svc[0] * (np.array(sizes) / sizes[0])**2, 'k--', lw=1, label='$\\propto m^2$')
+ax.set(xlabel='number of training examples $m$', ylabel='training time (s)')
+ax.legend()
+ax.grid(True)
+plt.show()
+```
+
+The exact times depend on the computer and change from run to run, but the trend does not. On a log-log plot, a power law $t \propto m^p$ is a straight line with slope $p$. For the kernel SVM, the fitted exponent is close to $2$: the training time grows about quadratically in $m$, as stated in the lecture. (For small $m$, fixed overheads weigh more, so for larger data sets the growth is, if anything, faster.) For SGD, the exponent is below $1$: its time grows at most linearly. For hundreds of thousands of examples, use `LinearSVC` or `SGDClassifier`, or a neural network (Lecture 5).
+
+## Challenges
+
+1. For $\mathbf x, \mathbf z \in \mathbb R^2$, find a feature map $\Phi$ with six components such that $(1 + \mathbf x\cdot\mathbf z)^2 = \Phi(\mathbf x)\cdot\Phi(\mathbf z)$, and check it numerically as above.
+2. Solve the kernelised dual on the scaled moons with the polynomial kernel $K(\mathbf x, \mathbf z) = (1 + \mathbf x\cdot\mathbf z)^3$, and compare the decision function with `SVC(kernel="poly", degree=3, gamma=1, coef0=1)`.
+3. Repeat the grid search without the `StandardScaler`. Does scaling matter for the moons? Then compare `SVC(kernel="rbf")` with and without scaling on the breast-cancer data. Why is the difference so much larger there?
+4. Tune $C$ and $\gamma$ for the breast-cancer data with `GridSearchCV`. Does the tuned RBF SVM beat logistic regression on the test set? Is a difference of two or three test examples out of $143$ meaningful?
+5. For the digits, how many binary SVMs does `SVC` train? Check your answer with the shape of `dual_coef_` of the fitted model.
+6. Add $m = 16\,000$ to the timing experiment. How long does `SVC` take, and how does this compare with your prediction from the $m^2$ trend?
+
+## Summary
+
+- Kernel trick: $K(\mathbf x, \mathbf z) = \Phi(\mathbf x)\cdot\Phi(\mathbf z)$, computed without $\Phi$. A kernel matrix is symmetric and positive semidefinite, so the dual stays a convex quadratic programme.
+- RBF kernel $\exp(-\gamma\|\mathbf x - \mathbf z\|^2)$: small $\gamma$ gives wide bumps and smooth boundaries, large $\gamma$ narrow bumps and islands. Scale the features first.
+- The kernelised dual is the soft-margin dual with $Q_{ij} = y^{(i)}y^{(j)}K_{ij}$; the decision function is $f(\mathbf x) = \sum_i\alpha_i y^{(i)}K(\mathbf x^{(i)}, \mathbf x) + b$, a sum over the support vectors.
+- Choose $C$ and $\gamma$ together by cross-validation, with `make_pipeline(StandardScaler(), SVC())` and `GridSearchCV`; on the moons, $C = 1$, $\gamma = 1$ gives a test accuracy of $98.3\%$.
+- Logistic regression and SVMs are both strong baselines: the RBF SVM wins on nonlinear problems of moderate size, logistic regression gives probabilities and scales to huge data sets.
+- Training a kernel SVM takes at least quadratic time in $m$; for large data sets use a linear SVM trained by SGD.
+
+**Next (Lecture 5):** neural networks, which learn their own features from the data instead of relying on a fixed kernel.

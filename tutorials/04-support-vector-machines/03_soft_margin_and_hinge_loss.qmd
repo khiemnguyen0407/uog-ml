@@ -1,0 +1,339 @@
+---
+title: "Self-study Lab 4.3: The Soft Margin and the Hinge Loss"
+subtitle: "Lecture 4: Support vector machines"
+---
+
+## Objectives
+
+In this lab you will
+
+- solve the soft-margin dual problem with the box constraints $0 \le \alpha_i \le C$, and compare with `SVC(kernel="linear", C=1)`;
+- sort the training points into three kinds by their multipliers, compute the slacks $\xi_i$, and check complementary slackness;
+- compute $b$ from the free support vectors, and see what to do when there are none;
+- see how $C$ controls the width of the margin and the number of support vectors;
+- train the same SVM by subgradient descent on the hinge loss, and compare with `SVC` and `SGDClassifier`;
+- compare the hinge loss with the logistic loss of Lecture 2.
+
+## Tools
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import minimize
+from sklearn.datasets import make_blobs
+from sklearn.linear_model import LogisticRegression, SGDClassifier
+from sklearn.svm import SVC
+
+np.set_printoptions(precision=3, suppress=True)   # print arrays with 3 decimals, no e-notation
+
+def solve_dual(X, y, C=None):
+    """SVM dual with SLSQP: hard margin for C=None, soft margin (0 <= alpha_i <= C) otherwise."""
+    m = len(y)
+    Q = np.outer(y, y) * (X @ X.T)                      # Q_ij = y_i y_j x_i.x_j, shape (m, m)
+    con = {"type": "eq", "fun": lambda a: a @ y, "jac": lambda a: y.astype(float)}
+    res = minimize(lambda a: 0.5 * a @ Q @ a - a.sum(), x0=np.zeros(m),
+                   jac=lambda a: Q @ a - 1, method="SLSQP", bounds=[(0, C)] * m,
+                   constraints=[con], options={"ftol": 1e-12, "maxiter": 1000})
+    return res.x
+
+def plot_lines(ax, w, b, lim=(-3.2, 3.2)):
+    """The boundary w.x + b = 0 (solid) and the margins w.x + b = +-1 (dashed)."""
+    xs = np.array(lim)
+    for k in [0, 1, -1]:
+        ax.plot(xs, -(w[0] * xs + b - k) / w[1], 'k-' if k == 0 else 'k--', lw=2 if k == 0 else 1)
+    ax.set(xlim=lim, ylim=lim, xlabel='$x_1$', ylabel='$x_2$', aspect='equal')
+
+def plot_data(ax, X, y, s=30):
+    """Red crosses for y = +1, blue circles for y = -1."""
+    ax.scatter(X[y == 1, 0], X[y == 1, 1], marker='x', c='r', s=s, label='$y = +1$')
+    ax.scatter(X[y == -1, 0], X[y == -1, 1], marker='o', facecolor='none', edgecolor='b', s=s,
+               label='$y = -1$')
+```
+
+`solve_dual` is the function of Lab 4.2 with one change: the bounds $0 \le \alpha_i$ have become $0 \le \alpha_i \le C$.
+
+## Overlapping data
+
+We use the lecture's data for the soft margin: two blobs of $40$ points each that overlap, so no line separates them.
+
+```{python}
+X, y01 = make_blobs(n_samples=[40, 40], centers=[[-0.9, -0.7], [0.9, 0.8]], cluster_std=0.85,
+                    random_state=3)
+y = 2 * y01 - 1                                   # labels -1, +1
+m = len(y)
+
+alpha_hard = solve_dual(X, y)                     # hard margin: alpha_i >= 0 only
+print(f"hard-margin dual: largest alpha = {alpha_hard.max():.1e}, "
+      f"dual objective = {alpha_hard.sum() - 0.5 * np.sum(((alpha_hard * y) @ X)**2):.1e}")
+```
+
+The hard-margin problem has no solution here: no $(\mathbf w, b)$ satisfies all constraints $y^{(i)}(\mathbf w\cdot\mathbf x^{(i)} + b) \ge 1$. Its dual objective is unbounded, so SLSQP drives the multipliers towards infinity. (SLSQP even reports success: always check the solution, not only the solver's message.)
+
+## The soft-margin dual
+
+The soft-margin SVM of Lecture 4 allows violations $\xi_i \ge 0$ at the price $C$ each:
+$$
+\min_{\mathbf w, b, \boldsymbol\xi}\ \frac12\|\mathbf w\|^2 + C\sum_{i=1}^{m}\xi_i
+\qquad\text{subject to}\qquad
+y^{(i)}\big(\mathbf w\cdot\mathbf x^{(i)} + b\big) \ge 1 - \xi_i,\quad \xi_i \ge 0 .
+$$
+Its dual is the hard-margin dual with the **box constraints** $0 \le \alpha_i \le C$. We solve it for $C = 1$ and compare with scikit-learn:
+
+```{python}
+C = 1.0
+alpha = solve_dual(X, y, C)
+w = (alpha * y) @ X                               # stationarity: w = sum_i alpha_i y_i x_i
+
+svm = SVC(kernel="linear", C=C).fit(X, y)
+alpha_sk = np.zeros(m)
+alpha_sk[svm.support_] = svm.dual_coef_[0] * y[svm.support_]
+print(f"ours:         w = {w}, margin = {2 / np.linalg.norm(w):.4f}")
+print(f"scikit-learn: w = {svm.coef_[0]}, margin = {2 / np.linalg.norm(svm.coef_[0]):.4f}")
+print(f"largest difference between the multipliers: {np.max(np.abs(alpha - alpha_sk)):.1e}")
+```
+
+The two solutions agree to within scikit-learn's tolerance of $10^{-3}$. We still need $b$; for that, we first look at the multipliers.
+
+## Three kinds of points
+
+Complementary slackness sorts the points by their multiplier: $\alpha_i = 0$ (outside the margin), $0 < \alpha_i < C$ (on the margin, the **free** support vectors) and $\alpha_i = C$ (inside the margin or on the wrong side).
+
+```{python}
+def split_points(alpha, C, tol=1e-5):
+    """Masks of the three kinds of points: alpha_i = 0, 0 < alpha_i < C, alpha_i = C."""
+    at_zero = alpha < tol * C
+    at_C = alpha > (1 - tol) * C
+    return at_zero, ~at_zero & ~at_C, at_C
+
+at_zero, free, at_C = split_points(alpha, C)
+print(f"alpha = 0: {at_zero.sum()}, 0 < alpha < C: {free.sum()}, alpha = C: {at_C.sum()}")
+```
+
+These are the counts on the slide: $58$, $3$ and $19$.
+
+## Computing $b$
+
+A free support vector lies exactly on the margin, $y^{(s)}(\mathbf w\cdot\mathbf x^{(s)} + b) = 1$, so $b = y^{(s)} - \mathbf w\cdot\mathbf x^{(s)}$, as for the hard margin. A point with $\alpha_i = C$ cannot be used: its constraint reads $y^{(i)}f(\mathbf x^{(i)}) = 1 - \xi_i$, and $\xi_i$ is unknown.
+
+If there is no free support vector, the KKT conditions only bound $b$. A point with $\alpha_i = 0$ needs $y^{(i)}(\mathbf w\cdot\mathbf x^{(i)} + b) \ge 1$, a point with $\alpha_i = C$ needs $y^{(i)}(\mathbf w\cdot\mathbf x^{(i)} + b) \le 1$; each inequality gives a lower or an upper bound on $b$, depending on the sign of $y^{(i)}$. LIBSVM, the solver behind `SVC`, then takes the midpoint of the interval.
+
+```{python}
+def intercept(X, y, alpha, w, C, tol=1e-5):
+    """b from the free support vectors; without free ones, the midpoint of the KKT interval."""
+    at_zero, free, at_C = split_points(alpha, C, tol)
+    wx = X @ w                                     # w.x_i, shape (m,)
+    if free.any():
+        return np.mean(y[free] - wx[free])
+    lower = np.concatenate([(1 - wx)[at_zero & (y > 0)], (-1 - wx)[at_C & (y < 0)]])
+    upper = np.concatenate([(1 - wx)[at_C & (y > 0)], (-1 - wx)[at_zero & (y < 0)]])
+    return 0.5 * (lower.max() + upper.min())
+
+print(f"b from each free support vector: {y[free] - X[free] @ w}")
+b = intercept(X, y, alpha, w, C)
+print(f"ours: b = {b:.4f}, scikit-learn: b = {svm.intercept_[0]:.4f}")
+```
+
+All three free support vectors give the same $b$; we average them to reduce rounding errors. We use the second case of `intercept` below, for $C = 0.01$.
+
+## Slacks and complementary slackness
+
+At the optimum each slack is as small as its constraints allow: $\xi_i = \max\big(0,\ 1 - y^{(i)}f(\mathbf x^{(i)})\big)$, with $f(\mathbf x) = \mathbf w\cdot\mathbf x + b$. We compute them, and check the KKT conditions of the soft margin. The multipliers of $\xi_i \ge 0$ are $r_i = C - \alpha_i$, so the two complementary-slackness conditions are $\alpha_i\big[y^{(i)}f(\mathbf x^{(i)}) - 1 + \xi_i\big] = 0$ and $(C - \alpha_i)\,\xi_i = 0$.
+
+```{python}
+yf = y * (X @ w + b)                              # y_i f(x_i), shape (m,)
+xi = np.maximum(0, 1 - yf)                        # slacks, shape (m,)
+
+for name, mask in [("alpha = 0", at_zero), ("0 < alpha < C", free), ("alpha = C", at_C)]:
+    print(f"{name:14s}: {mask.sum():2d} points, y f in [{yf[mask].min():6.3f}, {yf[mask].max():6.3f}], "
+          f"xi in [{xi[mask].min():.3f}, {xi[mask].max():.3f}]")
+print(f"misclassified (xi > 1): {np.sum(xi > 1)}, sum of slacks: {xi.sum():.2f}")
+
+residuals = {
+    "stationarity in w":          np.max(np.abs(w - (alpha * y) @ X)),
+    "stationarity in b":          abs(alpha @ y),
+    "box 0 <= alpha <= C":        max(0.0, -alpha.min(), alpha.max() - C),
+    "alpha (y f - 1 + xi) = 0":   np.max(np.abs(alpha * (yf - 1 + xi))),
+    "(C - alpha) xi = 0":         np.max(np.abs((C - alpha) * xi)),
+}
+for name, value in residuals.items():
+    print(f"  {name:26s} residual {value:.1e}")
+```
+
+- Points with $\alpha_i = 0$ have $y f \ge 1$ and $\xi_i = 0$; free support vectors have $y f = 1$ and $\xi_i = 0$; points with $\alpha_i = C$ have $y f \le 1$ and $\xi_i \ge 0$.
+- $7$ of the $19$ points with $\alpha_i = C$ have $\xi_i > 1$: they are misclassified, as on the slide.
+- Each misclassified point has $\xi_i > 1$, so $\sum_i\xi_i = 17.73$ is an upper bound on the number of training errors.
+- All residuals are tiny: $(C - \alpha_i)\,\xi_i = 0$ says that a point with a positive slack must have $\alpha_i = C$.
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(11, 4.6), constrained_layout=True)
+plot_lines(ax[0], w, b)
+for mask, colour, label in [(at_zero, 'lightgrey', '$\\alpha_i = 0$'),
+                            (free, 'tab:blue', '$0 < \\alpha_i < C$'),
+                            (at_C, 'tab:red', '$\\alpha_i = C$')]:
+    ax[0].scatter(X[mask, 0], X[mask, 1], c=colour, edgecolor='k', s=40,
+                  label=f'{label} ({mask.sum()})')
+ax[0].legend(loc='upper left', fontsize=9)
+ax[0].set_title('$C = 1$: the three kinds of points')
+ax[1].scatter(yf, alpha, c='k', s=15)
+ax[1].axvline(1, color='grey', ls='--')
+ax[1].set(xlabel='$y^{(i)} f(\\mathbf{x}^{(i)})$', ylabel='$\\alpha_i$',
+          title='multiplier against $y f$')
+ax[1].grid(True)
+plt.show()
+```
+
+The right panel shows complementary slackness at a glance: every point left of the line $y f = 1$ has $\alpha_i = C$, every point right of it has $\alpha_i = 0$, and the free support vectors sit exactly on the line.
+
+## The parameter $C$
+
+We solve the dual for several values of $C$ and compare with scikit-learn:
+
+```{python}
+fits = {}
+for C_k in [0.01, 0.1, 1, 10, 100]:
+    a_k = solve_dual(X, y, C_k)
+    w_k = (a_k * y) @ X
+    b_k = intercept(X, y, a_k, w_k, C_k)
+    _, free_k, at_C_k = split_points(a_k, C_k)
+    fits[C_k] = (w_k, b_k, a_k)
+    sk = SVC(kernel="linear", C=C_k).fit(X, y)
+    errors = np.sum(y * (X @ w_k + b_k) < 0)
+    print(f"C = {C_k:6g}: margin {2 / np.linalg.norm(w_k):.2f}, support vectors {free_k.sum() + at_C_k.sum():2d} "
+          f"({free_k.sum()} free, {at_C_k.sum():2d} at C), training errors {errors}, "
+          f"b = {b_k:7.4f} | scikit-learn: {len(sk.support_):2d} SV, b = {sk.intercept_[0]:7.4f}")
+```
+
+- A small $C$ makes violations cheap: for $C = 0.01$ the margin is $3.72$ wide and $62$ of the $80$ points are support vectors, all with $\alpha_i = C$. There is no free support vector, and the midpoint rule of `intercept` gives the same $b$ as scikit-learn.
+- A large $C$ makes violations expensive: for $C = 100$ the margin shrinks to $1.00$ and only $19$ points are support vectors. These are the numbers in the titles of the lecture's figure.
+- As in Lecture 3, $C$ is the inverse of a regularisation strength: a small $C$ means strong regularisation. With this much overlap, the number of training errors hardly changes; choose $C$ on validation data (Challenge 4).
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(10, 4.6), constrained_layout=True)
+for a, C_k in zip(ax, [0.01, 100]):
+    w_k, b_k, a_k = fits[C_k]
+    sv_k = a_k > 1e-5 * C_k
+    plot_lines(a, w_k, b_k)
+    plot_data(a, X, y)
+    a.scatter(X[sv_k, 0], X[sv_k, 1], s=130, facecolor='none', edgecolor='g', lw=1,
+              label='support vectors')
+    a.set_title(f'$C = {C_k:g}$: margin {2 / np.linalg.norm(w_k):.2f}, {sv_k.sum()} support vectors')
+ax[0].legend(loc='upper left', fontsize=8)
+plt.show()
+```
+
+## The hinge-loss view
+
+Substituting $\xi_i = \max\big(0,\ 1 - y^{(i)}f(\mathbf x^{(i)})\big)$ into the soft-margin problem and dividing by $Cm$ gives an unconstrained problem (Lecture 4):
+$$
+J(\mathbf w, b) = \frac1m\sum_{i=1}^{m}\max\big(0,\ 1 - y^{(i)}f(\mathbf x^{(i)})\big) + \frac{\lambda}{2m}\|\mathbf w\|^2,
+\qquad \lambda = \frac1C .
+$$
+This is the **hinge loss** plus the L2 regularisation of Lecture 3. The hinge loss has a kink at $y f = 1$, where it has no derivative. We use a **subgradient** instead: the gradient of the flat part ($\mathbf 0$) or of the sloped part ($-y\mathbf x$), whichever applies; at the kink itself, either one is valid. Only the points with $y f < 1$ contribute:
+$$
+\frac{\partial J}{\partial\mathbf w} = -\frac1m\sum_{i:\ y^{(i)}f(\mathbf x^{(i)}) < 1} y^{(i)}\mathbf x^{(i)} + \frac{\lambda}{m}\mathbf w,
+\qquad
+\frac{\partial J}{\partial b} = -\frac1m\sum_{i:\ y^{(i)}f(\mathbf x^{(i)}) < 1} y^{(i)} .
+$$
+Since $\alpha_i$ is taken, we call the learning rate $\eta$ in this lab.
+
+```{python}
+def hinge_cost(X, y, w, b, lam):
+    """Mean hinge loss plus (lam / 2m) ||w||^2."""
+    return np.mean(np.maximum(0, 1 - y * (X @ w + b))) + lam / (2 * len(y)) * w @ w
+
+def subgradient_descent(X, y, lam, eta0, n_iters, decay=True):
+    """Subgradient descent from w = 0, b = 0, learning rate eta0 / sqrt(t + 1) (or eta0 if not decay)."""
+    m, n = X.shape
+    w, b = np.zeros(n), 0.0
+    J_history = np.zeros(n_iters)
+    for t in range(n_iters):
+        J_history[t] = hinge_cost(X, y, w, b, lam)
+        active = y * (X @ w + b) < 1                  # points with a positive hinge loss
+        dw = -(y[active] @ X[active]) / m + lam / m * w
+        db = -np.sum(y[active]) / m
+        eta = eta0 / np.sqrt(t + 1) if decay else eta0
+        w, b = w - eta * dw, b - eta * db
+    return w, b, J_history
+
+w_sg, b_sg, J_sg = subgradient_descent(X, y, lam=1 / C, eta0=5.0, n_iters=20_000)
+w_c, b_c, J_c = subgradient_descent(X, y, lam=1 / C, eta0=0.5, n_iters=20_000, decay=False)
+J_star = hinge_cost(X, y, w, b, 1 / C)            # from our dual solution
+print(f"subgradient descent, eta = 5/sqrt(t+1): w = {w_sg}, b = {b_sg:.4f}, J = {J_sg[-1]:.6f}")
+print(f"subgradient descent, eta = 0.5:         w = {w_c}, b = {b_c:.4f}, J = {J_c[-1]:.6f}")
+print(f"dual solution:                          w = {w}, b = {b:.4f}, J = {J_star:.6f}")
+print(f"check: J* = (primal objective) / (C m) = {(0.5 * w @ w + C * xi.sum()) / (C * m):.6f}")
+```
+
+```{python}
+fig, ax = plt.subplots(figsize=(6, 3.8), constrained_layout=True)
+t = np.arange(1, 20_001)
+ax.loglog(t, J_c - J_star, color='tab:orange', lw=1, label='$\\eta = 0.5$ (constant)')
+ax.loglog(t, J_sg - J_star, color='tab:blue', lw=1, label='$\\eta = 5/\\sqrt{t + 1}$')
+ax.set(xlabel='iteration $t$', ylabel='$J - J^*$', title='subgradient descent on the hinge loss')
+ax.legend()
+ax.grid(True)
+plt.show()
+```
+
+- With a decaying learning rate, subgradient descent reaches the solution of the dual problem: hinge loss plus L2 regularisation **is** the soft-margin SVM.
+- The curves are not monotone. Near the optimum the subgradient does not shrink to zero, because single points jump across the kink, so every step overshoots a little. With a constant learning rate the iterates keep jumping around the optimum; a decaying rate makes the jumps smaller and smaller. Plain gradient descent on a smooth cost (Labs 1.3 and 2.3) does not have this problem.
+
+scikit-learn's `SGDClassifier(loss="hinge")` minimises the same cost, one example at a time. Its objective is $\frac1m\sum_i L + \texttt{alpha}\cdot\frac12\|\mathbf w\|^2$, so its parameter `alpha` (another name clash) is our $\lambda/m = 1/(Cm)$:
+
+```{python}
+sgd = SGDClassifier(loss="hinge", alpha=1 / (C * m), max_iter=1000, tol=None, random_state=0)
+sgd.fit(X, y)
+print(f"SGDClassifier: w = {sgd.coef_[0]}, b = {sgd.intercept_[0]:.4f}, "
+      f"J = {hinge_cost(X, y, sgd.coef_[0], sgd.intercept_[0], 1 / C):.6f}")
+```
+
+After $1000$ passes through the data, `SGDClassifier` is close to the SVM. Because it never builds the $m \times m$ matrix $Q$, it also works for millions of examples, where solving the dual is too slow (Lab 4.4).
+
+## Hinge loss versus logistic loss
+
+Both losses are functions of $t = y f(\mathbf x)$. With labels $y \in \{-1, +1\}$, the logistic loss of Lecture 2 reads $\log\big(1 + e^{-t}\big)$; divided by $\log 2$, it equals $1$ at $t = 0$, like the hinge loss.
+
+```{python}
+t_val = np.linspace(-2.5, 3, 300)
+fig, ax = plt.subplots(figsize=(6, 3.8), constrained_layout=True)
+ax.plot(t_val, (t_val < 0).astype(float), 'k:', label='0-1 loss')
+ax.plot(t_val, np.maximum(0, 1 - t_val), 'r-', lw=2, label='hinge $\\max(0, 1 - t)$')
+ax.plot(t_val, np.logaddexp(0, -t_val) / np.log(2), 'b-', lw=2, label='logistic $\\log_2(1 + e^{-t})$')
+ax.set(xlabel='$t = y\\,f(\\mathbf{x})$', ylabel='loss')
+ax.legend()
+ax.grid(True)
+plt.show()
+```
+
+The hinge loss is exactly zero for $t \ge 1$, the logistic loss never is. So the points beyond the margin do not influence the SVM at all, but every point influences logistic regression. We test this: we fit both models with $C = 1$ (for `LogisticRegression`, too, the cost is $\frac12\|\mathbf w\|^2 + C\sum_i\text{loss}_i$), and then again on the $22$ support vectors only.
+
+```{python}
+sv = svm.support_                                 # indices of the 22 support vectors
+for name, model in [("SVM", SVC(kernel="linear", C=1)), ("logistic regression", LogisticRegression(C=1))]:
+    full = model.fit(X, y)
+    w_full, b_full = full.coef_[0].copy(), full.intercept_[0]
+    part = model.fit(X[sv], y[sv])
+    print(f"{name:20s} all 80 points: w = {w_full}, b = {b_full:7.4f} | "
+          f"22 support vectors: w = {part.coef_[0]}, b = {part.intercept_[0]:7.4f}")
+```
+
+The SVM does not change when the $58$ points with $\alpha_i = 0$ are removed. Logistic regression changes completely: with fewer points, the penalty $\frac12\|\mathbf w\|^2$ weighs more, and the points far from the boundary, which pulled its weights up, are gone. In return, logistic regression gives probabilities (Lecture 2), the SVM only a score $f(\mathbf x)$.
+
+## Challenges
+
+1. Solve the dual for $C = 0.1$ and $C = 10$. Count the three kinds of points and the training errors, and check that $\sum_i\xi_i$ is at least the number of training errors.
+2. A training point has $\xi_i = 0.4$. Where does it lie relative to the boundary and the margin, and what is its $\alpha_i$? What if $\xi_i = 0$?
+3. Run `subgradient_descent` with a constant learning rate $\eta = 0.05$ and $\eta = 5$, and plot $J - J^*$. Which works better, and why?
+4. Choose $C$ from $\{0.01, 0.1, 1, 10, 100\}$ by 5-fold cross-validation (`GridSearchCV`, Lecture 3). Which value wins, and how much do the cross-validation accuracies differ?
+5. Replace the hinge loss by the squared hinge loss $\max(0, 1 - y f)^2$ in `hinge_cost` and in the subgradient. Is the cost now differentiable? Which points contribute to the gradient? (This is the default loss of scikit-learn's `LinearSVC`.)
+
+## Summary
+
+- Soft margin: slacks $\xi_i \ge 0$ at a price $C$ each. The dual is the hard-margin dual with the box constraints $0 \le \alpha_i \le C$.
+- Three kinds of points: $\alpha_i = 0$ (outside the margin), $0 < \alpha_i < C$ (on the margin), $\alpha_i = C$ (inside the margin or misclassified). Complementary slackness, including $(C - \alpha_i)\xi_i = 0$, links them to $y f$; $\sum_i\xi_i$ bounds the number of training errors.
+- $b = y^{(s)} - \mathbf w\cdot\mathbf x^{(s)}$ from the free support vectors; without them, the KKT conditions only give an interval for $b$.
+- Small $C$: wide margin, many support vectors, strong regularisation. Large $C$: narrow margin, few support vectors.
+- Hinge loss plus L2 regularisation with $\lambda = 1/C$ is the same SVM; subgradient descent with a decaying learning rate, or `SGDClassifier(loss="hinge", alpha=1/(C*m))`, solves it without constraints.
+- The hinge loss is zero beyond the margin, so only the support vectors matter; the logistic loss is never zero, so every point counts, and logistic regression gives probabilities.
+
+**Next (Lab 4.4):** kernels for nonlinear boundaries, and SVMs in practice.
