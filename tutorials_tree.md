@@ -74,18 +74,8 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     │   ├── 04_logistic_regression.qmd
     │   ├── 05_on_backward_jvp.qmd
     │   ├── data
-    │   │   ├── ecg
-    │   │   │   └── ecg.csv
-    │   │   └── FashionMNIST
-    │   │       └── raw
-    │   │           ├── t10k-images-idx3-ubyte
-    │   │           ├── t10k-images-idx3-ubyte.gz
-    │   │           ├── t10k-labels-idx1-ubyte
-    │   │           ├── t10k-labels-idx1-ubyte.gz
-    │   │           ├── train-images-idx3-ubyte
-    │   │           ├── train-images-idx3-ubyte.gz
-    │   │           ├── train-labels-idx1-ubyte
-    │   │           └── train-labels-idx1-ubyte.gz
+    │   │   └── ecg
+    │   │       └── ecg.csv
     │   ├── datasets
     │   │   └── MNIST
     │   │       └── raw
@@ -235,5 +225,5 @@ git ls-files tutorials | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
             ├── 04_sequence_classification_ecg.html
             └── 04_sequence_classification_ecg.pdf
 
-39 directories, 188 files
+37 directories, 180 files
 ```

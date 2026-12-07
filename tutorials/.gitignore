@@ -1,7 +1,12 @@
 /.quarto/
 **/*.quarto_ipynb
 /_freeze/
-/data/
+
+# MNIST, which several labs and their notebooks download when they run
+**/data/MNIST/
+
+# Data sets and models that Neural Network Labs download or save when they run
+/05-neural-networks/data/
 
 # Data sets and models that the CNN labs download or save when they run
 /07-convolutional-neural-networks/data/
