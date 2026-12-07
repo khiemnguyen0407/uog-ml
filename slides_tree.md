@@ -21,6 +21,10 @@ git ls-files slides | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
     ├── 08_recurrent_neural_networks.qmd
     ├── beamercolorthemeCaltechBeaver.sty
     ├── beamerthemeCaltech.sty
+    ├── data
+    │   ├── diabetes_bmi.csv
+    │   ├── diabetes.csv
+    │   └── dinosaurs.txt
     ├── figures
     │   ├── UoG_colour.eps
     │   └── UoG_colour-eps-converted-to.pdf
@@ -71,5 +75,5 @@ git ls-files slides | grep -viE '\.(png|jpe?g|gif|svg)$' | tree --fromfile
         ├── 08_recurrent_neural_networks.html
         └── 08_recurrent_neural_networks.pdf
 
-9 directories, 54 files
+10 directories, 57 files
 ```
